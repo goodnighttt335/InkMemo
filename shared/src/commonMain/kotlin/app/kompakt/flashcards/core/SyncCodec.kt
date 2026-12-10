@@ -6,6 +6,7 @@ data class CatalogCard(
     val front: String,
     val back: String,
     val contentChangedAt: Long = 0L,
+    val movedAt: Long = 0L,
 )
 
 data class CatalogSnapshot(
@@ -14,6 +15,7 @@ data class CatalogSnapshot(
     val cards: List<CatalogCard> = emptyList(),
     val deletedDeckIds: Set<String> = emptySet(),
     val deletedCardIds: Set<String> = emptySet(),
+    val deletedFolderIds: Set<String> = emptySet(),
 )
 
 data class ProgressEntry(
@@ -21,6 +23,10 @@ data class ProgressEntry(
     val review: ReviewState = ReviewState.NEW,
     val starred: Boolean = false,
     val spellReview: ReviewState? = null,
+    val starChangedAt: Long = 0L,
+    val reviewOverrideAt: Long = 0L,
+    val spellOverrideAt: Long = 0L,
+    val newStudyUndo: NewStudyUndo? = null,
 )
 
 data class ProgressSnapshot(
@@ -33,9 +39,14 @@ data class ProgressSnapshot(
 fun LibraryData.toCatalogSnapshot(): CatalogSnapshot = CatalogSnapshot(
     folders = folders,
     decks = decks,
-    cards = cards.map { CatalogCard(it.id, it.deckId, it.front, it.back, it.contentChangedAt) },
+    cards = cards.map { CatalogCard(it.id, it.deckId, it.front, it.back, it.contentChangedAt, it.movedAt) },
     deletedDeckIds = deletedDeckIds,
     deletedCardIds = deletedCardIds,
+    deletedFolderIds = deletedFolderIds,
+)
+
+internal fun Card.toProgressEntry() = ProgressEntry(
+    id, review, starred, spellReview, starChangedAt, reviewOverrideAt, spellOverrideAt, newStudyUndo,
 )
 
 fun LibraryData.toProgressSnapshot(): ProgressSnapshot = ProgressSnapshot(
@@ -43,15 +54,23 @@ fun LibraryData.toProgressSnapshot(): ProgressSnapshot = ProgressSnapshot(
     newCardsStudied = newCardsStudied,
     newCardsStudiedByDeck = newCardsStudiedByDeck,
     entries = cards
-        .filter { !it.review.isNew || it.starred || it.spellReview != null }
-        .map { ProgressEntry(it.id, it.review, it.starred, it.spellReview) },
+        .filter {
+            !it.review.isNew || it.starred || it.spellReview != null || it.starChangedAt != 0L ||
+                it.reviewOverrideAt != 0L || it.spellOverrideAt != 0L
+        }
+        .map(Card::toProgressEntry),
 )
 
 fun mergeCatalog(local: CatalogSnapshot, remote: CatalogSnapshot): CatalogSnapshot {
     val deletedDeckIds = local.deletedDeckIds + remote.deletedDeckIds
     val deletedCardIds = local.deletedCardIds + remote.deletedCardIds
+    val deletedFolderIds = local.deletedFolderIds + remote.deletedFolderIds
     val localFolderIds = local.folders.mapTo(HashSet()) { it.id }
-    val mergedFolders = local.folders + remote.folders.filter { it.id !in localFolderIds }
+    val remoteFolders = remote.folders.associateBy { it.id }
+    val mergedFolders = local.folders.map { folder ->
+        val newer = remoteFolders[folder.id]?.takeIf { it.nameChangedAt > folder.nameChangedAt }
+        if (newer != null) folder.copy(name = newer.name, nameChangedAt = newer.nameChangedAt) else folder
+    } + remote.folders.filter { it.id !in localFolderIds }
 
     val localDeckIds = local.decks.mapTo(HashSet()) { it.id }
     val remoteDecks = remote.decks.associateBy { it.id }
@@ -60,15 +79,25 @@ fun mergeCatalog(local: CatalogSnapshot, remote: CatalogSnapshot): CatalogSnapsh
     val localCardIds = local.cards.mapTo(HashSet()) { it.id }
     val remoteCards = remote.cards.associateBy { it.id }
     val mergedCards = local.cards.map { card ->
-        remoteCards[card.id]?.takeIf { it.contentChangedAt > card.contentChangedAt } ?: card
+        val other = remoteCards[card.id]
+        if (other == null) card else {
+            val content = if (other.contentChangedAt > card.contentChangedAt) other else card
+            val location = if (other.movedAt > card.movedAt) other else card
+            content.copy(deckId = location.deckId, movedAt = location.movedAt)
+        }
     } + remote.cards.filter { it.id !in localCardIds }
 
     return CatalogSnapshot(
-        folders = mergedFolders,
-        decks = mergedDecks.filter { it.id !in deletedDeckIds },
+        folders = mergedFolders.filter { it.id !in deletedFolderIds }.map {
+            if (it.parentId in deletedFolderIds) it.copy(parentId = null) else it
+        },
+        decks = mergedDecks.filter { it.id !in deletedDeckIds }.map {
+            if (it.folderId in deletedFolderIds) it.copy(folderId = null) else it
+        },
         cards = mergedCards.filter { it.id !in deletedCardIds && it.deckId !in deletedDeckIds },
         deletedDeckIds = deletedDeckIds,
         deletedCardIds = deletedCardIds,
+        deletedFolderIds = deletedFolderIds,
     )
 }
 
@@ -91,11 +120,16 @@ fun mergeProgress(local: ProgressSnapshot, remote: ProgressSnapshot): ProgressSn
         remote.newStudyDay > local.newStudyDay ->
             Triple(remote.newStudyDay, remote.newCardsStudiedByDeck, remote.newCardsStudied)
         else -> {
-            val map = LinkedHashMap(local.newCardsStudiedByDeck)
-            for ((deckId, count) in remote.newCardsStudiedByDeck) {
+            val corrections = mergedEntries.mapNotNull { entry ->
+                entry.newStudyUndo?.takeIf { it.day == local.newStudyDay }?.let { entry.id to it }
+            }
+            val (correctedLocal, localTotal) = correctedDailyCounts(local, localById, corrections)
+            val (correctedRemote, remoteTotal) = correctedDailyCounts(remote, remoteById, corrections)
+            val map = LinkedHashMap(correctedLocal)
+            for ((deckId, count) in correctedRemote) {
                 map[deckId] = maxOf(map[deckId] ?: 0, count)
             }
-            val sum = maxOf(local.newCardsStudied, remote.newCardsStudied, map.values.sum())
+            val sum = maxOf(localTotal, remoteTotal, map.values.sum())
             Triple(local.newStudyDay, map, sum)
         }
     }
@@ -108,7 +142,33 @@ fun mergeProgress(local: ProgressSnapshot, remote: ProgressSnapshot): ProgressSn
     )
 }
 
-internal fun mergeReviewState(local: ReviewState?, remote: ReviewState?): ReviewState? {
+private fun correctedDailyCounts(
+    snapshot: ProgressSnapshot,
+    entriesById: Map<String, ProgressEntry>,
+    corrections: List<Pair<String, NewStudyUndo>>,
+): Pair<Map<String, Int>, Int> {
+    val withdrawnDecks = corrections.mapNotNull { (id, correction) ->
+        val entry = entriesById[id]
+        if (entry != null && (entry.newStudyUndo?.at ?: 0) < correction.at && !entry.review.isNew &&
+            entry.review.firstStudyDay == correction.day && entry.review.lastReview < correction.at
+        ) correction.deckId else null
+    }
+    if (withdrawnDecks.isEmpty()) return snapshot.newCardsStudiedByDeck to snapshot.newCardsStudied
+    val counts = snapshot.newCardsStudiedByDeck.toMutableMap()
+    for (deckId in withdrawnDecks) counts[deckId] = ((counts[deckId] ?: 0) - 1).coerceAtLeast(0)
+    return counts to (snapshot.newCardsStudied - withdrawnDecks.size).coerceAtLeast(0)
+}
+
+internal fun mergeReviewState(
+    local: ReviewState?,
+    remote: ReviewState?,
+    localOverrideAt: Long = 0L,
+    remoteOverrideAt: Long = 0L,
+): ReviewState? {
+    if (localOverrideAt != remoteOverrideAt) {
+        if (localOverrideAt > maxOf(remoteOverrideAt, remote?.lastReview ?: 0)) return local
+        if (remoteOverrideAt > maxOf(localOverrideAt, local?.lastReview ?: 0)) return remote
+    }
     if (local == null) return remote
     if (remote == null) return local
     return when {
@@ -127,14 +187,29 @@ internal fun mergeDeckSettings(local: Deck, remote: Deck): Deck {
         else -> local.spellEnabled || remote.spellEnabled
     }
     val name = if (remote.nameChangedAt > local.nameChangedAt) remote.name else local.name
+    val location = if (remote.movedAt > local.movedAt) remote else local
     return local.copy(name = name, nameChangedAt = maxOf(local.nameChangedAt, remote.nameChangedAt),
-        spellEnabled = enabled, spellChangedAt = maxOf(local.spellChangedAt, remote.spellChangedAt))
+        spellEnabled = enabled, spellChangedAt = maxOf(local.spellChangedAt, remote.spellChangedAt),
+        folderId = location.folderId, position = location.position, movedAt = location.movedAt)
 }
-private fun mergeProgressEntry(local: ProgressEntry, remote: ProgressEntry): ProgressEntry {
-    val review = mergeReviewState(local.review, remote.review)!!
-    val star = if (local.review.lastReview == remote.review.lastReview) local.starred || remote.starred
-        else if (review == remote.review) remote.starred else local.starred
-    return local.copy(review = review, starred = star, spellReview = mergeReviewState(local.spellReview, remote.spellReview))
+internal fun mergeProgressEntry(local: ProgressEntry, remote: ProgressEntry): ProgressEntry {
+    val review = mergeReviewState(local.review, remote.review, local.reviewOverrideAt, remote.reviewOverrideAt)!!
+    val star = when {
+        local.starChangedAt > remote.starChangedAt -> local.starred
+        remote.starChangedAt > local.starChangedAt -> remote.starred
+        local.review.lastReview == remote.review.lastReview -> local.starred || remote.starred
+        review == remote.review -> remote.starred
+        else -> local.starred
+    }
+    return local.copy(
+        review = review,
+        starred = star,
+        spellReview = mergeReviewState(local.spellReview, remote.spellReview, local.spellOverrideAt, remote.spellOverrideAt),
+        starChangedAt = maxOf(local.starChangedAt, remote.starChangedAt),
+        reviewOverrideAt = maxOf(local.reviewOverrideAt, remote.reviewOverrideAt),
+        spellOverrideAt = maxOf(local.spellOverrideAt, remote.spellOverrideAt),
+        newStudyUndo = if ((remote.newStudyUndo?.at ?: 0) > (local.newStudyUndo?.at ?: 0)) remote.newStudyUndo else local.newStudyUndo,
+    )
 }
 
 fun assembleLibrary(catalog: CatalogSnapshot, progress: ProgressSnapshot): LibraryData {
@@ -150,6 +225,11 @@ fun assembleLibrary(catalog: CatalogSnapshot, progress: ProgressSnapshot): Libra
             starred = p?.starred ?: false,
             spellReview = p?.spellReview,
             contentChangedAt = c.contentChangedAt,
+            movedAt = c.movedAt,
+            starChangedAt = p?.starChangedAt ?: 0L,
+            reviewOverrideAt = p?.reviewOverrideAt ?: 0L,
+            spellOverrideAt = p?.spellOverrideAt ?: 0L,
+            newStudyUndo = p?.newStudyUndo,
         )
     }
     return LibraryData(
@@ -161,6 +241,7 @@ fun assembleLibrary(catalog: CatalogSnapshot, progress: ProgressSnapshot): Libra
         newCardsStudiedByDeck = progress.newCardsStudiedByDeck,
         deletedDeckIds = catalog.deletedDeckIds,
         deletedCardIds = catalog.deletedCardIds,
+        deletedFolderIds = catalog.deletedFolderIds,
     )
 }
 
@@ -170,13 +251,13 @@ object SyncCodec {
     fun encodeCatalog(catalog: CatalogSnapshot): String = Json.stringify(
         mapOf(
             "version" to VERSION,
-            "folders" to catalog.folders.map { mapOf("id" to it.id, "parent" to it.parentId, "name" to it.name, "pos" to it.position) },
+            "folders" to catalog.folders.map { it.jsonFields() },
             "decks" to catalog.decks.map { it.jsonFields() },
             "cards" to catalog.cards.map {
                 mapOf("id" to it.id, "deck" to it.deckId, "front" to it.front, "back" to it.back) +
-                    (if (it.contentChangedAt != 0L) mapOf("contentAt" to it.contentChangedAt) else emptyMap())
+                    timestampFields("contentAt" to it.contentChangedAt, "moveAt" to it.movedAt)
             },
-        ) + deletionFields(catalog.deletedDeckIds, catalog.deletedCardIds),
+        ) + deletionFields(catalog.deletedDeckIds, catalog.deletedCardIds, catalog.deletedFolderIds),
     )
 
     @Suppress("UNCHECKED_CAST")
@@ -187,17 +268,20 @@ object SyncCodec {
         fun Map<String, Any?>.long(k: String) = (this[k] as? Number)?.toLong() ?: 0L
         return CatalogSnapshot(
             folders = list("folders").map {
-                Folder(it.str("id")!!, it.str("parent"), it.str("name").orEmpty(), it.long("pos").toInt())
+                Folder(it.str("id")!!, it.str("parent"), it.str("name").orEmpty(), it.long("pos").toInt(), it.long("nameAt"))
             },
             decks = list("decks").map {
                 Deck(it.str("id")!!, it.str("folder"), it.str("name").orEmpty(), it.long("pos").toInt(),
-                    spellEnabled = it["spell"] == true, spellChangedAt = it.long("spellAt"), nameChangedAt = it.long("nameAt"))
+                    spellEnabled = it["spell"] == true, spellChangedAt = it.long("spellAt"), nameChangedAt = it.long("nameAt"),
+                    movedAt = it.long("moveAt"))
             },
             cards = list("cards").map {
-                CatalogCard(it.str("id")!!, it.str("deck")!!, it.str("front").orEmpty(), it.str("back").orEmpty(), it.long("contentAt"))
+                CatalogCard(it.str("id")!!, it.str("deck")!!, it.str("front").orEmpty(), it.str("back").orEmpty(),
+                    it.long("contentAt"), it.long("moveAt"))
             },
             deletedDeckIds = decodeDeletedIds(root["deletedDeckIds"]),
             deletedCardIds = decodeDeletedIds(root["deletedCardIds"]),
+            deletedFolderIds = decodeDeletedIds(root["deletedFolderIds"]),
         )
     }
 
@@ -209,13 +293,15 @@ object SyncCodec {
             "newCardsStudiedByDeck" to progress.newCardsStudiedByDeck,
             "entries" to progress.entries.map {
                 val r = it.review
-                mapOf(
+                mapOf<String, Any?>(
                     "id" to it.id,
                     "due" to r.due, "s" to r.stability, "d" to r.difficulty,
                     "reps" to r.reps, "lapses" to r.lapses, "last" to r.lastReview,
                     "relearn" to r.relearning, "firstDay" to r.firstStudyDay,
                     "star" to it.starred,
-                ) + (it.spellReview?.let { r -> mapOf("spellReview" to r.jsonFields()) } ?: emptyMap())
+                ) + (it.spellReview?.let { r -> mapOf("spellReview" to r.jsonFields()) } ?: emptyMap()) +
+                    timestampFields("starAt" to it.starChangedAt, "reviewOverrideAt" to it.reviewOverrideAt,
+                        "spellOverrideAt" to it.spellOverrideAt) + (it.newStudyUndo?.jsonFields() ?: emptyMap())
             },
         ),
     )
@@ -245,6 +331,10 @@ object SyncCodec {
                     ),
                     starred = it["star"] == true,
                     spellReview = decodeReviewFields(it["spellReview"]),
+                    starChangedAt = it.long("starAt"),
+                    reviewOverrideAt = it.long("reviewOverrideAt"),
+                    spellOverrideAt = it.long("spellOverrideAt"),
+                    newStudyUndo = decodeNewStudyUndo(it["newStudyUndo"]),
                 )
             },
         )

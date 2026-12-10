@@ -4,11 +4,12 @@ package app.kompakt.flashcards.core
  * A folder. `parentId == null` means it sits at the top level of the library.
  * [position] is its place among its siblings when a folder is arranged by hand.
  */
-data class Folder(val id: String, val parentId: String?, val name: String, val position: Int = 0)
+data class Folder(val id: String, val parentId: String?, val name: String, val position: Int = 0, val nameChangedAt: Long = 0L)
 
 /** A deck of cards. `folderId == null` means it sits at the top level of the library. */
 data class Deck(val id: String, val folderId: String?, val name: String, val position: Int = 0,
-    val spellEnabled: Boolean = false, val spellChangedAt: Long = 0L, val nameChangedAt: Long = 0L)
+    val spellEnabled: Boolean = false, val spellChangedAt: Long = 0L, val nameChangedAt: Long = 0L,
+    val movedAt: Long = 0L)
 
 data class Card(
     val id: String,
@@ -19,7 +20,14 @@ data class Card(
     val starred: Boolean = false,
     val spellReview: ReviewState? = null,
     val contentChangedAt: Long = 0L,
+    val movedAt: Long = 0L,
+    val starChangedAt: Long = 0L,
+    val reviewOverrideAt: Long = 0L,
+    val spellOverrideAt: Long = 0L,
+    val newStudyUndo: NewStudyUndo? = null,
 )
+
+data class NewStudyUndo(val day: Long, val deckId: String, val at: Long)
 
 /** Spaced-repetition memory state for one card (FSRS). Times are epoch milliseconds. */
 data class ReviewState(
@@ -49,6 +57,7 @@ data class LibraryData(
     val newCardsStudiedByDeck: Map<String, Int> = emptyMap(),
     val deletedDeckIds: Set<String> = emptySet(),
     val deletedCardIds: Set<String> = emptySet(),
+    val deletedFolderIds: Set<String> = emptySet(),
 )
 
 data class DeckCounts(val total: Int = 0, val due: Int = 0, val new: Int = 0) {

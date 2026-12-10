@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.liangye.inkmemo.data.LibraryStore
+import com.liangye.inkmemo.data.LibraryExport
 import com.liangye.inkmemo.data.OfflineAudioPack
 import com.liangye.inkmemo.data.SettingsStore
 import com.liangye.inkmemo.data.WebDavAudioSync
@@ -13,6 +14,7 @@ import com.liangye.inkmemo.data.WebDavConflict
 import com.liangye.inkmemo.data.WebDavFailure
 import com.liangye.inkmemo.data.WebDavSync
 import com.liangye.inkmemo.data.exportLibraryBackup
+import com.liangye.inkmemo.data.exportLibrarySelection
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -35,6 +37,28 @@ internal class InkMemoViewModel(app: Application) : AndroidViewModel(app) {
     val syncStatus = _syncStatus.asStateFlow()
     private val _backupStatus = MutableStateFlow(OperationStatus())
     val backupStatus = _backupStatus.asStateFlow()
+    private val _exportStatus = MutableStateFlow(OperationStatus())
+    val exportStatus = _exportStatus.asStateFlow()
+
+    fun exportSelection(id: String, format: LibraryExport) {
+        if (_exportStatus.value.busy) return
+        val library = libraryStore.data.value
+        _exportStatus.value = OperationStatus(busy = true, message = "正在导出…")
+        viewModelScope.launch {
+            try {
+                val path = withContext(Dispatchers.IO) {
+                    exportLibrarySelection(getApplication<Application>(), library, id, format)
+                }
+                _exportStatus.value = OperationStatus(message = "已保存至 $path")
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                _exportStatus.value = OperationStatus(message = "导出失败，请检查存储空间后重试。")
+            } finally {
+                if (_exportStatus.value.busy) _exportStatus.value = OperationStatus()
+            }
+        }
+    }
 
     fun saveSyncConfig(config: WebDavConfig) {
         check(!_syncStatus.value.busy) { "请等待当前同步结束。" }

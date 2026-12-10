@@ -190,14 +190,17 @@ fun LibraryData.isFolderEmpty(folderId: String): Boolean =
 
 fun LibraryData.starredCards(): List<Card> = cards.filter { it.starred }
 
-fun LibraryData.toggleStar(cardId: String): LibraryData =
-    copy(cards = cards.map { if (it.id == cardId) it.copy(starred = !it.starred) else it })
+fun LibraryData.toggleStar(cardId: String, now: Long = 0L): LibraryData =
+    copy(cards = cards.map {
+        if (it.id == cardId) it.copy(starred = !it.starred, starChangedAt = maxOf(now, it.starChangedAt + 1)) else it
+    })
 
 /** Moves a card (with its progress and star) to the end of another deck. */
-fun LibraryData.moveCard(cardId: String, toDeckId: String): LibraryData {
+fun LibraryData.moveCard(cardId: String, toDeckId: String, now: Long = 0L): LibraryData {
     val card = cards.firstOrNull { it.id == cardId } ?: return this
     if (card.deckId == toDeckId || decks.none { it.id == toDeckId }) return this
-    return copy(cards = cards.filter { it.id != cardId } + card.copy(deckId = toDeckId))
+    return copy(cards = cards.filter { it.id != cardId } +
+        card.copy(deckId = toDeckId, movedAt = maxOf(now, card.movedAt + 1)))
 }
 
 data class SearchResults(val folders: List<Folder>, val decks: List<Deck>, val cards: List<Card>) {
@@ -245,8 +248,12 @@ fun LibraryData.addDeck(folderId: String?, name: String): Pair<LibraryData, Deck
     return copy(decks = decks + deck) to deck
 }
 
-fun LibraryData.renameFolder(id: String, name: String): LibraryData =
-    copy(folders = folders.map { if (it.id == id) it.copy(name = cleanName(name)) else it })
+fun LibraryData.renameFolder(id: String, name: String, now: Long = 0L): LibraryData =
+    copy(folders = folders.map {
+        if (it.id == id && it.name != cleanName(name)) {
+            it.copy(name = cleanName(name), nameChangedAt = maxOf(now, it.nameChangedAt + 1))
+        } else it
+    })
 
 fun LibraryData.renameDeck(id: String, name: String, now: Long = 0L): LibraryData =
     copy(decks = decks.map {
@@ -256,10 +263,14 @@ fun LibraryData.renameDeck(id: String, name: String, now: Long = 0L): LibraryDat
     })
 
 /** Moves a deck into another folder (null = top level), keeping all its cards. */
-fun LibraryData.moveDeck(deckId: String, toFolderId: String?): LibraryData {
+fun LibraryData.moveDeck(deckId: String, toFolderId: String?, now: Long = 0L): LibraryData {
     if (toFolderId != null && folders.none { it.id == toFolderId }) return this
     val pos = nextPosition(toFolderId)
-    return copy(decks = decks.map { if (it.id == deckId) it.copy(folderId = toFolderId, position = pos) else it })
+    return copy(decks = decks.map {
+        if (it.id == deckId && it.folderId != toFolderId) {
+            it.copy(folderId = toFolderId, position = pos, movedAt = maxOf(now, it.movedAt + 1))
+        } else it
+    })
 }
 
 /** Folders that [folderId] may be moved into: anywhere except itself or inside itself. */
@@ -274,6 +285,7 @@ fun LibraryData.moveFolder(folderId: String, toParentId: String?): LibraryData {
 }
 
 fun LibraryData.deleteFolder(id: String): LibraryData {
+    if (folder(id) == null) return this
     val folderIds = descendantFolderIds(id)
     val deckIds = decks.filter { it.folderId in folderIds }.map { it.id }.toSet()
     return copy(
@@ -281,6 +293,7 @@ fun LibraryData.deleteFolder(id: String): LibraryData {
         decks = decks.filter { it.id !in deckIds },
         cards = cards.filter { it.deckId !in deckIds },
         deletedDeckIds = deletedDeckIds + deckIds,
+        deletedFolderIds = deletedFolderIds + folderIds.filterNotNull(),
     )
 }
 
@@ -382,14 +395,21 @@ fun LibraryData.setReview(cardId: String, review: ReviewState, day: Long? = null
     }
 }
 
-fun LibraryData.resetDeck(deckId: String): LibraryData =
-    copy(cards = cards.map { if (it.deckId == deckId) it.copy(review = ReviewState.NEW, spellReview = null) else it })
+fun LibraryData.resetDeck(deckId: String, now: Long = 0L): LibraryData =
+    copy(cards = cards.map { if (it.deckId == deckId) it.resetProgress(now) else it })
 
 /** Resets study progress for every deck inside a folder, including sub-folders. */
-fun LibraryData.resetFolder(folderId: String?): LibraryData {
+fun LibraryData.resetFolder(folderId: String?, now: Long = 0L): LibraryData {
     val deckIds = decksUnder(folderId).map { it.id }.toSet()
-    return copy(cards = cards.map { if (it.deckId in deckIds) it.copy(review = ReviewState.NEW, spellReview = null) else it })
+    return copy(cards = cards.map { if (it.deckId in deckIds) it.resetProgress(now) else it })
 }
+
+private fun Card.resetProgress(now: Long): Card = copy(
+    review = ReviewState.NEW,
+    spellReview = null,
+    reviewOverrideAt = maxOf(now, maxOf(review.lastReview, reviewOverrideAt) + 1),
+    spellOverrideAt = maxOf(now, maxOf(spellReview?.lastReview ?: 0, spellOverrideAt) + 1),
+)
 
 // ---------------------------------------------------------------- arranging
 

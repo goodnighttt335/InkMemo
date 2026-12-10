@@ -2,6 +2,7 @@ package com.liangye.inkmemo
 
 import android.os.Bundle
 import android.view.KeyEvent
+import androidx.activity.compose.BackHandler
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -10,10 +11,15 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.ViewModelProvider
 import app.kompakt.flashcards.core.deck
+import app.kompakt.flashcards.core.PracticeFilter
+import app.kompakt.flashcards.core.LibraryData
+import com.liangye.inkmemo.ui.CardBrowseMode
+import com.liangye.inkmemo.ui.CardBrowseScreen
 import com.liangye.inkmemo.ui.DeckScreen
 import com.liangye.inkmemo.ui.EinkPalette
 import com.liangye.inkmemo.ui.EinkWindow
@@ -27,8 +33,14 @@ import com.liangye.inkmemo.ui.rememberImportPicker
 
 private sealed interface Route {
     data class Tab(val tab: MainTab) : Route
-    data class DeckDetail(val deckId: String) : Route
-    data class Study(val deckId: String, val spellingOnly: Boolean = false) : Route
+    data class Browse(val mode: CardBrowseMode) : Route
+    data class DeckDetail(val deckId: String, val back: Route = Tab(MainTab.LIBRARY)) : Route
+    data class Study(
+        val deckId: String?,
+        val spellingOnly: Boolean = false,
+        val practiceFilters: Set<PracticeFilter>? = null,
+        val back: Route = Tab(MainTab.LIBRARY),
+    ) : Route
 }
 
 class MainActivity : ComponentActivity() {
@@ -51,8 +63,11 @@ class MainActivity : ComponentActivity() {
             val webDavConfig by settingsStore.webDavConfig.collectAsState()
             val syncStatus by model.syncStatus.collectAsState()
             val backupStatus by model.backupStatus.collectAsState()
+            val exportStatus by model.exportStatus.collectAsState()
             var route by remember { mutableStateOf<Route>(Route.Tab(MainTab.LIBRARY)) }
             var statusMessage by remember { mutableStateOf<String?>(null) }
+            val browseState = rememberSaveableStateHolder()
+            val updateLibrary: ((LibraryData) -> LibraryData) -> Unit = libraryStore::update
 
             val pickImport = rememberImportPicker(libraryStore) { statusMessage = it }
 
@@ -65,6 +80,7 @@ class MainActivity : ComponentActivity() {
                             settings = settings,
                             now = now,
                             onOpenDeck = { deckId -> route = Route.DeckDetail(deckId) },
+                            onBrowse = { mode -> route = Route.Browse(mode) },
                             onStartStudy = { deckId -> route = Route.Study(deckId) },
                             onSelectTab = { tab -> route = Route.Tab(tab) },
                             onImport = { pickImport(false) },
@@ -73,11 +89,14 @@ class MainActivity : ComponentActivity() {
                             syncBusy = syncStatus.busy,
                             syncMessage = syncStatus.message,
                             statusMessage = statusMessage,
+                            onExportSelection = model::exportSelection,
+                            exportStatus = exportStatus,
                         )
                         MainTab.TODAY -> TodayScreen(
                             library = library,
                             settings = settings,
                             now = now,
+                            onUpdateLibrary = updateLibrary,
                             onSelectTab = { tab -> route = Route.Tab(tab) },
                         )
                         MainTab.SETTINGS -> SettingsScreen(
@@ -97,19 +116,34 @@ class MainActivity : ComponentActivity() {
                         )
                     }
 
+                    is Route.Browse -> browseState.SaveableStateProvider(r.mode.name) {
+                        CardBrowseScreen(
+                            r.mode, library, EinkPalette.background(settings.pureWhiteBg),
+                            onBack = {
+                                browseState.removeState(r.mode.name)
+                                route = Route.Tab(MainTab.LIBRARY)
+                            },
+                            onOpenDeck = { route = Route.DeckDetail(it, r) },
+                            onPracticeStarred = { route = Route.Study(null, practiceFilters = setOf(PracticeFilter.STARRED), back = r) },
+                            onUpdateLibrary = updateLibrary,
+                        )
+                    }
+
                     is Route.DeckDetail -> {
+                        BackHandler { route = r.back }
                         val deck = library.deck(r.deckId)
                         if (deck == null) {
-                            route = Route.Tab(MainTab.LIBRARY)
+                            route = r.back
                         } else {
                             DeckScreen(
                                 deck = deck,
                                 library = library,
                                 settings = settings,
                                 now = now,
-                                onBack = { route = Route.Tab(MainTab.LIBRARY) },
+                                onBack = { route = r.back },
                                 onStartStudy = { route = Route.Study(deck.id) },
                                 onStartSpellingPractice = { route = Route.Study(deck.id, spellingOnly = true) },
+                                onStartPractice = { route = Route.Study(deck.id, practiceFilters = it, back = r) },
                                 onToggleSpell = {
                                     libraryStore.update { lib ->
                                         lib.copy(decks = lib.decks.map {
@@ -123,24 +157,28 @@ class MainActivity : ComponentActivity() {
                                     }
                                 },
                                 onUpdateLibrary = { libraryStore.update(it) },
+                                onExportSelection = model::exportSelection,
+                                exportStatus = exportStatus,
                             )
                         }
                     }
 
                     is Route.Study -> {
-                        val deck = library.deck(r.deckId)
-                        if (deck == null) {
-                            route = Route.Tab(MainTab.LIBRARY)
+                        BackHandler { route = r.back }
+                        val deck = r.deckId?.let(library::deck)
+                        if (r.deckId != null && deck == null) {
+                            route = r.back
                         } else {
                             StudyScreen(
                                 deckId = r.deckId,
-                                deckName = deck.name,
+                                deckName = if (r.practiceFilters != null) "自由练习" else requireNotNull(deck).name,
                                 spellingOnly = r.spellingOnly,
+                                practiceFilters = r.practiceFilters,
                                 library = library,
                                 settings = settings,
                                 onUpdateLibrary = { libraryStore.update(it) },
                                 onRegisterKeyHandler = { studyKeys = it },
-                                onExit = { route = Route.Tab(MainTab.LIBRARY) },
+                                onExit = { route = r.back },
                             )
                         }
                     }

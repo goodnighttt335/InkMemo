@@ -14,10 +14,12 @@ import app.kompakt.flashcards.core.addDeck
 import app.kompakt.flashcards.core.addFolder
 import app.kompakt.flashcards.core.childFolders
 import app.kompakt.flashcards.core.deck
+import app.kompakt.flashcards.core.deckPath
 import app.kompakt.flashcards.core.deleteCard
 import app.kompakt.flashcards.core.editCard
 import app.kompakt.flashcards.core.nameTakenInFolder
 import app.kompakt.flashcards.core.newId
+import app.kompakt.flashcards.core.moveCard
 import app.kompakt.flashcards.core.renameDeck
 import app.kompakt.flashcards.core.upsertCard
 
@@ -79,7 +81,7 @@ private fun LibraryData.addDeckAtPath(name: String, path: String): LibraryData {
     return library.addDeck(parent, name).first
 }
 
-private fun isLibraryName(name: String) = name.isNotBlank() && name != "." && name != ".." &&
+internal fun isLibraryName(name: String) = name.isNotBlank() && name != "." && name != ".." &&
     name.none { it == '/' || it == '\\' || it.isISOControl() }
 
 @Composable
@@ -91,12 +93,37 @@ internal fun CardEditor(
     onDismiss: () -> Unit,
     onEdited: () -> Unit = {},
     onDeleted: (String) -> Unit = {},
+    library: LibraryData? = null,
 ) {
     var front by rememberSaveable(card?.id) { mutableStateOf(card?.front.orEmpty()) }
     var back by rememberSaveable(card?.id) { mutableStateOf(card?.back.orEmpty()) }
     var confirmDelete by rememberSaveable(card?.id) { mutableStateOf(false) }
+    var choosingDestination by rememberSaveable(card?.id) { mutableStateOf(false) }
     var error by rememberSaveable(card?.id) { mutableStateOf<String?>(null) }
-    if (confirmDelete && card != null) {
+    val destinations = library?.decks.orEmpty().filterNot { it.id == deckId }
+    if (choosingDestination && card != null && library != null) {
+        EinkDialog("移动卡片", bg, { choosingDestination = false }) {
+            destinations.forEach { destination ->
+                EinkBlockButton(library.deckPath(destination)) {
+                    runCatching {
+                        onUpdate { current ->
+                            require(current.deck(destination.id) != null) { "目标牌组已删除。" }
+                            require(current.cards.any { it.id == card.id }) { "该卡片已删除。" }
+                            val now = System.currentTimeMillis()
+                            current.editCard(card.id, front.trim(), back.trim(), now).moveCard(card.id, destination.id, now)
+                        }
+                    }.onSuccess {
+                        onEdited()
+                        onDismiss()
+                    }.onFailure {
+                        error = it.message ?: "无法移动卡片。"
+                        choosingDestination = false
+                    }
+                }
+            }
+            EinkBlockButton("取消") { choosingDestination = false }
+        }
+    } else if (confirmDelete && card != null) {
         ConfirmDelete("删除卡片", "确定删除这张卡片及其学习进度？", bg, { confirmDelete = false }) {
             onUpdate { it.deleteCard(card.id) }
             onDeleted(card.id)
@@ -123,7 +150,12 @@ internal fun CardEditor(
                     onDismiss()
                 }.onFailure { error = it.message ?: "无法保存卡片。" }
             }
-            if (card != null) EinkBlockButton("删除卡片") { confirmDelete = true }
+            if (card != null) {
+                EinkBlockButton("移动卡片", enabled = destinations.isNotEmpty() && front.isNotBlank() && back.isNotBlank()) {
+                    choosingDestination = true
+                }
+                EinkBlockButton("删除卡片") { confirmDelete = true }
+            }
             EinkBlockButton("取消", onClick = onDismiss)
         }
     }

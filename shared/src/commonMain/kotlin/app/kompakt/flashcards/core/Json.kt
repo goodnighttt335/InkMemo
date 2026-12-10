@@ -178,11 +178,11 @@ object LibraryCodec {
             "newStudyDay" to data.newStudyDay,
             "newCardsStudied" to data.newCardsStudied,
             "newCardsStudiedByDeck" to data.newCardsStudiedByDeck,
-            "folders" to data.folders.map { mapOf("id" to it.id, "parent" to it.parentId, "name" to it.name, "pos" to it.position) },
+            "folders" to data.folders.map { it.jsonFields() },
             "decks" to data.decks.map { it.jsonFields() },
             "cards" to data.cards.map {
                 val r = it.review
-                mapOf(
+                mapOf<String, Any?>(
                     "id" to it.id, "deck" to it.deckId, "front" to it.front, "back" to it.back,
                     "due" to r.due, "s" to r.stability, "d" to r.difficulty,
                     "reps" to r.reps, "lapses" to r.lapses, "last" to r.lastReview,
@@ -190,9 +190,11 @@ object LibraryCodec {
                     "firstDay" to r.firstStudyDay,
                     "star" to it.starred,
                 ) + (it.spellReview?.let { r -> mapOf("spellReview" to r.jsonFields()) } ?: emptyMap()) +
-                    (if (it.contentChangedAt != 0L) mapOf("contentAt" to it.contentChangedAt) else emptyMap())
+                    timestampFields("contentAt" to it.contentChangedAt, "moveAt" to it.movedAt, "starAt" to it.starChangedAt,
+                        "reviewOverrideAt" to it.reviewOverrideAt, "spellOverrideAt" to it.spellOverrideAt) +
+                    (it.newStudyUndo?.jsonFields() ?: emptyMap())
             },
-        ) + deletionFields(data.deletedDeckIds, data.deletedCardIds),
+        ) + deletionFields(data.deletedDeckIds, data.deletedCardIds, data.deletedFolderIds),
     )
 
     @Suppress("UNCHECKED_CAST")
@@ -213,11 +215,12 @@ object LibraryCodec {
             newCardsStudied = (root["newCardsStudied"] as? Number)?.toInt()?.coerceAtLeast(0) ?: 0,
             newCardsStudiedByDeck = byDeck,
             folders = list("folders").map {
-                Folder(it.str("id")!!, it.str("parent"), it.str("name").orEmpty(), it.long("pos").toInt())
+                Folder(it.str("id")!!, it.str("parent"), it.str("name").orEmpty(), it.long("pos").toInt(), it.long("nameAt"))
             },
             decks = list("decks").map {
                 Deck(it.str("id")!!, it.str("folder"), it.str("name").orEmpty(), it.long("pos").toInt(),
-                    spellEnabled = it["spell"] == true, spellChangedAt = it.long("spellAt"), nameChangedAt = it.long("nameAt"))
+                    spellEnabled = it["spell"] == true, spellChangedAt = it.long("spellAt"), nameChangedAt = it.long("nameAt"),
+                    movedAt = it.long("moveAt"))
             },
             cards = list("cards").map {
                 Card(
@@ -233,10 +236,16 @@ object LibraryCodec {
                     starred = it["star"] == true,
                     spellReview = decodeReviewFields(it["spellReview"]),
                     contentChangedAt = it.long("contentAt"),
+                    movedAt = it.long("moveAt"),
+                    starChangedAt = it.long("starAt"),
+                    reviewOverrideAt = it.long("reviewOverrideAt"),
+                    spellOverrideAt = it.long("spellOverrideAt"),
+                    newStudyUndo = decodeNewStudyUndo(it["newStudyUndo"]),
                 )
             },
             deletedDeckIds = decodeDeletedIds(root["deletedDeckIds"]),
             deletedCardIds = decodeDeletedIds(root["deletedCardIds"]),
+            deletedFolderIds = decodeDeletedIds(root["deletedFolderIds"]),
         )
     }
 }
@@ -253,14 +262,28 @@ internal fun decodeReviewFields(raw: Any?): ReviewState? {
         lapses = n("lapses")?.toInt() ?: 0, lastReview = n("last")?.toLong() ?: 0,
         relearning = r["relearn"] == true, firstStudyDay = n("firstDay")?.toLong() ?: 0)
 }
+internal fun timestampFields(vararg times: Pair<String, Long>): Map<String, Long> =
+    times.filter { it.second != 0L }.toMap()
+
+internal fun NewStudyUndo.jsonFields(): Map<String, Any?> =
+    mapOf("newStudyUndo" to mapOf("day" to day, "deck" to deckId, "at" to at))
+
+internal fun decodeNewStudyUndo(value: Any?): NewStudyUndo? {
+    val fields = value as? Map<*, *> ?: return null
+    return NewStudyUndo((fields["day"] as? Number)?.toLong() ?: return null,
+        fields["deck"] as? String ?: return null, (fields["at"] as? Number)?.toLong() ?: return null)
+}
+internal fun Folder.jsonFields(): Map<String, Any?> = mapOf("id" to id, "parent" to parentId, "name" to name, "pos" to position) +
+    timestampFields("nameAt" to nameChangedAt)
+
 internal fun Deck.jsonFields(): Map<String, Any?> = mapOf("id" to id, "folder" to folderId, "name" to name, "pos" to position) +
     (if (spellEnabled) mapOf("spell" to true) else emptyMap()) +
-    (if (spellChangedAt != 0L) mapOf("spellAt" to spellChangedAt) else emptyMap()) +
-    (if (nameChangedAt != 0L) mapOf("nameAt" to nameChangedAt) else emptyMap())
+    timestampFields("spellAt" to spellChangedAt, "nameAt" to nameChangedAt, "moveAt" to movedAt)
 
-internal fun deletionFields(deckIds: Set<String>, cardIds: Set<String>): Map<String, Any?> = buildMap {
+internal fun deletionFields(deckIds: Set<String>, cardIds: Set<String>, folderIds: Set<String>): Map<String, Any?> = buildMap {
     if (deckIds.isNotEmpty()) put("deletedDeckIds", deckIds.sorted())
     if (cardIds.isNotEmpty()) put("deletedCardIds", cardIds.sorted())
+    if (folderIds.isNotEmpty()) put("deletedFolderIds", folderIds.sorted())
 }
 
 internal fun decodeDeletedIds(value: Any?): Set<String> =

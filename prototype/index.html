@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>墨笺 InkSlip · S4 墨水屏产品交互原型（Style B 实体索引卡）</title>
+<title>墨记 InkMemo · S4 墨水屏产品交互原型（Style B 实体索引卡）</title>
 <style>
   :root {
     --page-bg: #e8e6e0;
@@ -702,10 +702,15 @@
         <!-- ========== 1. LIBRARY SCREEN ========== -->
         <div id="scr-library" class="screen-pad">
           <div class="topbar">
-            <span class="topbar-title"><span class="hole"></span>墨笺 <span style="font-weight:500; font-size:11.5px; color:var(--ink-muted);">InkSlip</span></span>
+            <span class="topbar-title"><span class="hole"></span>墨记</span>
             <button class="pill" onclick="syncToast(this)">同步 ✓</button>
           </div>
 
+          <div class="seg-pills">
+            <button class="seg-pill" onclick="openBrowse('search')">搜索</button>
+            <button class="seg-pill" onclick="openBrowse('starred')">收藏</button>
+            <button class="seg-pill" onclick="openBrowse('all')">全部卡片</button>
+          </div>
           <div class="stats-row">
             <div class="stat-card">
               <div class="stat-label">今日新学</div>
@@ -722,6 +727,7 @@
           </div>
 
           <div class="scroll-area">
+            <div class="opt-row"><strong>日语</strong><button class="pill" onclick="openPanel('folder')">管理</button></div>
             <div class="deck-card featured" onclick="openDeck('Kaishi 1.5k 中文版')">
               <div class="deck-card-top">
                 <div class="deck-name"><span class="hole"></span>Kaishi 1.5k 中文版</div>
@@ -759,7 +765,7 @@
           <div class="topbar">
             <button class="plain-btn" onclick="goScreen('library')">← 返回</button>
             <span class="topbar-title" id="deckTitle">Kaishi 1.5k</span>
-            <span style="width:42px;"></span>
+            <button class="pill" aria-label="牌组管理" onclick="openPanel('deck')">⋯</button>
           </div>
 
           <div class="scroll-area">
@@ -785,6 +791,7 @@
               <span>拼写自测</span>
               <span>默写练习 →</span>
             </button>
+            <button class="b-block-btn" onclick="openPanel('practice')">自由练习 →</button>
 
             <div class="index-card">
               <div class="index-card-head"><span>牌组设置</span><span>OPTIONS</span></div>
@@ -804,11 +811,27 @@
           </div>
         </div>
 
+        <div id="scr-browse" class="screen-pad hidden">
+          <div class="topbar">
+            <button class="plain-btn" onclick="goScreen('library')">← 返回</button>
+            <span class="topbar-title" id="browseTitle">搜索</span>
+          </div>
+          <input id="browseQuery" aria-label="搜索词面、释义或牌组" placeholder="词面、释义或牌组" oninput="renderBrowse()" style="background:#fff;color:#000;border:2px solid #000;border-radius:8px;padding:10px;margin:6px 0;font:inherit;">
+          <button id="browsePractice" class="b-block-btn solid hidden" onclick="practiceStart(0, 'browse')">练习收藏卡片</button>
+          <div class="scroll-area" id="browseResults"></div>
+        </div>
+        <dialog id="workflowDialog" style="width:min(300px,90vw);max-height:55%;background:#fff;color:#000;border:2px solid #000;border-radius:12px;padding:12px;">
+          <h3 id="workflowTitle" style="margin:0 0 8px"></h3>
+          <div id="workflowOptions"></div>
+          <button class="b-block-btn" onclick="document.getElementById('workflowDialog').close()">关闭</button>
+        </dialog>
+
         <!-- ========== 3. STUDY SCREEN ========== -->
         <div id="scr-study" class="screen-pad hidden">
           <div class="topbar">
             <button class="plain-btn" onclick="goScreen('library')">← 词库</button>
             <span class="pill" id="studyProgress">12 / 41 · 复习</span>
+            <button id="studyUndo" class="pill hidden" onclick="undoRating()">撤销</button>
           </div>
 
           <!-- Recognition Front -->
@@ -837,6 +860,10 @@
               <div class="b-divider"></div>
               <div class="b-sec-label">释义</div>
               <div class="b-def" id="backDef">镇上的居民，城镇居民</div>
+              <details id="backEnglish" class="hidden">
+                <summary>英文释义</summary>
+                <p>the natural environment in which an animal or plant normally lives</p>
+              </details>
               <div class="b-ex-box">
                 <span id="backEx">町民の協力で祭りが成功した。</span>
                 <div class="b-ex-zh" id="backExZh">在镇上居民的协助下，祭典取得了成功。</div>
@@ -931,11 +958,11 @@
           </div>
           <div class="scroll-area">
             <div class="index-card">
-              <div class="opt-row"><div><strong>町民</strong> <span style="font-size:12px; color:var(--ink-sub);">ちょうみん</span></div><span style="font-size:12px; color:var(--ink-muted);">镇上的居民</span></div>
-              <div class="opt-row"><div><strong>準備</strong> <span style="font-size:12px; color:var(--ink-sub);">じゅんび</span></div><span style="font-size:12px; color:var(--ink-muted);">准备，预备</span></div>
-              <div class="opt-row"><div><strong>約束</strong> <span style="font-size:12px; color:var(--ink-sub);">やくそく</span></div><span style="font-size:12px; color:var(--ink-muted);">约定，承诺</span></div>
-              <div class="opt-row"><div><strong>habitat</strong></div><span style="font-size:12px; color:var(--ink-muted);">栖息地</span></div>
-              <div class="opt-row"><div><strong>resilient</strong></div><span style="font-size:12px; color:var(--ink-muted);">有韧性的</span></div>
+              <button class="b-block-btn" onclick="openPanel('review', 0)"><span>町民</span><span>镇上的居民 →</span></button>
+              <button class="b-block-btn" onclick="openPanel('review', 2)"><span>準備</span><span>准备，预备 →</span></button>
+              <button class="b-block-btn" onclick="openPanel('review', 3)"><span>約束</span><span>约定，承诺 →</span></button>
+              <button class="b-block-btn" onclick="openPanel('review', 1)"><span>habitat</span><span>栖息地 →</span></button>
+              <button class="b-block-btn" onclick="openPanel('review', 4)"><span>resilient</span><span>有韧性的 →</span></button>
             </div>
           </div>
           <div class="bottom-nav">
@@ -955,7 +982,6 @@
             <div class="index-card">
               <div class="index-card-head"><span>墨水屏显示与手感</span><span>DISPLAY</span></div>
               <div class="opt-row" onclick="toggleBg()"><strong>纯白高对比底色</strong><span class="pill" id="einkSwitch">纸感</span></div>
-              <div class="opt-row" onclick="toggleLines()"><strong>卡片淡横格线</strong><span class="pill solid" id="lineSwitch">已开启</span></div>
               <div class="opt-row"><strong>音量键翻面 / 评分</strong><span class="pill solid">已开启</span></div>
             </div>
             <div class="index-card">
@@ -979,7 +1005,7 @@
   <!-- RIGHT: QUICK JUMP & SPEC -->
   <div class="side">
     <div class="panel">
-      <h1>墨笺 InkSlip · S4 原型（Style B 实体索引卡）</h1>
+      <h1>墨记 InkMemo · S4 原型（Style B 实体索引卡）</h1>
       <p>完全围绕「实体索引卡 / 纸片手账风」打造的全流程 S4 原型。你可以和刚才的 A+D 版本并排对比手感：</p>
 
       <div style="margin-bottom:10px; font-size:12px; font-weight:800;">页面直达：</div>
@@ -998,7 +1024,6 @@
       <div style="margin-bottom:10px; font-size:12px; font-weight:800;">显示调节：</div>
       <div class="btn-wrap">
         <button class="ctrl-btn" id="bgBtn" onclick="toggleBg()">底色：墨水屏纸感</button>
-        <button class="ctrl-btn active" id="linesBtn" onclick="toggleLines()">横格线：开启</button>
         <button class="ctrl-btn" id="sizeBtn" onclick="toggleSize()">字号：标准</button>
       </div>
     </div>
@@ -1075,7 +1100,7 @@
   }
 
   function goScreen(name) {
-    ['library', 'deck', 'study', 'today', 'settings'].forEach(s => {
+    ['library', 'deck', 'study', 'today', 'settings', 'browse'].forEach(s => {
       document.getElementById('scr-' + s).classList.toggle('hidden', s !== name);
     });
     if (name !== 'study') updateJumpActive(name);
@@ -1087,7 +1112,12 @@
     goScreen('deck');
   }
 
-  function startStudy(idx) {
+  let studyReturn = 'library';
+  function startStudy(idx, origin = 'library') {
+    previousRating = null;
+    studyReturn = origin;
+    document.querySelector('#scr-study .plain-btn').onclick = () => goScreen(studyReturn);
+    document.getElementById('studyUndo').classList.add('hidden');
     cardIdx = idx;
     goScreen('study');
     renderCard();
@@ -1095,7 +1125,7 @@
 
   function renderCard() {
     const c = cards[cardIdx % cards.length];
-    document.getElementById('studyProgress').textContent = c.progress;
+    document.getElementById('studyProgress').textContent = studyReturn === 'library' ? c.progress : '自由练习';
 
     ['study-front', 'study-reveal-btn', 'study-back', 'study-actions', 'study-spell-jp', 'study-spell-en', 'study-summary']
       .forEach(id => document.getElementById(id).classList.add('hidden'));
@@ -1123,6 +1153,9 @@
   }
 
   function revealCard() {
+    const english = document.getElementById('backEnglish');
+    english.open = false;
+    english.classList.toggle('hidden', cardIdx !== 1);
     document.getElementById('study-front').classList.add('hidden');
     document.getElementById('study-reveal-btn').classList.add('hidden');
     document.getElementById('study-back').classList.remove('hidden');
@@ -1131,8 +1164,90 @@
   }
 
   function rateCard(btn) {
-    flashBtn(btn);
-    setTimeout(nextCard, 120);
+    previousRating = cardIdx;
+    document.getElementById('studyUndo').classList.remove('hidden');
+    nextCard();
+  }
+
+  let previousRating = null;
+  function undoRating() {
+    if (previousRating === null) return;
+    cardIdx = previousRating;
+    previousRating = null;
+    document.getElementById('studyUndo').classList.add('hidden');
+    renderCard();
+    revealCard();
+  }
+
+  const browseCards = [
+    { front: '町民', back: 'ちょうみん · 镇上的居民', deck: 'Kaishi 1.5k 中文版', starred: true, filter: '到期' },
+    { front: 'habitat', back: '栖息地', deck: 'IELTS 核心词汇 3611', starred: true, filter: '新词' },
+    { front: '準備', back: 'じゅんび · 准备，预备', deck: 'Kaishi 1.5k 中文版', starred: false, filter: '到期' },
+    { front: '約束', back: 'やくそく · 约定，承诺', deck: 'Kaishi 1.5k 中文版', starred: false, filter: '新词' },
+    { front: 'resilient', back: '有韧性的', deck: 'IELTS 核心词汇 3611', starred: false, filter: '新词' },
+  ];
+  let browseMode = 'search';
+  function openBrowse(mode) {
+    browseMode = mode;
+    document.getElementById('browseTitle').textContent = {search:'搜索', starred:'收藏', all:'全部卡片'}[mode];
+    const query = document.getElementById('browseQuery');
+    query.value = '';
+    query.classList.toggle('hidden', mode !== 'search');
+    document.getElementById('browsePractice').classList.toggle('hidden', mode !== 'starred');
+    renderBrowse();
+    goScreen('browse');
+  }
+  function renderBrowse() {
+    const query = document.getElementById('browseQuery').value.trim().toLowerCase();
+    const matches = browseCards.map((card, i) => ({...card, i})).filter(card =>
+      browseMode === 'all' || (browseMode === 'starred' && card.starred) ||
+      (browseMode === 'search' && query && [card.front, card.back, card.deck].some(value => value.toLowerCase().includes(query))));
+    document.getElementById('browseResults').innerHTML = matches.map(card =>
+      `<div class="index-card"><div class="opt-row"><button class="plain-btn" onclick="openPanel('review', ${card.i})">${card.front} · ${card.back}</button>
+      <button class="pill" onclick="pronounce(${card.i})">朗读</button></div><div class="opt-row"><span>${card.deck}</span><button class="pill" onclick="openPanel('edit', ${card.i})">编辑</button></div></div>`
+    ).join('') || '<p>没有匹配的卡片</p>';
+  }
+  function pronounce(index) {
+    if (!('speechSynthesis' in window)) return;
+    const utterance = new SpeechSynthesisUtterance(browseCards[index].front);
+    utterance.lang = browseCards[index].deck.startsWith('Kaishi') ? 'ja-JP' : 'en-US';
+    speechSynthesis.speak(utterance);
+  }
+  function practiceStart(index, origin) {
+    document.getElementById('workflowDialog').close();
+    startStudy(index, origin);
+  }
+  function openPanel(kind, index = 0) {
+    const { front, back, starred } = browseCards[index];
+    const button = (label, action) => `<button class="b-block-btn" onclick="${action}">${label}</button>`;
+    const panels = {
+      review: [front, `<p>${back}</p>` + button('朗读', `pronounce(${index})`) +
+        button(starred ? '★ 取消收藏' : '☆ 收藏', `browseCards[${index}].starred = !browseCards[${index}].starred; renderBrowse(); openPanel('review', ${index})`) +
+        button('编辑', `openPanel('edit', ${index})`)],
+      edit: ['编辑卡片', `<p><input aria-label="词面" value="${front}"></p><p><textarea aria-label="背面">${back}</textarea></p>` +
+        button('移动卡片', "openPanel('moveCard')")],
+      practice: ['自由练习', '<p>练习结果不计入排期。</p>' + ['全部', '到期', '新词', '已收藏'].map((label, i) =>
+        button(label, `practiceStart(${i === 2 ? 1 : 0}, 'deck')`)).join('')],
+      deck: ['管理牌组', button('移动到文件夹', "openPanel('moveDeck')") +
+        button('重置学习进度', "openPanel('reset')") + button('导出 TXT', "openPanel('exportTxt')") +
+        button('导出 ZIP', "openPanel('exportZip')")],
+      folder: ['管理文件夹', button('重命名', "openPanel('renameFolder')") +
+        button('删除文件夹', "openPanel('deleteFolder')") + button('导出文件夹 ZIP', "openPanel('exportZip')")],
+      moveCard: ['移动卡片', button('IELTS 核心词汇 3611', "closeWorkflow()")],
+      moveDeck: ['移动牌组', button('词库根目录', "closeWorkflow()") + button('日语', "closeWorkflow()")],
+      reset: ['重置学习进度', '<p>清除本牌组的认词和默写进度？</p>' + button('确认重置', "closeWorkflow()")],
+      renameFolder: ['重命名文件夹', '<p><input aria-label="文件夹名称" value="日语"></p>' + button('保存', "closeWorkflow()")],
+      deleteFolder: ['删除文件夹', '<p>同时删除该文件夹中的子文件夹、牌组和卡片？</p>' + button('确认删除', "closeWorkflow()")],
+      exportTxt: ['导出 TXT', '<p>导出已保存至 Download。</p>'],
+      exportZip: ['导出 ZIP', '<p>导出已保存至 Download。</p>'],
+    };
+    document.getElementById('workflowTitle').textContent = panels[kind][0];
+    document.getElementById('workflowOptions').innerHTML = panels[kind][1];
+    const dialog = document.getElementById('workflowDialog');
+    if (!dialog.open) dialog.showModal();
+  }
+  function closeWorkflow() {
+    document.getElementById('workflowDialog').close();
   }
 
   function nextCard() {
@@ -1222,15 +1337,6 @@
     const sw = document.getElementById('einkSwitch');
     sw.classList.toggle('solid', pure);
     sw.textContent = pure ? '纯白高对比' : '纸感';
-  }
-
-  function toggleLines() {
-    const off = document.body.classList.toggle('no-lines');
-    document.getElementById('linesBtn').textContent = off ? '横格线：关闭' : '横格线：开启';
-    document.getElementById('linesBtn').classList.toggle('active', !off);
-    const sw = document.getElementById('lineSwitch');
-    sw.classList.toggle('solid', !off);
-    sw.textContent = off ? '已关闭' : '已开启';
   }
 
   function toggleSize() {

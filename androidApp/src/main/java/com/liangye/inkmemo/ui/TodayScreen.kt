@@ -16,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,12 +37,18 @@ fun TodayScreen(
     library: LibraryData,
     settings: InkMemoSettings,
     now: Long,
+    onUpdateLibrary: ((LibraryData) -> LibraryData) -> Unit,
     onSelectTab: (MainTab) -> Unit,
 ) {
     val bg = EinkPalette.background(settings.pureWhiteBg)
     val today = library.todayStudied(studyDay(now))
     var showLearned by remember { mutableStateOf(true) }
     val list = if (showLearned) today.learned else today.reviewed
+    var reviewId by rememberSaveable { mutableStateOf<String?>(null) }
+    val playback = rememberCardPlayback()
+    library.cards.firstOrNull { it.id == reviewId }?.let { card ->
+        CardReviewDialog(card, library, bg, playback, onUpdateLibrary, { reviewId = null })
+    }
 
     Column(
         modifier = Modifier
@@ -100,6 +107,7 @@ fun TodayScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .einkClickable { reviewId = card.id }
                                     .padding(horizontal = 14.dp, vertical = 12.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically,
@@ -135,6 +143,7 @@ private fun TodayScreenPreview() {
         library = LibraryData(cards = listOf(Card("1", "d1", "町民", "ちょうみん"))),
         settings = InkMemoSettings(),
         now = 1000L,
+        onUpdateLibrary = {},
         onSelectTab = {},
     )
 }
