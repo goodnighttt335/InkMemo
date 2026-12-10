@@ -207,7 +207,7 @@ internal fun CardReviewDialog(
                 EinkActionChip("▶ 朗读") { playback?.play(card, reportUnavailable = true) }
                 EinkActionChip(
                     label = if (card.starred) "★ 取消收藏" else "☆ 收藏",
-                    filled = card.starred,
+                    solid = card.starred,
                 ) {
                     onUpdateLibrary { it.toggleStar(card.id, System.currentTimeMillis()) }
                 }
