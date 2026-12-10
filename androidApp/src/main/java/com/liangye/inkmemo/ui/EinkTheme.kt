@@ -37,10 +37,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 object EinkPalette {
-    val Ink = Color(0xFF111111)
-    val InkSub = Color(0xFF444444)
-    val InkMuted = Color(0xFF6E6E6E)
-    val LineLight = Color(0xFFC8C6BE)
+    val Ink = Color(0xFF000000)
+    val InkSub = Color(0xFF222222)
+    val InkMuted = Color(0xFF333333)
+    val LineLight = Color(0xFF000000)
     val Paper = Color(0xFFF6F5F0)
     val PureWhite = Color(0xFFFFFFFF)
 
