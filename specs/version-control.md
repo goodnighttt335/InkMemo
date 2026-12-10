@@ -32,6 +32,7 @@
   - 独立特性开发（如 `feat/kmp-gradle`、`feat/s4-eink-ui`、`feat/webdav-sync`、`feat/desktop-app`）；
   - 涉及多文件重构或可能产生编译中断的探索性改动。
   - 验证通过后合并回 `main`（保持 `main` 始终处于可编译、测试通过状态）。
+  - 主要特性分支（如 `feat/kmp-scaffold`、`feat/s4-eink-ui`）合并后保留分支指针便于回顾，仅小修临时分支按需删除。
 - **无需强开分支的情况**：
   - 单点 Bug 修复、文案/样式微调、规范文档补充或单测补齐，可直接提交在当前分支或 `main` 上。
 
