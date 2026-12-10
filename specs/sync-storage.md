@@ -29,6 +29,10 @@
 - 词库文件以追加方式导入。同牌组内按正面匹配卡片并保留学习进度，保留导入文件之外的卡片。
 - 系统文件选择器不可用时，使用内置文件选择器。共享存储授权后从 Download 开始，可浏览上级目录及子目录。
 
+### Requirement: 完整备份导出
+
+- 设置页将带时间戳的备份 ZIP 写入 Download 目录。包内包含 `library.json` 和 `word-audio.zip`，没有离线录音时写入空音频包。ZIP 解压后可通过现有导入入口分别恢复词库和音频。
+
 ### Requirement: 旧版 Cards 数据零丢失迁移（一期重点）
 
 - 墨记（InkMemo）一期实现本地持久化与导入时，MUST 兼容读取原 `Cards` 导出的 `library.json`、`catalog.json.gz`、`progress.json.gz` 与 `word-audio.zip`。

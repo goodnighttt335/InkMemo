@@ -42,6 +42,9 @@ fun SettingsScreen(
     syncBusy: Boolean = false,
     syncMessage: String? = null,
     onImport: () -> Unit,
+    onExportBackup: () -> Unit,
+    backupBusy: Boolean = false,
+    backupMessage: String? = null,
     onSelectTab: (MainTab) -> Unit,
 ) {
     val bg = EinkPalette.background(settings.pureWhiteBg)
@@ -68,6 +71,16 @@ fun SettingsScreen(
                 onClick = { panel = SettingsPanel.WEB_DAV },
             )
             SettingsRow("导入文件", "选择 →", onClick = onImport)
+            SettingsRow(
+                "导出完整备份",
+                if (backupBusy) "导出中…" else "ZIP →",
+                enabled = !backupBusy,
+                onClick = onExportBackup,
+            )
+            backupMessage?.let {
+                Text(it, fontSize = EinkType.Secondary, color = EinkPalette.Ink, modifier = Modifier.padding(12.dp))
+                HorizontalDivider(color = EinkPalette.LineLight)
+            }
             SettingsRow("默认每日新卡目标", limitLabel(settings.dailyNewLimit)) { panel = SettingsPanel.NEW_LIMIT }
             SettingsRow("字号大小", FontSizeOption.fromScale(settings.fontScale).label) { panel = SettingsPanel.FONT }
             SettingsRow("屏幕底色", if (settings.pureWhiteBg) "纯白" else "纸感") {
@@ -134,11 +147,12 @@ private fun SettingsRow(
     title: String,
     value: String,
     action: (@Composable () -> Unit)? = null,
+    enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Row(
-            modifier = Modifier.weight(1f).einkClickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 10.dp),
+            modifier = Modifier.weight(1f).einkClickable(enabled = enabled, onClick = onClick).padding(horizontal = 12.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -195,6 +209,7 @@ private fun SettingsScreenPreview() {
         onSaveWebDavConfig = {},
         onSync = {},
         onImport = {},
+        onExportBackup = {},
         onSelectTab = {},
     )
 }

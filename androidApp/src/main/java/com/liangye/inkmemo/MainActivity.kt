@@ -50,6 +50,7 @@ class MainActivity : ComponentActivity() {
             val settings by settingsStore.settings.collectAsState()
             val webDavConfig by settingsStore.webDavConfig.collectAsState()
             val syncStatus by model.syncStatus.collectAsState()
+            val backupStatus by model.backupStatus.collectAsState()
             var route by remember { mutableStateOf<Route>(Route.Tab(MainTab.LIBRARY)) }
             var statusMessage by remember { mutableStateOf<String?>(null) }
 
@@ -89,6 +90,9 @@ class MainActivity : ComponentActivity() {
                             syncBusy = syncStatus.busy,
                             syncMessage = syncStatus.message,
                             onImport = { pickImport(false) },
+                            onExportBackup = model::exportBackup,
+                            backupBusy = backupStatus.busy,
+                            backupMessage = backupStatus.message,
                             onSelectTab = { tab -> route = Route.Tab(tab) },
                         )
                     }

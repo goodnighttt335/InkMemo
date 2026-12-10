@@ -12,6 +12,7 @@ import com.liangye.inkmemo.data.WebDavConfig
 import com.liangye.inkmemo.data.WebDavConflict
 import com.liangye.inkmemo.data.WebDavFailure
 import com.liangye.inkmemo.data.WebDavSync
+import com.liangye.inkmemo.data.exportLibraryBackup
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,30 +24,51 @@ import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import javax.net.ssl.SSLException
 
-internal data class SyncStatus(val busy: Boolean = false, val message: String? = null)
+internal data class OperationStatus(val busy: Boolean = false, val message: String? = null)
 
 internal class InkMemoViewModel(app: Application) : AndroidViewModel(app) {
     val libraryStore = LibraryStore(File(app.filesDir, "library.json"))
     val settingsStore = SettingsStore(app)
     private val audioPack = OfflineAudioPack(app.filesDir)
     private val cacheDir = app.cacheDir
-    private val _syncStatus = MutableStateFlow(SyncStatus())
+    private val _syncStatus = MutableStateFlow(OperationStatus())
     val syncStatus = _syncStatus.asStateFlow()
+    private val _backupStatus = MutableStateFlow(OperationStatus())
+    val backupStatus = _backupStatus.asStateFlow()
 
     fun saveSyncConfig(config: WebDavConfig) {
         check(!_syncStatus.value.busy) { "请等待当前同步结束。" }
         settingsStore.saveWebDavConfig(config)
-        _syncStatus.value = SyncStatus()
+        _syncStatus.value = OperationStatus()
+    }
+
+    fun exportBackup() {
+        if (_backupStatus.value.busy) return
+        _backupStatus.value = OperationStatus(busy = true, message = "正在导出备份…")
+        viewModelScope.launch {
+            try {
+                val path = withContext(Dispatchers.IO) {
+                    exportLibraryBackup(getApplication<Application>(), libraryStore.data.value, audioPack)
+                }
+                _backupStatus.value = OperationStatus(message = "备份已保存至 $path")
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                _backupStatus.value = OperationStatus(message = "导出失败，请检查剩余存储空间后重试。")
+            } finally {
+                if (_backupStatus.value.busy) _backupStatus.value = OperationStatus()
+            }
+        }
     }
 
     fun sync() {
         if (_syncStatus.value.busy) return
         val config = settingsStore.webDavConfig.value
         if (!config.isConfigured) {
-            _syncStatus.value = SyncStatus(message = "请在设置页保存 WebDAV 配置。")
+            _syncStatus.value = OperationStatus(message = "请在设置页保存 WebDAV 配置。")
             return
         }
-        _syncStatus.value = SyncStatus(busy = true, message = "正在同步词库与学习进度…")
+        _syncStatus.value = OperationStatus(busy = true, message = "正在同步词库与学习进度…")
         viewModelScope.launch {
             var librarySummary: String? = null
             try {
@@ -56,12 +78,12 @@ internal class InkMemoViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 settingsStore.saveCatalogCheckpoint(config, library.checkpoint)
                 librarySummary = "新增 ${library.addedCards} 张，更新 ${library.updatedCards} 张，共 ${library.totalCards} 张"
-                _syncStatus.value = SyncStatus(busy = true, message = "正在同步离线录音…")
+                _syncStatus.value = OperationStatus(busy = true, message = "正在同步离线录音…")
                 val audio = withContext(Dispatchers.IO) {
                     WebDavAudioSync(client, audioPack, cacheDir).sync(settingsStore.audioCheckpoint(config))
                 }
                 settingsStore.saveAudioCheckpoint(config, audio.checkpoint)
-                _syncStatus.value = SyncStatus(
+                _syncStatus.value = OperationStatus(
                     message = "同步完成 · $librarySummary\n录音下载 ${audio.downloaded} 条，上传 ${audio.uploaded} 条",
                 )
             } catch (cancelled: CancellationException) {
@@ -75,9 +97,9 @@ internal class InkMemoViewModel(app: Application) : AndroidViewModel(app) {
                     else -> "无法读取或保存同步文件，请检查网络和剩余存储空间。"
                 }
                 val prefix = librarySummary?.let { "词库已同步 · $it\n音频同步失败" } ?: "同步失败"
-                _syncStatus.value = SyncStatus(message = "$prefix · ${detail ?: "请重试"}")
+                _syncStatus.value = OperationStatus(message = "$prefix · ${detail ?: "请重试"}")
             } finally {
-                if (_syncStatus.value.busy) _syncStatus.value = SyncStatus()
+                if (_syncStatus.value.busy) _syncStatus.value = OperationStatus()
             }
         }
     }
