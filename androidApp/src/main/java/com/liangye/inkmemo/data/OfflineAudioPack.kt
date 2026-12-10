@@ -10,7 +10,7 @@ import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
 
 internal class OfflineAudioPack(private val directory: File) {
-    private val file = File(directory, "word-audio.zip")
+    val file = File(directory, "word-audio.zip")
 
     fun readClip(name: String): ByteArray? {
         if (!file.isFile) return null
@@ -26,6 +26,40 @@ internal class OfflineAudioPack(private val directory: File) {
         require(entries.isNotEmpty() && entries.all { it.size in 1..MAX_CLIP_BYTES } &&
             entries.map { it.name }.toSet().size == entries.size) { "音频包中没有录音或录音条目无效。" }
         mergeClips(zip, entries.associate { it.name to it.name })
+    }
+
+    fun entryNames(): Set<String> {
+        if (!file.exists()) return emptySet()
+        return ZipFile(file).use { zip ->
+            zip.entries().asSequence()
+                .filter { wordEntry.matches(it.name) && it.size in 1..MAX_CLIP_BYTES }
+                .map { it.name }.toSet()
+        }
+    }
+
+    fun mergeFrom(source: OfflineAudioPack): Int = if (source.file.isFile) importPack(source.file) else 0
+
+    fun writeDelta(output: File, remoteEntries: Set<String>): List<String> {
+        if (!file.exists()) return emptyList()
+        return ZipFile(file).use { zip ->
+            val missing = zip.entries().asSequence().filter {
+                wordEntry.matches(it.name) && it.size in 1..MAX_CLIP_BYTES && it.name !in remoteEntries
+            }.distinctBy { it.name }.toList()
+            if (missing.isEmpty()) return emptyList()
+            ZipOutputStream(output.outputStream().buffered()).use { out ->
+                out.setLevel(Deflater.NO_COMPRESSION)
+                out.putNextEntry(ZipEntry(FORMAT_MARKER))
+                out.write('1'.code)
+                out.closeEntry()
+                for (entry in missing) {
+                    out.putNextEntry(ZipEntry(entry.name))
+                    out.write(zip.readClip(entry))
+                    out.closeEntry()
+                }
+            }
+            require(output.length() <= MAX_ARCHIVE_BYTES) { "待上传音频包超过 512 MB。" }
+            missing.map { it.name }
+        }
     }
 
     fun mergeClips(source: ZipFile, entryNames: Map<String, String>): Int = synchronized(writeLock) {

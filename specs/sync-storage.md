@@ -11,12 +11,16 @@
 `SyncCodec.kt` 与 `SyncMerge.kt` 负责多端同步编解码与冲突合并：
 - 采用动静分离 Gzip 分片：`catalog.json.gz`（文件夹、牌组、卡片内容与牌组开关）与 `progress.json.gz`（`review` 与可选 `spellReview` 状态），配合 `ETag` 跳过未变更拉取。
 - 合并策略：`review` 与 `spellReview` 分别按已学习优先、`lastReview` 时间戳较新、`reps` / `lapses` 规则独立合并；牌组 `spellEnabled` 按 `spellChangedAt` 较新者胜出。
+- Android 本地词库继续存为单文件 `library.json`。WebDAV 首次同步兼容服务端旧版 `library.json`，将进度先于词库写入分片。
+- 设置页保存 HTTPS 服务器、账号、第三方应用密码和远端目录。客户端仅在本地词库哈希匹配上次成功同步的记录时，使用缓存的 `ETag` 进行条件下载。更新远端分片时校验下载时的版本。
 
 ### Requirement: 音频包安全与只增不减合并
 
 - 离线发音统一使用 `word-audio.zip`，按卡片正面+背面修剪后的稳定键索引。
 - 导入 `.apkg` 或合并音频包时，MUST 保留并合并已有 `word-audio.zip` 中的录音条目，禁止覆盖或清空用户原有离线音频。
 - Android 词库页可单独导入 Cards 的 `word-audio.zip`。已有录音优先，同键录音跳过，合并成功后原子替换音频包。
+- 首页和设置页共用一次同步任务与结果。词库与进度完成后自动同步离线录音，显示新增、更新与传输条数，音频失败时保留已同步的词库与进度。
+- 远端兼容单个 `word-audio.zip` 和 Cards 的 `audio-manifest.json.gz` 分包格式。单包同步在两端保留各自已有的同键录音，分包同步仅上传远端缺少的条目。
 
 ### Requirement: Android 多格式文件导入
 

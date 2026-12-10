@@ -11,6 +11,8 @@ import app.kompakt.flashcards.core.newId
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -21,6 +23,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 class LibraryStore(private val file: File) {
 
     private val lock = Any()
+    private val persistenceLock = Any()
     private val _data = MutableStateFlow(loadOrSeed())
     val data: StateFlow<LibraryData> = _data
 
@@ -42,6 +45,19 @@ class LibraryStore(private val file: File) {
         scheduleSave()
         return result
     }
+
+    internal fun <T> updateAndSave(transform: (LibraryData) -> Pair<LibraryData, T>): T =
+        synchronized(persistenceLock) {
+            synchronized(lock) {
+                val current = _data.value
+                val (next, result) = transform(current)
+                if (next != current) {
+                    saveSnapshot(next)
+                    _data.value = next
+                }
+                result
+            }
+        }
 
     fun importFiles(files: List<IncomingFile>, mirror: Boolean = false, appendOnly: Boolean = false): ImportReport =
         updateAndGet { it.importFiles(files, mirror, appendOnly) }
@@ -73,15 +89,21 @@ class LibraryStore(private val file: File) {
     private fun scheduleSave() {
         if (!saveQueued.compareAndSet(false, true)) return
         writer.execute {
-            saveQueued.set(false)
-            val snapshot = _data.value
-            file.parentFile?.mkdirs()
-            val tmp = File(file.parentFile, file.name + ".tmp")
-            tmp.writeText(LibraryCodec.encode(snapshot))
-            if (!tmp.renameTo(file)) {
-                file.delete()
-                tmp.renameTo(file)
+            synchronized(persistenceLock) {
+                saveQueued.set(false)
+                saveSnapshot(_data.value)
             }
+        }
+    }
+
+    private fun saveSnapshot(data: LibraryData) {
+        file.parentFile?.mkdirs()
+        val temp = File.createTempFile("library-", ".tmp", file.parentFile)
+        try {
+            temp.writeText(LibraryCodec.encode(data))
+            Files.move(temp.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+        } finally {
+            temp.delete()
         }
     }
 

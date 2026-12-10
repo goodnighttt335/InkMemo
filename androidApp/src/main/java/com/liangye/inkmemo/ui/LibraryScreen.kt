@@ -46,6 +46,9 @@ fun LibraryScreen(
     onStartStudy: (String) -> Unit,
     onSelectTab: (MainTab) -> Unit,
     onImport: () -> Unit,
+    onSync: () -> Unit,
+    syncBusy: Boolean = false,
+    syncMessage: String? = null,
     statusMessage: String? = null,
 ) {
     val bg = EinkPalette.background(settings.pureWhiteBg)
@@ -65,12 +68,15 @@ fun LibraryScreen(
             title = "墨记 InkMemo",
             bg = bg,
             right = {
-                EinkActionChip(label = "导入文件", onClick = onImport)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    EinkActionChip(label = "导入文件", onClick = onImport)
+                    EinkActionChip(label = if (syncBusy) "同步中…" else "同步", enabled = !syncBusy, onClick = onSync)
+                }
             },
         )
 
-        if (statusMessage != null) {
-            Text(statusMessage, fontSize = 12.sp, color = EinkPalette.Ink, modifier = Modifier.padding(14.dp))
+        if (syncMessage != null || statusMessage != null) {
+            Text(listOfNotNull(syncMessage, statusMessage).joinToString("\n"), fontSize = 12.sp, color = EinkPalette.Ink, modifier = Modifier.padding(14.dp))
             HorizontalDivider(color = EinkPalette.LineLight)
         }
 
@@ -185,5 +191,6 @@ private fun LibraryScreenPreview() {
         onStartStudy = {},
         onSelectTab = {},
         onImport = {},
+        onSync = {},
     )
 }

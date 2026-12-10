@@ -19,6 +19,63 @@ class SettingsStore(context: Context) {
     private val prefs = context.getSharedPreferences("inkmemo_settings", Context.MODE_PRIVATE)
     private val _settings = MutableStateFlow(read())
     val settings: StateFlow<InkMemoSettings> = _settings
+    private val davPrefs = context.getSharedPreferences("inkmemo_webdav", Context.MODE_PRIVATE)
+    private val _webDavConfig = MutableStateFlow(WebDavConfig().let { defaults ->
+        WebDavConfig(
+            serverUrl = davPrefs.getString("server_url", null) ?: defaults.serverUrl,
+            username = davPrefs.getString("username", null).orEmpty(),
+            password = davPrefs.getString("password", null).orEmpty(),
+            remoteFolder = davPrefs.getString("remote_folder", null) ?: defaults.remoteFolder,
+        )
+    })
+    val webDavConfig: StateFlow<WebDavConfig> = _webDavConfig
+
+    @Synchronized
+    fun saveWebDavConfig(config: WebDavConfig) {
+        val validated = config.validated()
+        if (validated == _webDavConfig.value) return
+        davPrefs.edit().clear()
+            .putString("server_url", validated.serverUrl)
+            .putString("username", validated.username)
+            .putString("password", validated.password)
+            .putString("remote_folder", validated.remoteFolder)
+            .apply()
+        _webDavConfig.value = validated
+    }
+
+    @Synchronized
+    internal fun catalogCheckpoint(config: WebDavConfig): CatalogCheckpoint? {
+        if (config != _webDavConfig.value) return null
+        val hash = davPrefs.getString("catalog_hash", null) ?: return null
+        val etag = davPrefs.getString("last_etag", null) ?: return null
+        return CatalogCheckpoint(hash, etag)
+    }
+
+    @Synchronized
+    internal fun saveCatalogCheckpoint(config: WebDavConfig, checkpoint: CatalogCheckpoint?) {
+        if (config != _webDavConfig.value) return
+        davPrefs.edit()
+            .putString("catalog_hash", checkpoint?.hash)
+            .putString("last_etag", checkpoint?.lastEtag)
+            .apply()
+    }
+
+    @Synchronized
+    internal fun audioCheckpoint(config: WebDavConfig): AudioCheckpoint? {
+        if (config != _webDavConfig.value) return null
+        val hash = davPrefs.getString("audio_hash", null) ?: return null
+        val etag = davPrefs.getString("audio_etag", null) ?: return null
+        return AudioCheckpoint(hash, etag)
+    }
+
+    @Synchronized
+    internal fun saveAudioCheckpoint(config: WebDavConfig, checkpoint: AudioCheckpoint?) {
+        if (config != _webDavConfig.value) return
+        davPrefs.edit()
+            .putString("audio_hash", checkpoint?.hash)
+            .putString("audio_etag", checkpoint?.etag)
+            .apply()
+    }
 
     fun update(transform: (InkMemoSettings) -> InkMemoSettings) {
         val next = transform(_settings.value)

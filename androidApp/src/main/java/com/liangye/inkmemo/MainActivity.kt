@@ -9,9 +9,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.ViewModelProvider
 import app.kompakt.flashcards.core.deck
-import com.liangye.inkmemo.data.LibraryStore
-import com.liangye.inkmemo.data.SettingsStore
 import com.liangye.inkmemo.ui.DeckScreen
 import com.liangye.inkmemo.ui.LibraryScreen
 import com.liangye.inkmemo.ui.MainTab
@@ -20,7 +19,6 @@ import com.liangye.inkmemo.ui.StudyKeyCallbacks
 import com.liangye.inkmemo.ui.StudyScreen
 import com.liangye.inkmemo.ui.TodayScreen
 import com.liangye.inkmemo.ui.rememberImportPicker
-import java.io.File
 
 private sealed interface Route {
     data class Tab(val tab: MainTab) : Route
@@ -33,12 +31,15 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val libraryStore = LibraryStore(File(filesDir, "library.json"))
-        val settingsStore = SettingsStore(applicationContext)
+        val model = ViewModelProvider(this)[InkMemoViewModel::class.java]
+        val libraryStore = model.libraryStore
+        val settingsStore = model.settingsStore
 
         setContent {
             val library by libraryStore.data.collectAsState()
             val settings by settingsStore.settings.collectAsState()
+            val webDavConfig by settingsStore.webDavConfig.collectAsState()
+            val syncStatus by model.syncStatus.collectAsState()
             var route by remember { mutableStateOf<Route>(Route.Tab(MainTab.LIBRARY)) }
             var statusMessage by remember { mutableStateOf<String?>(null) }
 
@@ -55,6 +56,9 @@ class MainActivity : ComponentActivity() {
                         onStartStudy = { deckId -> route = Route.Study(deckId) },
                         onSelectTab = { tab -> route = Route.Tab(tab) },
                         onImport = { pickImport(false) },
+                        onSync = model::sync,
+                        syncBusy = syncStatus.busy,
+                        syncMessage = syncStatus.message,
                         statusMessage = statusMessage,
                     )
                     MainTab.TODAY -> TodayScreen(
@@ -65,8 +69,13 @@ class MainActivity : ComponentActivity() {
                     )
                     MainTab.SETTINGS -> SettingsScreen(
                         settings = settings,
+                        webDavConfig = webDavConfig,
                         statusMessage = statusMessage,
                         onUpdateSettings = { settingsStore.update(it) },
+                        onSaveWebDavConfig = model::saveSyncConfig,
+                        onSync = model::sync,
+                        syncBusy = syncStatus.busy,
+                        syncMessage = syncStatus.message,
                         onImportLegacyJson = { pickImport(true) },
                         onSelectTab = { tab -> route = Route.Tab(tab) },
                     )
