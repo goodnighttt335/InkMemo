@@ -111,10 +111,7 @@ fun LibraryScreen(
             title = "墨记 InkMemo",
             bg = bg,
             right = {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    EinkActionChip(label = "导入文件", onClick = onImport)
-                    EinkActionChip(label = if (syncBusy) "同步中…" else "同步", enabled = !syncBusy, onClick = onSync)
-                }
+                EinkActionChip(label = if (syncBusy) "同步中…" else "同步", enabled = !syncBusy, onClick = onSync)
             },
         )
 
@@ -133,11 +130,18 @@ fun LibraryScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 6.dp),
+                .padding(horizontal = 14.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             Text("牌组 · ${library.decks.size}", fontSize = EinkType.Secondary, fontWeight = FontWeight.ExtraBold, color = EinkPalette.InkMuted)
-            EinkActionChip(label = "新建牌组") { panel = DeckPanel.NEW }
+            Text(
+                text = "+ 新建牌组",
+                fontSize = EinkType.Secondary,
+                fontWeight = FontWeight.Bold,
+                color = EinkPalette.Ink,
+                modifier = Modifier.einkClickable { panel = DeckPanel.NEW },
+            )
         }
         HorizontalDivider(thickness = 1.dp, color = EinkPalette.LineLight)
 
@@ -193,15 +197,16 @@ fun LibraryScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = (12 + row.depth.coerceAtMost(4) * 10).dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        .einkClickable { onOpenDeck(deck.id) }
+                        .padding(start = (14 + row.depth.coerceAtMost(4) * 10).dp, end = 14.dp, top = 14.dp, bottom = 14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Column(modifier = Modifier.weight(1f).einkClickable { onOpenDeck(deck.id) }) {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = deck.name,
                             fontFamily = FontFamily.Serif,
-                            fontSize = 16.5.sp,
+                            fontSize = 17.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = EinkPalette.Ink,
                         )
@@ -217,10 +222,6 @@ fun LibraryScreen(
                         solid = tasks.isNotEmpty() && !todayDone,
                         onClick = { if (tasks.isNotEmpty()) onStartStudy(deck.id) else onOpenDeck(deck.id) },
                     )
-                    EinkActionChip(label = "管理") {
-                        deckId = deck.id
-                        panel = DeckPanel.ACTIONS
-                    }
                 }
                 HorizontalDivider(thickness = 1.dp, color = EinkPalette.Ink)
             }

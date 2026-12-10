@@ -250,8 +250,24 @@ fun StudyScreen(
                 )
             },
             right = {
-                EinkActionChip(label = if (card == null) "新建卡片" else "管理卡片") {
-                    cardPanel = if (card == null) CardPanel.NEW else CardPanel.ACTIONS
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (task != null) {
+                        Text(
+                            text = "${(doneCount + 1).coerceAtMost(totalInitial)} / $totalInitial",
+                            fontSize = EinkType.Secondary,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = EinkPalette.Ink,
+                        )
+                    }
+                    Text(
+                        text = if (card == null) "+ 新建" else "⋯",
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Black,
+                        color = EinkPalette.Ink,
+                        modifier = Modifier.einkClickable {
+                            cardPanel = if (card == null) CardPanel.NEW else CardPanel.ACTIONS
+                        }.padding(horizontal = 4.dp),
+                    )
                 }
             },
         )
@@ -296,23 +312,29 @@ fun StudyScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                .padding(horizontal = 14.dp, vertical = 7.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                "$phaseLabel · ${(doneCount + 1).coerceAtMost(totalInitial)} / $totalInitial · 剩 ${session.queue.size}",
+                "$phaseLabel · 剩余 ${session.queue.size}",
                 fontSize = EinkType.Secondary,
                 color = EinkPalette.InkSub,
                 modifier = Modifier.weight(1f),
             )
-            EinkActionChip(label = "🔊 朗读") { playback?.play(card, reportUnavailable = true) }
             Text(
                 text = if (card.starred) "★ 已收藏" else "☆ 收藏",
                 fontSize = EinkType.Secondary,
                 fontWeight = FontWeight.Bold,
                 color = EinkPalette.Ink,
                 modifier = Modifier.einkClickable { onUpdateLibrary { it.toggleStar(card.id) } },
+            )
+            Text(
+                text = "🔊 朗读",
+                fontSize = EinkType.Secondary,
+                fontWeight = FontWeight.Bold,
+                color = EinkPalette.Ink,
+                modifier = Modifier.einkClickable { playback?.play(card, reportUnavailable = true) },
             )
         }
         HorizontalDivider(thickness = 1.dp, color = EinkPalette.Ink)
@@ -455,20 +477,25 @@ private fun RatingBar(
     bg: Color,
     onRate: (Rating) -> Unit,
 ) {
-    Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min).background(bg)) {
-        intervals.forEachIndexed { idx, (r, label, interval) ->
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(bg)
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        intervals.forEach { (r, label, interval) ->
             Column(
                 modifier = Modifier
                     .weight(1f)
+                    .border(1.5.dp, EinkPalette.Ink)
+                    .background(EinkPalette.PureWhite)
                     .einkClickable { onRate(r) }
-                    .padding(vertical = 12.dp),
+                    .padding(vertical = 10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Text(label, fontSize = 13.5.sp, fontWeight = FontWeight.ExtraBold, color = EinkPalette.Ink)
-                Text(interval, fontSize = EinkType.Secondary, color = EinkPalette.InkMuted)
-            }
-            if (idx < intervals.lastIndex) {
-                Box(modifier = Modifier.width(1.dp).fillMaxHeight().background(EinkPalette.Ink))
+                Text(label, fontSize = EinkType.Action, fontWeight = FontWeight.ExtraBold, color = EinkPalette.Ink)
+                Text(interval, fontSize = 11.5.sp, color = EinkPalette.InkMuted)
             }
         }
     }
@@ -675,8 +702,16 @@ private fun SectionSummaryView(
             .padding(24.dp),
         verticalArrangement = Arrangement.Center,
     ) {
-        Text("阶段小结", fontSize = EinkType.Secondary, fontWeight = FontWeight.ExtraBold, color = EinkPalette.InkMuted)
-        Spacer(Modifier.height(6.dp))
+        Text(
+            text = "✓ 阶段印章",
+            fontSize = 12.sp,
+            fontWeight = FontWeight.ExtraBold,
+            color = EinkPalette.Ink,
+            modifier = Modifier
+                .border(1.5.dp, EinkPalette.Ink)
+                .padding(horizontal = 10.dp, vertical = 4.dp),
+        )
+        Spacer(Modifier.height(10.dp))
         Text("已完成 $completed 项", fontFamily = FontFamily.Serif, fontSize = 26.sp, fontWeight = FontWeight.Black, color = EinkPalette.Ink)
         Spacer(Modifier.height(6.dp))
         Text("$summaryLine · 本轮队列还剩 $remaining 项", fontSize = EinkType.Secondary, color = EinkPalette.InkSub)

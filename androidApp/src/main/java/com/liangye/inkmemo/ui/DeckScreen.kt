@@ -35,12 +35,15 @@ import app.kompakt.flashcards.core.Fsrs
 import app.kompakt.flashcards.core.LibraryData
 import app.kompakt.flashcards.core.RichText
 import app.kompakt.flashcards.core.cardsOf
+import app.kompakt.flashcards.core.deleteDeck
 import app.kompakt.flashcards.core.newCardsStudiedOn
 import app.kompakt.flashcards.core.nextDue
 import app.kompakt.flashcards.core.sessionNewLimit
 import app.kompakt.flashcards.core.studyDay
 import app.kompakt.flashcards.core.studyTasks
 import com.liangye.inkmemo.data.InkMemoSettings
+
+private enum class DeckDetailPanel { ACTIONS, RENAME, DELETE }
 
 @Composable
 fun DeckScreen(
@@ -69,6 +72,7 @@ fun DeckScreen(
     var showBrowse by rememberSaveable(deck.id) { mutableStateOf(false) }
     var addingCard by rememberSaveable(deck.id) { mutableStateOf(false) }
     var editingCardId by rememberSaveable(deck.id) { mutableStateOf<String?>(null) }
+    var deckPanel by rememberSaveable(deck.id) { mutableStateOf<DeckDetailPanel?>(null) }
     val editingCard = cards.firstOrNull { it.id == editingCardId }
     BackHandler(showBrowse) { showBrowse = false }
 
@@ -77,6 +81,22 @@ fun DeckScreen(
             addingCard = false
             editingCardId = null
         })
+    }
+
+    when (deckPanel) {
+        DeckDetailPanel.ACTIONS -> EinkDialog(deck.name, bg, { deckPanel = null }) {
+            EinkBlockButton("新建卡片") { deckPanel = null; addingCard = true }
+            EinkBlockButton("重命名牌组") { deckPanel = DeckDetailPanel.RENAME }
+            EinkBlockButton("删除牌组") { deckPanel = DeckDetailPanel.DELETE }
+            EinkBlockButton("取消", onClick = { deckPanel = null })
+        }
+        DeckDetailPanel.RENAME -> DeckEditor(bg, deck, onUpdateLibrary, { deckPanel = null }, onCreated = {})
+        DeckDetailPanel.DELETE -> ConfirmDelete("删除牌组", "确定删除「${deck.name}」及其中 ${cards.size} 张卡片和学习进度？", bg, { deckPanel = null }) {
+            onUpdateLibrary { it.deleteDeck(deck.id) }
+            deckPanel = null
+            onBack()
+        }
+        null -> Unit
     }
 
     Column(
@@ -96,7 +116,19 @@ fun DeckScreen(
                     modifier = Modifier.einkClickable { if (showBrowse) showBrowse = false else onBack() },
                 )
             },
-            right = { EinkActionChip(label = "新建卡片") { addingCard = true } },
+            right = {
+                if (showBrowse) {
+                    EinkActionChip(label = "新建卡片") { addingCard = true }
+                } else {
+                    Text(
+                        text = "⋯",
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Black,
+                        color = EinkPalette.Ink,
+                        modifier = Modifier.einkClickable { deckPanel = DeckDetailPanel.ACTIONS }.padding(horizontal = 4.dp),
+                    )
+                }
+            },
         )
 
         if (showBrowse) {
