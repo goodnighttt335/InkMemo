@@ -87,7 +87,7 @@ class MainActivity : ComponentActivity() {
                             onSync = model::sync,
                             syncBusy = syncStatus.busy,
                             syncMessage = syncStatus.message,
-                            onImportLegacyJson = { pickImport(true) },
+                            onImport = { pickImport(false) },
                             onSelectTab = { tab -> route = Route.Tab(tab) },
                         )
                     }

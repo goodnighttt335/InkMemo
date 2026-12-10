@@ -1,7 +1,6 @@
 package com.liangye.inkmemo.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -9,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
@@ -18,21 +16,20 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.liangye.inkmemo.data.InkMemoSettings
 import com.liangye.inkmemo.data.FontSizeOption
+import com.liangye.inkmemo.data.InkMemoSettings
 import com.liangye.inkmemo.data.WebDavConfig
+
+private enum class SettingsPanel { WEB_DAV, NEW_LIMIT, FONT }
 
 @Composable
 fun SettingsScreen(
@@ -44,217 +41,150 @@ fun SettingsScreen(
     onSync: () -> Unit,
     syncBusy: Boolean = false,
     syncMessage: String? = null,
-    onImportLegacyJson: () -> Unit,
+    onImport: () -> Unit,
     onSelectTab: (MainTab) -> Unit,
 ) {
     val bg = EinkPalette.background(settings.pureWhiteBg)
+    var panel by rememberSaveable { mutableStateOf<SettingsPanel?>(null) }
+    var configError by remember { mutableStateOf<String?>(null) }
+    fun closePanel() {
+        panel = null
+        configError = null
+    }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(bg),
-    ) {
-        EinkTopBar(
-            title = "设置",
-            bg = bg,
-            right = {
-                Text("S4 E-Ink Edition", fontSize = EinkType.Secondary, color = EinkPalette.InkMuted)
-            },
-        )
-
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .verticalScroll(rememberScrollState()),
-        ) {
-            SectionTitle("墨水屏显示与交互")
-            SettingSwitchRow(
-                title = "纯白高对比底色",
-                subtitle = if (settings.pureWhiteBg) "当前：纯白 #FFFFFF" else "当前：纸感 #F6F5F0",
-                checked = settings.pureWhiteBg,
-                onToggle = { onUpdateSettings { it.copy(pureWhiteBg = !it.pureWhiteBg) } },
+    Column(Modifier.fillMaxSize().background(bg)) {
+        EinkTopBar(title = "设置", bg = bg)
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+            SettingsRow(
+                title = "坚果云 WebDAV",
+                value = if (webDavConfig.isConfigured) "已配置" else "未配置",
+                action = {
+                    EinkActionChip(
+                        label = if (syncBusy) "同步中…" else "同步",
+                        enabled = webDavConfig.isConfigured && !syncBusy,
+                        onClick = onSync,
+                    )
+                },
+                onClick = { panel = SettingsPanel.WEB_DAV },
             )
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("字号大小", fontSize = EinkType.Body, color = EinkPalette.Ink, modifier = Modifier.weight(1f))
-                FontSizeOption.entries.forEach { option ->
-                    EinkActionChip(label = option.label, solid = settings.fontScale == option.scale) {
-                        onUpdateSettings { it.copy(fontScale = option.scale) }
-                    }
-                }
+            SettingsRow("导入文件", "选择 →", onClick = onImport)
+            SettingsRow("默认每日新卡目标", limitLabel(settings.dailyNewLimit)) { panel = SettingsPanel.NEW_LIMIT }
+            SettingsRow("字号大小", FontSizeOption.fromScale(settings.fontScale).label) { panel = SettingsPanel.FONT }
+            SettingsRow("屏幕底色", if (settings.pureWhiteBg) "纯白" else "纸感") {
+                onUpdateSettings { it.copy(pureWhiteBg = !it.pureWhiteBg) }
             }
-            HorizontalDivider(thickness = 1.dp, color = EinkPalette.LineLight)
-            SettingSwitchRow(
-                title = "音量键翻面 / 评分",
-                subtitle = "音量下键翻面或评「记得」，音量上键评「重来」",
-                checked = settings.volumeKeyStudy,
-                onToggle = { onUpdateSettings { it.copy(volumeKeyStudy = !it.volumeKeyStudy) } },
-            )
-
-            SectionTitle("学习与队列")
-            SettingSwitchRow(
-                title = "翻面/拼对后自动朗读",
-                subtitle = "关闭后仍可在学习页手动朗读",
-                checked = settings.autoPronounce,
-                onToggle = { onUpdateSettings { it.copy(autoPronounce = !it.autoPronounce) } },
-            )
-            SettingSwitchRow(
-                title = "打乱学习顺序",
-                subtitle = "先复习到期旧词再学新词；开启后在各阶段内打乱顺序，并从全部未学新词中随机抽取今日额度。",
-                checked = settings.shuffle,
-                onToggle = { onUpdateSettings { it.copy(shuffle = !it.shuffle) } },
-            )
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("默认每日新卡目标", fontSize = EinkType.Body, fontWeight = FontWeight.Bold, color = EinkPalette.Ink)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    EinkActionChip(label = "−5", onClick = {
-                        onUpdateSettings { it.copy(dailyNewLimit = (it.dailyNewLimit - 5).coerceAtLeast(0)) }
-                    })
-                    Text(if (settings.dailyNewLimit == 0) "不限" else "${settings.dailyNewLimit} 张", fontSize = EinkType.Secondary, fontWeight = FontWeight.Bold, color = EinkPalette.Ink)
-                    EinkActionChip(label = "+5", onClick = {
-                        onUpdateSettings { it.copy(dailyNewLimit = it.dailyNewLimit + 5) }
-                    })
-                }
+            SettingsRow("音量键翻面 / 评分", stateLabel(settings.volumeKeyStudy)) {
+                onUpdateSettings { it.copy(volumeKeyStudy = !it.volumeKeyStudy) }
             }
-            HorizontalDivider(thickness = 1.dp, color = EinkPalette.LineLight)
-
-            SectionTitle("坚果云 WebDAV")
-            WebDavSettingsForm(webDavConfig, onSaveWebDavConfig, onSync, syncBusy, syncMessage)
-            HorizontalDivider(thickness = 1.dp, color = EinkPalette.LineLight)
-
-            SectionTitle("数据迁移")
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .einkClickable { onImportLegacyJson() }
-                    .padding(horizontal = 14.dp, vertical = 14.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("从旧版 Cards 导入 library.json", fontSize = EinkType.Body, fontWeight = FontWeight.Bold, color = EinkPalette.Ink)
-                    Text("完整保留认词与默写复习进度", fontSize = EinkType.Secondary, color = EinkPalette.InkMuted, modifier = Modifier.padding(top = 2.dp))
-                }
-                Text("选择文件 →", fontSize = EinkType.Secondary, fontWeight = FontWeight.Bold, color = EinkPalette.Ink)
+            SettingsRow("翻面/拼对后自动朗读", stateLabel(settings.autoPronounce)) {
+                onUpdateSettings { it.copy(autoPronounce = !it.autoPronounce) }
             }
-            HorizontalDivider(thickness = 1.dp, color = EinkPalette.LineLight)
-
-            if (statusMessage != null) {
-                Text(
-                    text = statusMessage,
-                    fontSize = EinkType.Secondary,
-                    color = EinkPalette.Ink,
-                    modifier = Modifier.padding(14.dp),
-                )
+            SettingsRow("打乱学习顺序", stateLabel(settings.shuffle)) {
+                onUpdateSettings { it.copy(shuffle = !it.shuffle) }
+            }
+            listOfNotNull(syncMessage, statusMessage).forEach {
+                Text(it, fontSize = EinkType.Secondary, color = EinkPalette.Ink, modifier = Modifier.padding(12.dp))
             }
         }
-
         EinkBottomNav(current = MainTab.SETTINGS, bg = bg, onSelect = onSelectTab)
     }
-}
 
-@Composable
-private fun WebDavSettingsForm(
-    config: WebDavConfig,
-    onSave: (WebDavConfig) -> Unit,
-    onSync: () -> Unit,
-    syncBusy: Boolean,
-    syncMessage: String?,
-) {
-    var server by remember(config.serverUrl) { mutableStateOf(config.serverUrl) }
-    var username by remember(config.username) { mutableStateOf(config.username) }
-    var password by remember(config) { mutableStateOf(config.password) }
-    var folder by remember(config.remoteFolder) { mutableStateOf(config.remoteFolder) }
-    var message by remember { mutableStateOf<String?>(null) }
-
-    Column(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        if (config.isConfigured) {
-            EinkBlockButton(if (syncBusy) "同步中…" else "立即同步", enabled = !syncBusy, onClick = onSync)
-        }
-        syncMessage?.let { Text(it, fontSize = EinkType.Secondary, color = EinkPalette.Ink) }
-        WebDavField("服务器地址", server, KeyboardType.Uri) { server = it }
-        WebDavField("账号", username, KeyboardType.Email) { username = it }
-        WebDavField("第三方应用密码", password, KeyboardType.Password) { password = it }
-        WebDavField("远端目录", folder, KeyboardType.Text) { folder = it }
-        EinkBlockButton("保存同步配置", enabled = !syncBusy) {
-            message = runCatching { onSave(WebDavConfig(server, username, password, folder)) }.fold(
-                onSuccess = { "同步配置已保存" },
-                onFailure = { it.message ?: "无法保存同步配置" },
+    when (panel) {
+        SettingsPanel.WEB_DAV -> EinkDialog("坚果云 WebDAV", bg, ::closePanel) {
+            WebDavForm(
+                config = webDavConfig,
+                syncBusy = syncBusy,
+                error = configError,
+                onSave = {
+                    runCatching { onSaveWebDavConfig(it) }
+                        .onSuccess { closePanel() }
+                        .onFailure { error -> configError = error.message ?: "无法保存同步配置" }
+                },
+                onDismiss = ::closePanel,
             )
         }
-        message?.let { Text(it, fontSize = EinkType.Secondary, color = EinkPalette.Ink) }
-    }
-}
-
-@Composable
-private fun WebDavField(label: String, value: String, keyboard: KeyboardType, onValueChange: (String) -> Unit) {
-    Column {
-        Text(label, fontSize = EinkType.Secondary, fontWeight = FontWeight.Bold, color = EinkPalette.Ink)
-        BasicTextField(
-            value = value,
-            onValueChange = onValueChange,
-            singleLine = true,
-            textStyle = TextStyle(color = EinkPalette.Ink, fontSize = EinkType.Body),
-            keyboardOptions = KeyboardOptions(keyboardType = keyboard, autoCorrectEnabled = false),
-            cursorBrush = SolidColor(EinkPalette.Ink),
-            visualTransformation = if (keyboard == KeyboardType.Password) PasswordVisualTransformation()
-                else VisualTransformation.None,
-            modifier = Modifier.fillMaxWidth().padding(top = 4.dp).border(1.dp, EinkPalette.Ink).padding(10.dp),
-        )
-    }
-}
-
-@Composable
-private fun SectionTitle(text: String) {
-    Text(
-        text = text,
-        fontSize = EinkType.Secondary,
-        fontWeight = FontWeight.ExtraBold,
-        color = EinkPalette.InkMuted,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 14.dp, vertical = 8.dp),
-    )
-    HorizontalDivider(thickness = 1.dp, color = EinkPalette.LineLight)
-}
-
-@Composable
-private fun SettingSwitchRow(
-    title: String,
-    subtitle: String,
-    checked: Boolean,
-    onToggle: () -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .einkClickable(onClick = onToggle)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
-            Text(title, fontSize = EinkType.Body, fontWeight = FontWeight.Bold, color = EinkPalette.Ink)
-            Text(subtitle, fontSize = EinkType.Secondary, color = EinkPalette.InkMuted, modifier = Modifier.padding(top = 2.dp))
+        SettingsPanel.NEW_LIMIT -> EinkDialog("默认每日新卡目标", bg, ::closePanel) {
+            var draft by rememberSaveable { mutableStateOf(settings.dailyNewLimit.toString()) }
+            val limit = draft.toIntOrNull()
+            EinkInput("每日新卡数（0 为不限）", draft, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)) {
+                if (it.isEmpty() || it.all(Char::isDigit) && it.toIntOrNull() != null) draft = it
+            }
+            EinkBlockButton("保存", solid = true, enabled = limit != null) {
+                if (limit != null) onUpdateSettings { it.copy(dailyNewLimit = limit) }
+                closePanel()
+            }
+            EinkBlockButton("取消", onClick = ::closePanel)
         }
-        EinkActionChip(label = if (checked) "已开启" else "已关闭", solid = checked, onClick = onToggle)
+        SettingsPanel.FONT -> EinkDialog("字号大小", bg, ::closePanel) {
+            FontSizeOption.entries.forEach { option ->
+                val selected = settings.fontScale == option.scale
+                EinkBlockButton(option.label, trailing = if (selected) "当前" else null, solid = selected) {
+                    onUpdateSettings { it.copy(fontScale = option.scale) }
+                    closePanel()
+                }
+            }
+            EinkBlockButton("取消", onClick = ::closePanel)
+        }
+        null -> Unit
+    }
+}
+
+@Composable
+private fun SettingsRow(
+    title: String,
+    value: String,
+    action: (@Composable () -> Unit)? = null,
+    onClick: () -> Unit,
+) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            modifier = Modifier.weight(1f).einkClickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(title, fontSize = EinkType.Body, fontWeight = FontWeight.Bold, color = EinkPalette.Ink, modifier = Modifier.weight(1f))
+            Text(value, fontSize = EinkType.Secondary, color = EinkPalette.InkSub)
+        }
+        if (action != null) {
+            Row(Modifier.padding(end = 12.dp)) { action() }
+        }
     }
     HorizontalDivider(thickness = 1.dp, color = EinkPalette.LineLight)
 }
 
-@Preview(showBackground = true, widthDp = 360, heightDp = 640, name = "设置页")
+@Composable
+private fun WebDavForm(
+    config: WebDavConfig,
+    syncBusy: Boolean,
+    error: String?,
+    onSave: (WebDavConfig) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var server by remember { mutableStateOf(config.serverUrl) }
+    var username by remember { mutableStateOf(config.username) }
+    var password by remember { mutableStateOf(config.password) }
+    var folder by remember { mutableStateOf(config.remoteFolder) }
+
+    EinkInput("服务器地址", server, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false)) { server = it }
+    EinkInput("账号", username, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, autoCorrectEnabled = false)) { username = it }
+    EinkInput(
+        "第三方应用密码",
+        password,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+        visualTransformation = PasswordVisualTransformation(),
+    ) { password = it }
+    EinkInput("远端目录", folder) { folder = it }
+    error?.let { Text(it, fontSize = EinkType.Secondary, color = EinkPalette.Ink) }
+    EinkBlockButton("保存同步配置", solid = true, enabled = !syncBusy) {
+        onSave(WebDavConfig(server, username, password, folder))
+    }
+    EinkBlockButton("取消", onClick = onDismiss)
+}
+
+private fun stateLabel(enabled: Boolean) = if (enabled) "已开启" else "已关闭"
+private fun limitLabel(limit: Int) = if (limit == 0) "不限" else "$limit 张"
+
+@Preview(showBackground = true, widthDp = 350, heightDp = 584, name = "S4 设置页")
 @Composable
 private fun SettingsScreenPreview() {
     SettingsScreen(
@@ -264,7 +194,7 @@ private fun SettingsScreenPreview() {
         onUpdateSettings = {},
         onSaveWebDavConfig = {},
         onSync = {},
-        onImportLegacyJson = {},
+        onImport = {},
         onSelectTab = {},
     )
 }
