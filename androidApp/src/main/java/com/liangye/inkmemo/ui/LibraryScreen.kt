@@ -4,17 +4,20 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
@@ -24,10 +27,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.kompakt.flashcards.core.Card
 import app.kompakt.flashcards.core.Deck
+import app.kompakt.flashcards.core.Folder
 import app.kompakt.flashcards.core.Fsrs
 import app.kompakt.flashcards.core.LibraryData
 import app.kompakt.flashcards.core.ReviewState
 import app.kompakt.flashcards.core.cardsOf
+import app.kompakt.flashcards.core.deck
+import app.kompakt.flashcards.core.deleteDeck
 import app.kompakt.flashcards.core.newCardsStudiedOn
 import app.kompakt.flashcards.core.nextDue
 import app.kompakt.flashcards.core.remainingNewCards
@@ -36,6 +42,33 @@ import app.kompakt.flashcards.core.studyDay
 import app.kompakt.flashcards.core.studyTasks
 import app.kompakt.flashcards.core.todayStudied
 import com.liangye.inkmemo.data.InkMemoSettings
+
+private enum class DeckPanel { NEW, ACTIONS, RENAME, DELETE }
+
+private sealed interface LibraryRow {
+    val id: String
+    val depth: Int
+    data class FolderRow(val folder: Folder, override val depth: Int) : LibraryRow {
+        override val id = "folder:${folder.id}"
+    }
+    data class DeckRow(val deck: Deck, override val depth: Int) : LibraryRow {
+        override val id = "deck:${deck.id}"
+    }
+}
+
+private fun LibraryData.visibleRows(collapsed: Set<String>): List<LibraryRow> = buildList {
+    val knownFolders = folders.mapTo(hashSetOf()) { it.id }
+    val subfolders = folders.groupBy { folder -> folder.parentId?.takeIf { it in knownFolders && it != folder.id } }
+    val decksByFolder = decks.groupBy { deck -> deck.folderId?.takeIf { it in knownFolders } }
+    fun addGroup(parent: String?, depth: Int) {
+        for (deck in decksByFolder[parent].orEmpty().sortedBy { it.position }) add(LibraryRow.DeckRow(deck, depth))
+        for (folder in subfolders[parent].orEmpty().sortedBy { it.position }) {
+            add(LibraryRow.FolderRow(folder, depth))
+            if (folder.id !in collapsed) addGroup(folder.id, depth + 1)
+        }
+    }
+    addGroup(null, 0)
+}
 
 @Composable
 fun LibraryScreen(
@@ -47,6 +80,7 @@ fun LibraryScreen(
     onSelectTab: (MainTab) -> Unit,
     onImport: () -> Unit,
     onSync: () -> Unit,
+    onUpdateLibrary: ((LibraryData) -> LibraryData) -> Unit,
     syncBusy: Boolean = false,
     syncMessage: String? = null,
     statusMessage: String? = null,
@@ -58,6 +92,15 @@ fun LibraryScreen(
     val allIds = library.decks.map { it.id }.toSet()
     val totalDue = library.cards.count { it.deckId in allIds && !it.review.isNew && it.review.due <= now }
     val mastered = library.cards.count { it.review.reps > 0 && !it.review.relearning }
+    var collapsed by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
+    val rows = remember(library.folders, library.decks, collapsed) { library.visibleRows(collapsed.toSet()) }
+    var panel by rememberSaveable { mutableStateOf<DeckPanel?>(null) }
+    var deckId by rememberSaveable { mutableStateOf<String?>(null) }
+    val managed = deckId?.let(library::deck)
+    fun dismiss() {
+        panel = null
+        deckId = null
+    }
 
     Column(
         modifier = Modifier
@@ -94,12 +137,28 @@ fun LibraryScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text("牌组 · ${library.decks.size}", fontSize = EinkType.Secondary, fontWeight = FontWeight.ExtraBold, color = EinkPalette.InkMuted)
-            Text("先复习后新学", fontSize = EinkType.Secondary, color = EinkPalette.InkMuted)
+            EinkActionChip(label = "新建牌组") { panel = DeckPanel.NEW }
         }
         HorizontalDivider(thickness = 1.dp, color = EinkPalette.LineLight)
 
         LazyColumn(modifier = Modifier.weight(1f)) {
-            items(library.decks, key = { it.id }) { deck ->
+            items(rows, key = { it.id }) { row ->
+                if (row is LibraryRow.FolderRow) {
+                    val closed = row.folder.id in collapsed
+                    Text(
+                        text = "${if (closed) "▸" else "▾"} ${row.folder.name}",
+                        fontSize = EinkType.Body,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = EinkPalette.Ink,
+                        modifier = Modifier.fillMaxWidth().einkClickable {
+                            collapsed = ArrayList(if (closed) collapsed - row.folder.id else collapsed + row.folder.id)
+                        }.padding(start = (12 + row.depth.coerceAtMost(4) * 10).dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
+                    )
+                    HorizontalDivider(color = EinkPalette.Ink)
+                    return@items
+                }
+                check(row is LibraryRow.DeckRow)
+                val deck = row.deck
                 val ids = setOf(deck.id)
                 val deckLimit = settings.dailyNewLimitFor(deck.id)
                 val newLimit = library.sessionNewLimit(day, ids, settings::dailyNewLimitFor)
@@ -134,12 +193,11 @@ fun LibraryScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .einkClickable { onOpenDeck(deck.id) }
-                        .padding(horizontal = 14.dp, vertical = 14.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                        .padding(start = (12 + row.depth.coerceAtMost(4) * 10).dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
+                    Column(modifier = Modifier.weight(1f).einkClickable { onOpenDeck(deck.id) }) {
                         Text(
                             text = deck.name,
                             fontFamily = FontFamily.Serif,
@@ -154,18 +212,39 @@ fun LibraryScreen(
                             modifier = Modifier.padding(top = 4.dp),
                         )
                     }
-                    Spacer(Modifier.width(10.dp))
                     EinkActionChip(
                         label = ctaLabel,
                         solid = tasks.isNotEmpty() && !todayDone,
                         onClick = { if (tasks.isNotEmpty()) onStartStudy(deck.id) else onOpenDeck(deck.id) },
                     )
+                    EinkActionChip(label = "管理") {
+                        deckId = deck.id
+                        panel = DeckPanel.ACTIONS
+                    }
                 }
                 HorizontalDivider(thickness = 1.dp, color = EinkPalette.Ink)
             }
         }
 
         EinkBottomNav(current = MainTab.LIBRARY, bg = bg, onSelect = onSelectTab)
+    }
+
+    when (panel) {
+        DeckPanel.NEW -> DeckEditor(bg, null, onUpdateLibrary, ::dismiss) { collapsed = arrayListOf() }
+        DeckPanel.ACTIONS -> if (managed != null) EinkDialog(managed.name, bg, ::dismiss) {
+            EinkBlockButton("重命名牌组") { panel = DeckPanel.RENAME }
+            EinkBlockButton("删除牌组") { panel = DeckPanel.DELETE }
+            EinkBlockButton("取消", onClick = ::dismiss)
+        }
+        DeckPanel.RENAME -> if (managed != null) DeckEditor(bg, managed, onUpdateLibrary, ::dismiss, onCreated = {})
+        DeckPanel.DELETE -> if (managed != null) {
+            val count = library.cards.count { it.deckId == managed.id }
+            ConfirmDelete("删除牌组", "确定删除「${managed.name}」及其中 $count 张卡片和学习进度？", bg, ::dismiss) {
+                onUpdateLibrary { it.deleteDeck(managed.id) }
+                dismiss()
+            }
+        }
+        null -> Unit
     }
 }
 
@@ -192,5 +271,6 @@ private fun LibraryScreenPreview() {
         onSelectTab = {},
         onImport = {},
         onSync = {},
+        onUpdateLibrary = {},
     )
 }

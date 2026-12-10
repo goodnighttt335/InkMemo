@@ -60,7 +60,7 @@ class LibraryStore(private val file: File) {
         }
 
     fun importFiles(files: List<IncomingFile>, mirror: Boolean = false, appendOnly: Boolean = false): ImportReport =
-        updateAndGet { it.importFiles(files, mirror, appendOnly) }
+        updateAndGet { it.importFiles(files, mirror, appendOnly, now = System.currentTimeMillis()) }
 
     /** Imports a legacy `library.json` exported from Cards, preserving all review and spellReview states. */
     fun importLegacyLibraryJson(jsonText: String): Result<Int> = runCatching {

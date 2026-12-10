@@ -68,6 +68,7 @@ class MainActivity : ComponentActivity() {
                             onSelectTab = { tab -> route = Route.Tab(tab) },
                             onImport = { pickImport(false) },
                             onSync = model::sync,
+                            onUpdateLibrary = { libraryStore.update(it) },
                             syncBusy = syncStatus.busy,
                             syncMessage = syncStatus.message,
                             statusMessage = statusMessage,
@@ -117,22 +118,27 @@ class MainActivity : ComponentActivity() {
                                         s.copy(dailyNewLimitsByDeck = s.dailyNewLimitsByDeck + (deck.id to limit))
                                     }
                                 },
+                                onUpdateLibrary = { libraryStore.update(it) },
                             )
                         }
                     }
 
                     is Route.Study -> {
                         val deck = library.deck(r.deckId)
-                        StudyScreen(
-                            deckId = r.deckId,
-                            deckName = deck?.name ?: "学习",
-                            spellingOnly = r.spellingOnly,
-                            library = library,
-                            settings = settings,
-                            onUpdateLibrary = { libraryStore.update(it) },
-                            onRegisterKeyHandler = { studyKeys = it },
-                            onExit = { route = Route.Tab(MainTab.LIBRARY) },
-                        )
+                        if (deck == null) {
+                            route = Route.Tab(MainTab.LIBRARY)
+                        } else {
+                            StudyScreen(
+                                deckId = r.deckId,
+                                deckName = deck.name,
+                                spellingOnly = r.spellingOnly,
+                                library = library,
+                                settings = settings,
+                                onUpdateLibrary = { libraryStore.update(it) },
+                                onRegisterKeyHandler = { studyKeys = it },
+                                onExit = { route = Route.Tab(MainTab.LIBRARY) },
+                            )
+                        }
                     }
                 }
             }

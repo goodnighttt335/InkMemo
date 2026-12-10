@@ -1,5 +1,6 @@
 package com.liangye.inkmemo.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -19,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,6 +53,7 @@ fun DeckScreen(
     onStartSpellingPractice: () -> Unit,
     onToggleSpell: () -> Unit,
     onChangeDailyLimit: (Int) -> Unit,
+    onUpdateLibrary: ((LibraryData) -> LibraryData) -> Unit,
 ) {
     val bg = EinkPalette.background(settings.pureWhiteBg)
     val ids = setOf(deck.id)
@@ -63,7 +66,18 @@ fun DeckScreen(
     val dueCount = cards.count { !it.review.isNew && it.review.due <= now }
     val masteredCount = cards.count { it.review.reps > 0 && !it.review.relearning }
     val next = library.nextDue(ids, now)
-    var showBrowse by remember { mutableStateOf(false) }
+    var showBrowse by rememberSaveable(deck.id) { mutableStateOf(false) }
+    var addingCard by rememberSaveable(deck.id) { mutableStateOf(false) }
+    var editingCardId by rememberSaveable(deck.id) { mutableStateOf<String?>(null) }
+    val editingCard = cards.firstOrNull { it.id == editingCardId }
+    BackHandler(showBrowse) { showBrowse = false }
+
+    if (addingCard || editingCard != null) {
+        CardEditor(bg, deck.id, editingCard, onUpdateLibrary, onDismiss = {
+            addingCard = false
+            editingCardId = null
+        })
+    }
 
     Column(
         modifier = Modifier
@@ -82,30 +96,34 @@ fun DeckScreen(
                     modifier = Modifier.einkClickable { if (showBrowse) showBrowse = false else onBack() },
                 )
             },
+            right = { EinkActionChip(label = "新建卡片") { addingCard = true } },
         )
 
         if (showBrowse) {
             LazyColumn(modifier = Modifier.weight(1f)) {
                 items(cards, key = { it.id }) { card ->
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(
-                            text = RichText.plain(card.front),
-                            fontFamily = FontFamily.Serif,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = EinkPalette.Ink,
-                        )
-                        Text(
-                            text = RichText.plain(card.back).replace('\n', ' '),
-                            fontSize = EinkType.Secondary,
-                            color = EinkPalette.InkSub,
-                            maxLines = 2,
-                            modifier = Modifier.padding(top = 4.dp),
-                        )
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                text = RichText.plain(card.front),
+                                fontFamily = FontFamily.Serif,
+                                fontSize = EinkType.Body,
+                                fontWeight = FontWeight.Bold,
+                                color = EinkPalette.Ink,
+                            )
+                            Text(
+                                text = RichText.plain(card.back).replace('\n', ' '),
+                                fontSize = EinkType.Secondary,
+                                color = EinkPalette.InkSub,
+                                maxLines = 2,
+                                modifier = Modifier.padding(top = 4.dp),
+                            )
+                        }
+                        EinkActionChip(label = "编辑") { editingCardId = card.id }
                     }
                     HorizontalDivider(thickness = 1.dp, color = EinkPalette.LineLight)
                 }
@@ -227,5 +245,6 @@ private fun DeckScreenPreview() {
         onStartSpellingPractice = {},
         onToggleSpell = {},
         onChangeDailyLimit = {},
+        onUpdateLibrary = {},
     )
 }

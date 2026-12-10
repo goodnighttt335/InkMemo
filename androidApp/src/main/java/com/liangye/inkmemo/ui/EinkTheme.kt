@@ -70,7 +70,8 @@ internal fun EinkWindow(bg: Color, fontScale: Float, content: @Composable () -> 
 @Composable
 fun Modifier.einkClickable(enabled: Boolean = true, onClick: () -> Unit): Modifier {
     val source = remember { MutableInteractionSource() }
-    return this.clickable(
+    val pressed by source.collectIsPressedAsState()
+    return this.border(1.dp, if (pressed) EinkPalette.Ink else Color.Transparent).clickable(
         interactionSource = source,
         indication = null,
         enabled = enabled,

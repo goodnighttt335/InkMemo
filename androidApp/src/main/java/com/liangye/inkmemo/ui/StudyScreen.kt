@@ -24,10 +24,12 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -70,6 +72,8 @@ data class StudyKeyCallbacks(
     val onAgain: () -> Unit,
 )
 
+private enum class CardPanel { ACTIONS, NEW, EDIT }
+
 @Composable
 fun StudyScreen(
     deckId: String,
@@ -102,10 +106,14 @@ fun StudyScreen(
     var spellFeedback by remember { mutableStateOf<String?>(null) }
     var spellHintUsed by remember { mutableStateOf(false) }
     var isCorrecting by remember { mutableStateOf(false) }
+    var cardPanel by rememberSaveable(deckId) { mutableStateOf<CardPanel?>(null) }
+    var editingId by rememberSaveable(deckId) { mutableStateOf<String?>(null) }
 
     val renderedSession = session
     val task = renderedSession.queue.firstOrNull()
     val card = task?.let { t -> library.cards.firstOrNull { it.id == t.cardId } }
+    val editingCard = library.cards.firstOrNull { editingId != null && it.id == editingId }
+    val spellingPrompt = if (task?.kind == StudyKind.SPELLING) card?.spellPrompt() else null
     val totalInitial = remember(initialQueue) { initialQueue.size.coerceAtLeast(1) }
     val doneCount = session.section.total
     val fsrs = remember { Fsrs() }
@@ -119,6 +127,62 @@ fun StudyScreen(
     }
     DisposableEffect(playback) {
         onDispose { playback?.close() }
+    }
+
+    fun resetAnswer() {
+        revealed = false
+        spellInput = ""
+        spellFeedback = null
+        spellHintUsed = false
+        isCorrecting = false
+    }
+
+    LaunchedEffect(task, card == null, spellingPrompt != null) {
+        if (task != null && (card == null || task.kind == StudyKind.SPELLING && spellingPrompt == null)) {
+            session = session.copy(queue = session.queue.filterNot { if (card == null) it.cardId == task.cardId else it == task })
+            resetAnswer()
+        }
+    }
+
+    fun closeCardPanel() {
+        cardPanel = null
+        editingId = null
+    }
+
+    LaunchedEffect(cardPanel, editingCard) {
+        if (cardPanel == CardPanel.EDIT && editingCard == null) closeCardPanel()
+    }
+
+    when (cardPanel) {
+        CardPanel.ACTIONS -> EinkDialog("管理卡片", bg, ::closeCardPanel) {
+            EinkBlockButton("新建卡片") { cardPanel = CardPanel.NEW }
+            if (card != null) {
+                EinkBlockButton("编辑当前卡片") {
+                    editingId = card.id
+                    cardPanel = CardPanel.EDIT
+                }
+            }
+            EinkBlockButton("取消", onClick = ::closeCardPanel)
+        }
+        CardPanel.NEW -> CardEditor(bg, deckId, null, onUpdateLibrary, ::closeCardPanel)
+        CardPanel.EDIT -> editingCard?.let { editing ->
+            CardEditor(
+                bg, deckId, editing, onUpdateLibrary, ::closeCardPanel,
+                onEdited = {
+                    playback?.stop()
+                    resetAnswer()
+                },
+                onDeleted = { id ->
+                    playback?.stop()
+                    session = session.copy(
+                        queue = session.queue.filterNot { it.cardId == id },
+                        attempts = session.attempts.filterKeys { it.cardId != id },
+                    )
+                    resetAnswer()
+                },
+            )
+        }
+        null -> Unit
     }
 
     fun revealRecognition() {
@@ -147,15 +211,11 @@ fun StudyScreen(
         } else {
             session = transition.session
         }
-        revealed = false
-        spellInput = ""
-        spellFeedback = null
-        spellHintUsed = false
-        isCorrecting = false
+        resetAnswer()
     }
 
-    DisposableEffect(renderedSession, revealed, settings.volumeKeyStudy, settings.autoPronounce) {
-        if (!settings.volumeKeyStudy || session.paused || task == null || task.kind != StudyKind.RECOGNITION) {
+    DisposableEffect(renderedSession, revealed, cardPanel, settings.volumeKeyStudy, settings.autoPronounce) {
+        if (!settings.volumeKeyStudy || session.paused || cardPanel != null || task == null || task.kind != StudyKind.RECOGNITION) {
             onRegisterKeyHandler(null)
         } else {
             onRegisterKeyHandler(
@@ -190,12 +250,9 @@ fun StudyScreen(
                 )
             },
             right = {
-                Text(
-                    "${(doneCount + if (task == null) 0 else 1).coerceAtMost(totalInitial)} / $totalInitial",
-                    fontSize = EinkType.Secondary,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = EinkPalette.Ink,
-                )
+                EinkActionChip(label = if (card == null) "新建卡片" else "管理卡片") {
+                    cardPanel = if (card == null) CardPanel.NEW else CardPanel.ACTIONS
+                }
             },
         )
 
@@ -244,7 +301,7 @@ fun StudyScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                "$phaseLabel · 队列剩 ${session.queue.size}",
+                "$phaseLabel · ${(doneCount + 1).coerceAtMost(totalInitial)} / $totalInitial · 剩 ${session.queue.size}",
                 fontSize = EinkType.Secondary,
                 color = EinkPalette.InkSub,
                 modifier = Modifier.weight(1f),
@@ -295,10 +352,8 @@ fun StudyScreen(
                 )
             }
         } else {
-            val prompt = card.spellPrompt()
-            if (prompt == null) {
-                session = session.copy(queue = session.queue.drop(1))
-            } else {
+            val prompt = spellingPrompt
+            if (prompt != null) {
                 val target = prompt.target
                 val tiles = remember(card.id, isCorrecting) {
                     if (prompt.isJapanese) {

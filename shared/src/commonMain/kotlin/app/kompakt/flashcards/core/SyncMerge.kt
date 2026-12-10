@@ -24,6 +24,8 @@ fun mergeLibraries(local: LibraryData, remote: LibraryData): SyncMergeResult {
 
     val localCardsById = local.cards.associateBy { it.id }
     val remoteCardsById = remote.cards.associateBy { it.id }
+    val deletedDeckIds = local.deletedDeckIds + remote.deletedDeckIds
+    val deletedCardIds = local.deletedCardIds + remote.deletedCardIds
 
     var addedFromRemote = 0
     var updatedFromRemote = 0
@@ -31,6 +33,7 @@ fun mergeLibraries(local: LibraryData, remote: LibraryData): SyncMergeResult {
 
     val mergedCards = mutableListOf<Card>()
     for (localCard in local.cards) {
+        if (localCard.id in deletedCardIds || localCard.deckId in deletedDeckIds) continue
         val remoteCard = remoteCardsById[localCard.id]
         if (remoteCard == null) {
             mergedCards += localCard
@@ -46,7 +49,7 @@ fun mergeLibraries(local: LibraryData, remote: LibraryData): SyncMergeResult {
         }
     }
     for (remoteCard in remote.cards) {
-        if (remoteCard.id !in localCardsById) {
+        if (remoteCard.id !in localCardsById && remoteCard.id !in deletedCardIds && remoteCard.deckId !in deletedDeckIds) {
             mergedCards += remoteCard
             addedFromRemote++
         }
@@ -56,11 +59,13 @@ fun mergeLibraries(local: LibraryData, remote: LibraryData): SyncMergeResult {
 
     val merged = LibraryData(
         folders = mergedFolders,
-        decks = mergedDecks,
+        decks = mergedDecks.filter { it.id !in deletedDeckIds },
         cards = mergedCards,
         newStudyDay = studyDay,
         newCardsStudied = studiedTotal,
         newCardsStudiedByDeck = studiedByDeck,
+        deletedDeckIds = deletedDeckIds,
+        deletedCardIds = deletedCardIds,
     )
     return SyncMergeResult(
         merged = merged,
@@ -74,9 +79,14 @@ private fun mergeCard(local: Card, remote: Card): Card {
     val lr = local.review
     val rr = remote.review
     val review = mergeReviewState(lr, rr)!!
-    val base = if (review == rr && review != lr) remote else local
-    val starred = if (lr.lastReview == rr.lastReview) local.starred || remote.starred else base.starred
-    return base.copy(starred = starred, spellReview = mergeReviewState(local.spellReview, remote.spellReview))
+    val reviewed = if (review == rr && review != lr) remote else local
+    val content = when {
+        remote.contentChangedAt > local.contentChangedAt -> remote
+        local.contentChangedAt > remote.contentChangedAt -> local
+        else -> reviewed
+    }
+    val starred = if (lr.lastReview == rr.lastReview) local.starred || remote.starred else reviewed.starred
+    return content.copy(review = review, starred = starred, spellReview = mergeReviewState(local.spellReview, remote.spellReview))
 }
 
 private fun mergeDailyCounts(local: LibraryData, remote: LibraryData): Triple<Long, Map<String, Int>, Int> {

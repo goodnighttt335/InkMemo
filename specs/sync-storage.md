@@ -13,6 +13,7 @@
 - 合并策略：`review` 与 `spellReview` 分别按已学习优先、`lastReview` 时间戳较新、`reps` / `lapses` 规则独立合并；牌组 `spellEnabled` 按 `spellChangedAt` 较新者胜出。
 - Android 本地词库继续存为单文件 `library.json`。WebDAV 首次同步兼容服务端旧版 `library.json`，将进度先于词库写入分片。
 - 设置页保存 HTTPS 服务器、账号、第三方应用密码和远端目录。客户端仅在本地词库哈希匹配上次成功同步的记录时，使用缓存的 `ETag` 进行条件下载。更新远端分片时校验下载时的版本。
+- 支持管理功能的墨记版本以牌组名称和卡片内容各自的修改时间合并编辑，以删除 ID 防止已删除的牌组与卡片被旧副本恢复。未记录修改时间和删除 ID 的旧词库仍可读取。
 
 ### Requirement: 音频包安全与只增不减合并
 

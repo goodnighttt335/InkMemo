@@ -75,7 +75,8 @@ internal class WebDavSync(private val client: WebDavClient) {
     }
 
     private fun sameCatalog(a: CatalogSnapshot, b: CatalogSnapshot): Boolean =
-        a.folders.toSet() == b.folders.toSet() && a.decks.toSet() == b.decks.toSet() && a.cards.toSet() == b.cards.toSet()
+        a.deletedDeckIds == b.deletedDeckIds && a.deletedCardIds == b.deletedCardIds &&
+            a.folders.toSet() == b.folders.toSet() && a.decks.toSet() == b.decks.toSet() && a.cards.toSet() == b.cards.toSet()
 
     private fun sameProgress(a: ProgressSnapshot, b: ProgressSnapshot): Boolean =
         a.copy(entries = b.entries) == b && a.entries.toSet() == b.entries.toSet()
