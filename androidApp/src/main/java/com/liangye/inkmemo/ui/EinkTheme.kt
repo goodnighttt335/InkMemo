@@ -1,5 +1,6 @@
 package com.liangye.inkmemo.ui
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -7,18 +8,19 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.width
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -26,13 +28,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -45,6 +50,13 @@ object EinkPalette {
     val PureWhite = Color(0xFFFFFFFF)
 
     fun background(pureWhite: Boolean): Color = if (pureWhite) PureWhite else Paper
+}
+
+internal object EinkShapes {
+    val Card = RoundedCornerShape(14.dp)
+    val SubCard = RoundedCornerShape(12.dp)
+    val Button = RoundedCornerShape(10.dp)
+    val Pill = RoundedCornerShape(50)
 }
 
 internal object EinkType {
@@ -71,13 +83,77 @@ internal fun EinkWindow(bg: Color, fontScale: Float, content: @Composable () -> 
 @Composable
 fun Modifier.einkClickable(enabled: Boolean = true, onClick: () -> Unit): Modifier {
     val source = remember { MutableInteractionSource() }
-    val pressed by source.collectIsPressedAsState()
-    return this.border(1.dp, if (pressed) EinkPalette.Ink else Color.Transparent).clickable(
+    return this.clickable(
         interactionSource = source,
         indication = null,
         enabled = enabled,
         onClick = onClick,
     )
+}
+
+@Composable
+fun EinkHole(size: Dp = 10.dp) {
+    Box(
+        modifier = Modifier
+            .size(size)
+            .border(1.5.dp, EinkPalette.Ink, CircleShape),
+    )
+}
+
+@Composable
+fun EinkDashedDivider(
+    modifier: Modifier = Modifier,
+    thickness: Dp = 1.5.dp,
+) {
+    Canvas(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(thickness),
+    ) {
+        drawLine(
+            color = EinkPalette.Ink,
+            start = Offset(0f, size.height / 2f),
+            end = Offset(size.width, size.height / 2f),
+            strokeWidth = size.height,
+            pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f), 0f),
+        )
+    }
+}
+
+@Composable
+fun EinkIndexCard(
+    modifier: Modifier = Modifier,
+    borderWidth: Dp = 2.dp,
+    headerLeft: (@Composable RowScope.() -> Unit)? = null,
+    headerRight: (@Composable RowScope.() -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(EinkShapes.Card)
+            .background(EinkPalette.PureWhite)
+            .border(borderWidth, EinkPalette.Ink, EinkShapes.Card),
+    ) {
+        if (headerLeft != null || headerRight != null) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 9.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    headerLeft?.invoke(this)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    headerRight?.invoke(this)
+                }
+            }
+            EinkDashedDivider()
+        }
+        content()
+    }
 }
 
 @Composable
@@ -91,12 +167,16 @@ fun EinkTopBar(
         modifier = Modifier
             .fillMaxWidth()
             .background(bg)
-            .heightIn(min = 42.dp)
-            .padding(horizontal = 12.dp, vertical = 5.dp),
+            .heightIn(min = 40.dp)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        left?.invoke()
+        if (left != null) {
+            left()
+        } else {
+            EinkHole()
+        }
         Text(
             title,
             modifier = Modifier.weight(1f),
@@ -109,7 +189,6 @@ fun EinkTopBar(
         )
         right?.invoke()
     }
-    HorizontalDivider(thickness = 2.dp, color = EinkPalette.Ink)
 }
 
 @Composable
@@ -124,18 +203,15 @@ fun EinkActionChip(
     val inverted = solid xor pressed
     Text(
         text = label,
-        fontSize = EinkType.Action,
+        fontSize = EinkType.Secondary,
         fontWeight = FontWeight.ExtraBold,
-        color = when {
-            !enabled -> EinkPalette.InkSub
-            inverted -> EinkPalette.PureWhite
-            else -> EinkPalette.Ink
-        },
+        color = if (inverted) EinkPalette.PureWhite else EinkPalette.Ink,
         modifier = Modifier
-            .border(1.5.dp, EinkPalette.Ink)
-            .background(if (inverted) EinkPalette.Ink else Color.Transparent)
+            .clip(EinkShapes.Pill)
+            .border(1.5.dp, EinkPalette.Ink, EinkShapes.Pill)
+            .background(if (inverted) EinkPalette.Ink else EinkPalette.PureWhite)
             .clickable(interactionSource = source, indication = null, enabled = enabled, onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 5.dp),
+            .padding(horizontal = 12.dp, vertical = 5.dp),
     )
 }
 
@@ -144,8 +220,8 @@ fun EinkBlockButton(
     text: String,
     trailing: String? = null,
     solid: Boolean = false,
-    modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     val source = remember { MutableInteractionSource() }
@@ -154,8 +230,9 @@ fun EinkBlockButton(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .border(1.5.dp, EinkPalette.Ink)
-            .background(if (inverted) EinkPalette.Ink else Color.Transparent)
+            .clip(EinkShapes.SubCard)
+            .border(2.dp, EinkPalette.Ink, EinkShapes.SubCard)
+            .background(if (inverted) EinkPalette.Ink else EinkPalette.PureWhite)
             .clickable(interactionSource = source, indication = null, enabled = enabled, onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         horizontalArrangement = if (trailing != null) Arrangement.SpaceBetween else Arrangement.Center,
@@ -174,36 +251,30 @@ fun EinkBottomNav(
     bg: Color,
     onSelect: (MainTab) -> Unit,
 ) {
-    HorizontalDivider(thickness = 2.dp, color = EinkPalette.Ink)
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(IntrinsicSize.Min)
-            .background(bg),
+            .background(bg)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        MainTab.entries.forEachIndexed { index, tab ->
+        MainTab.entries.forEach { tab ->
             val selected = tab == current
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .background(if (selected) EinkPalette.Ink else bg)
+                    .clip(EinkShapes.Button)
+                    .border(1.5.dp, EinkPalette.Ink, EinkShapes.Button)
+                    .background(if (selected) EinkPalette.Ink else EinkPalette.PureWhite)
                     .einkClickable { onSelect(tab) }
-                    .padding(vertical = 12.dp),
+                    .padding(vertical = 10.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     text = tab.label,
                     fontSize = EinkType.Action,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.ExtraBold,
                     color = if (selected) EinkPalette.PureWhite else EinkPalette.Ink,
-                )
-            }
-            if (index < MainTab.entries.lastIndex) {
-                Box(
-                    modifier = Modifier
-                        .width(1.dp)
-                        .fillMaxHeight()
-                        .background(EinkPalette.Ink),
                 )
             }
         }
@@ -214,24 +285,17 @@ fun EinkBottomNav(
 fun RowScope.EinkStatCell(
     label: String,
     value: String,
-    showRightBorder: Boolean = true,
+    @Suppress("UNUSED_PARAMETER") showRightBorder: Boolean = true,
 ) {
-    Row(modifier = Modifier.weight(1f).height(IntrinsicSize.Min)) {
-        androidx.compose.foundation.layout.Column(
-            modifier = Modifier
-                .weight(1f)
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-        ) {
-            Text(label, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = EinkPalette.InkMuted)
-            Text(value, fontFamily = FontFamily.Serif, fontSize = 21.sp, fontWeight = FontWeight.Black, color = EinkPalette.Ink)
-        }
-        if (showRightBorder) {
-            Box(
-                modifier = Modifier
-                    .width(1.dp)
-                    .fillMaxHeight()
-                    .background(EinkPalette.Ink),
-            )
-        }
+    Column(
+        modifier = Modifier
+            .weight(1f)
+            .clip(EinkShapes.SubCard)
+            .border(1.5.dp, EinkPalette.Ink, EinkShapes.SubCard)
+            .background(EinkPalette.PureWhite)
+            .padding(horizontal = 10.dp, vertical = 9.dp),
+    ) {
+        Text(label, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = EinkPalette.InkMuted)
+        Text(value, fontSize = 20.sp, fontWeight = FontWeight.Black, color = EinkPalette.Ink)
     }
 }
