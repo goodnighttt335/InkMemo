@@ -198,13 +198,17 @@ internal fun CardReviewDialog(
             if (editOnOpen) onDismiss() else editing = false
         }, onDeleted = { onDismiss() }, library = library)
     } else {
-        EinkDialog("卡片回顾", bg, onDismiss) {
-            EinkIndexCard {
-                RecognitionBackView(card, bg, Modifier.heightIn(max = 240.dp))
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                EinkActionChip("朗读") { playback?.play(card, reportUnavailable = true) }
-                EinkActionChip(if (card.starred) "★ 已收藏" else "☆ 收藏") {
+        EinkDialog(RichText.plain(card.front).ifBlank { "卡片回顾" }, bg, onDismiss) {
+            RecognitionBackView(card, bg, Modifier.heightIn(max = 260.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                EinkActionChip("▶ 朗读") { playback?.play(card, reportUnavailable = true) }
+                EinkActionChip(
+                    label = if (card.starred) "★ 取消收藏" else "☆ 收藏",
+                    filled = card.starred,
+                ) {
                     onUpdateLibrary { it.toggleStar(card.id, System.currentTimeMillis()) }
                 }
                 EinkActionChip("编辑") { editing = true }

@@ -85,35 +85,50 @@ internal class InkMemoViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun sync() {
+    fun clearSyncStatus() {
+        if (!_syncStatus.value.busy) _syncStatus.value = OperationStatus()
+    }
+
+    fun syncLibrary() {
+        runWebDavSync("正在同步词库与学习进度…") { client, config ->
+            val library = withContext(Dispatchers.IO) {
+                WebDavSync(client).syncLibrary(libraryStore, settingsStore.catalogCheckpoint(config))
+            }
+            settingsStore.saveCatalogCheckpoint(config, library.checkpoint)
+            "词库同步完成 · 新增 ${library.addedCards} 张，更新 ${library.updatedCards} 张，共 ${library.totalCards} 张"
+        }
+    }
+
+    fun syncAudio() {
+        runWebDavSync("正在同步离线音频包…") { client, config ->
+            val audio = withContext(Dispatchers.IO) {
+                WebDavAudioSync(client, audioPack, cacheDir).sync(
+                    checkpoint = settingsStore.audioCheckpoint(config),
+                    syncedPacks = settingsStore.syncedAudioPacks(config),
+                    onPackSynced = { packFile -> settingsStore.addSyncedAudioPack(config, packFile) },
+                )
+            }
+            settingsStore.saveAudioCheckpoint(config, audio.checkpoint)
+            "音频同步完成 · 下载 ${audio.downloaded} 条，上传 ${audio.uploaded} 条"
+        }
+    }
+
+    private fun runWebDavSync(
+        busyMessage: String,
+        action: suspend (WebDavClient, com.liangye.inkmemo.core.WebDavConfig) -> String,
+    ) {
         if (_syncStatus.value.busy) return
         val config = settingsStore.webDavConfig.value
         if (!config.isConfigured) {
             _syncStatus.value = OperationStatus(message = "请在设置页保存 WebDAV 配置。")
             return
         }
-        _syncStatus.value = OperationStatus(busy = true, message = "正在同步词库与学习进度…")
+        _syncStatus.value = OperationStatus(busy = true, message = busyMessage)
         viewModelScope.launch {
-            var librarySummary: String? = null
             try {
                 val client = WebDavClient(config)
-                val library = withContext(Dispatchers.IO) {
-                    WebDavSync(client).syncLibrary(libraryStore, settingsStore.catalogCheckpoint(config))
-                }
-                settingsStore.saveCatalogCheckpoint(config, library.checkpoint)
-                librarySummary = "新增 ${library.addedCards} 张，更新 ${library.updatedCards} 张，共 ${library.totalCards} 张"
-                _syncStatus.value = OperationStatus(busy = true, message = "正在同步离线录音…")
-                val audio = withContext(Dispatchers.IO) {
-                    WebDavAudioSync(client, audioPack, cacheDir).sync(
-                        checkpoint = settingsStore.audioCheckpoint(config),
-                        syncedPacks = settingsStore.syncedAudioPacks(config),
-                        onPackSynced = { packFile -> settingsStore.addSyncedAudioPack(config, packFile) },
-                    )
-                }
-                settingsStore.saveAudioCheckpoint(config, audio.checkpoint)
-                _syncStatus.value = OperationStatus(
-                    message = "同步完成 · $librarySummary\n录音下载 ${audio.downloaded} 条，上传 ${audio.uploaded} 条",
-                )
+                val summary = action(client, config)
+                _syncStatus.value = OperationStatus(message = summary)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
@@ -124,8 +139,7 @@ internal class InkMemoViewModel(app: Application) : AndroidViewModel(app) {
                     is SSLException -> "无法验证服务器的 HTTPS 连接"
                     else -> "无法读取或保存同步文件，请检查网络和剩余存储空间。"
                 }
-                val prefix = librarySummary?.let { "词库已同步 · $it\n音频同步失败" } ?: "同步失败"
-                _syncStatus.value = OperationStatus(message = "$prefix · ${detail ?: "请重试"}")
+                _syncStatus.value = OperationStatus(message = "同步失败 · ${detail ?: "请重试"}")
             } finally {
                 if (_syncStatus.value.busy) _syncStatus.value = OperationStatus()
             }
