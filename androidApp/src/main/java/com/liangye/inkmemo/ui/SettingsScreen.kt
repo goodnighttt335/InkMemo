@@ -1,6 +1,7 @@
 package com.liangye.inkmemo.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -8,23 +9,37 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.liangye.inkmemo.data.InkMemoSettings
+import com.liangye.inkmemo.data.WebDavConfig
 
 @Composable
 fun SettingsScreen(
     settings: InkMemoSettings,
+    webDavConfig: WebDavConfig,
     statusMessage: String?,
     onUpdateSettings: ((InkMemoSettings) -> InkMemoSettings) -> Unit,
+    onSaveWebDavConfig: (WebDavConfig) -> Unit,
     onImportLegacyJson: () -> Unit,
     onSelectTab: (MainTab) -> Unit,
 ) {
@@ -95,6 +110,10 @@ fun SettingsScreen(
             }
             HorizontalDivider(thickness = 1.dp, color = EinkPalette.LineLight)
 
+            SectionTitle("坚果云 WebDAV")
+            WebDavSettingsForm(webDavConfig, onSaveWebDavConfig)
+            HorizontalDivider(thickness = 1.dp, color = EinkPalette.LineLight)
+
             SectionTitle("数据迁移")
             Row(
                 modifier = Modifier
@@ -123,6 +142,50 @@ fun SettingsScreen(
         }
 
         EinkBottomNav(current = MainTab.SETTINGS, bg = bg, onSelect = onSelectTab)
+    }
+}
+
+@Composable
+private fun WebDavSettingsForm(config: WebDavConfig, onSave: (WebDavConfig) -> Unit) {
+    var server by remember(config.serverUrl) { mutableStateOf(config.serverUrl) }
+    var username by remember(config.username) { mutableStateOf(config.username) }
+    var password by remember(config) { mutableStateOf(config.password) }
+    var folder by remember(config.remoteFolder) { mutableStateOf(config.remoteFolder) }
+    var message by remember { mutableStateOf<String?>(null) }
+
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        WebDavField("服务器地址", server, KeyboardType.Uri) { server = it }
+        WebDavField("账号", username, KeyboardType.Email) { username = it }
+        WebDavField("第三方应用密码", password, KeyboardType.Password) { password = it }
+        WebDavField("远端目录", folder, KeyboardType.Text) { folder = it }
+        EinkBlockButton("保存同步配置") {
+            message = runCatching { onSave(WebDavConfig(server, username, password, folder)) }.fold(
+                onSuccess = { "同步配置已保存" },
+                onFailure = { it.message ?: "无法保存同步配置" },
+            )
+        }
+        message?.let { Text(it, fontSize = 12.sp, color = EinkPalette.Ink) }
+    }
+}
+
+@Composable
+private fun WebDavField(label: String, value: String, keyboard: KeyboardType, onValueChange: (String) -> Unit) {
+    Column {
+        Text(label, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = EinkPalette.Ink)
+        BasicTextField(
+            value = value,
+            onValueChange = onValueChange,
+            singleLine = true,
+            textStyle = TextStyle(color = EinkPalette.Ink, fontSize = 14.sp),
+            keyboardOptions = KeyboardOptions(keyboardType = keyboard, autoCorrectEnabled = false),
+            cursorBrush = SolidColor(EinkPalette.Ink),
+            visualTransformation = if (keyboard == KeyboardType.Password) PasswordVisualTransformation()
+                else VisualTransformation.None,
+            modifier = Modifier.fillMaxWidth().padding(top = 4.dp).border(1.dp, EinkPalette.Ink).padding(10.dp),
+        )
     }
 }
 
@@ -169,8 +232,10 @@ private fun SettingSwitchRow(
 private fun SettingsScreenPreview() {
     SettingsScreen(
         settings = InkMemoSettings(),
+        webDavConfig = WebDavConfig(),
         statusMessage = null,
         onUpdateSettings = {},
+        onSaveWebDavConfig = {},
         onImportLegacyJson = {},
         onSelectTab = {},
     )

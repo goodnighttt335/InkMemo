@@ -39,6 +39,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val library by libraryStore.data.collectAsState()
             val settings by settingsStore.settings.collectAsState()
+            val webDavConfig by settingsStore.webDavConfig.collectAsState()
             var route by remember { mutableStateOf<Route>(Route.Tab(MainTab.LIBRARY)) }
             var statusMessage by remember { mutableStateOf<String?>(null) }
 
@@ -65,8 +66,10 @@ class MainActivity : ComponentActivity() {
                     )
                     MainTab.SETTINGS -> SettingsScreen(
                         settings = settings,
+                        webDavConfig = webDavConfig,
                         statusMessage = statusMessage,
                         onUpdateSettings = { settingsStore.update(it) },
+                        onSaveWebDavConfig = { settingsStore.saveWebDavConfig(it) },
                         onImportLegacyJson = { pickImport(true) },
                         onSelectTab = { tab -> route = Route.Tab(tab) },
                     )
