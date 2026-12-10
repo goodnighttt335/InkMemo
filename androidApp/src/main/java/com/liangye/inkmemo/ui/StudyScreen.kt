@@ -50,6 +50,7 @@ import app.kompakt.flashcards.core.LearningSession
 import app.kompakt.flashcards.core.LibraryData
 import app.kompakt.flashcards.core.Rating
 import app.kompakt.flashcards.core.RichText
+import app.kompakt.flashcards.core.Section
 import app.kompakt.flashcards.core.StudyKind
 import app.kompakt.flashcards.core.StudyTask
 import app.kompakt.flashcards.core.applyStudyResult
@@ -274,8 +275,7 @@ fun StudyScreen(
 
         if (session.paused) {
             SectionSummaryView(
-                completed = session.section.total,
-                summaryLine = session.section.description,
+                section = session.section,
                 remaining = session.queue.size,
                 onContinue = { session = session.continueSection() },
                 onExit = onExit,
@@ -618,33 +618,39 @@ private fun SpellingView(
                     val len = target.length.coerceAtLeast(input.length)
                     for (i in 0 until len) {
                         val ch = input.getOrNull(i)?.toString().orEmpty()
-                        Box(
-                            modifier = Modifier
-                                .width(34.dp)
-                                .height(40.dp)
-                                .border(1.5.dp, EinkPalette.Ink),
-                            contentAlignment = Alignment.Center,
+                        val isCursor = i == input.length
+                        Column(
+                            modifier = Modifier.width(34.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            Text(ch, fontFamily = FontFamily.Serif, fontSize = 19.sp, fontWeight = FontWeight.Bold, color = EinkPalette.Ink)
+                            Box(
+                                modifier = Modifier.fillMaxWidth().height(38.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(ch, fontFamily = FontFamily.Serif, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = EinkPalette.Ink)
+                            }
+                            HorizontalDivider(thickness = if (isCursor) 3.dp else 2.dp, color = EinkPalette.Ink)
                         }
                     }
                 }
             } else {
-                BasicTextField(
-                    value = input,
-                    onValueChange = onInputChange,
-                    singleLine = true,
-                    textStyle = TextStyle(fontFamily = FontFamily.Serif, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = EinkPalette.Ink),
-                    cursorBrush = SolidColor(EinkPalette.Ink),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .border(1.5.dp, EinkPalette.Ink)
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                )
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    BasicTextField(
+                        value = input,
+                        onValueChange = onInputChange,
+                        singleLine = true,
+                        textStyle = TextStyle(fontFamily = FontFamily.Serif, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = EinkPalette.Ink),
+                        cursorBrush = SolidColor(EinkPalette.Ink),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 4.dp, vertical = 8.dp),
+                    )
+                    HorizontalDivider(thickness = 2.dp, color = EinkPalette.Ink)
+                }
             }
 
             if (feedback != null) {
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(12.dp))
                 Text(
                     text = feedback,
                     fontSize = EinkType.Secondary,
@@ -657,15 +663,25 @@ private fun SpellingView(
             }
 
             if (isJapanese) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    tiles.forEach { ch ->
-                        Box(
-                            modifier = Modifier
-                                .border(1.5.dp, EinkPalette.Ink)
-                                .einkClickable { onInputChange(input + ch) }
-                                .padding(horizontal = 14.dp, vertical = 10.dp),
-                        ) {
-                            Text(ch, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = EinkPalette.Ink)
+                Spacer(Modifier.height(16.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    tiles.chunked(4).forEach { rowTiles ->
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            rowTiles.forEach { ch ->
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .border(1.5.dp, EinkPalette.Ink)
+                                        .einkClickable { onInputChange(input + ch) }
+                                        .padding(vertical = 11.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(ch, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = EinkPalette.Ink)
+                                }
+                            }
+                            repeat(4 - rowTiles.size) {
+                                Spacer(Modifier.weight(1f))
+                            }
                         }
                     }
                 }
@@ -690,8 +706,7 @@ private fun SpellingView(
 
 @Composable
 private fun SectionSummaryView(
-    completed: Int,
-    summaryLine: String,
+    section: Section,
     remaining: Int,
     onContinue: () -> Unit,
     onExit: () -> Unit,
@@ -711,10 +726,22 @@ private fun SectionSummaryView(
                 .border(1.5.dp, EinkPalette.Ink)
                 .padding(horizontal = 10.dp, vertical = 4.dp),
         )
-        Spacer(Modifier.height(10.dp))
-        Text("已完成 $completed 项", fontFamily = FontFamily.Serif, fontSize = 26.sp, fontWeight = FontWeight.Black, color = EinkPalette.Ink)
-        Spacer(Modifier.height(6.dp))
-        Text("$summaryLine · 本轮队列还剩 $remaining 项", fontSize = EinkType.Secondary, color = EinkPalette.InkSub)
+        Spacer(Modifier.height(12.dp))
+        Text("已完成 ${section.total} 项", fontFamily = FontFamily.Serif, fontSize = 26.sp, fontWeight = FontWeight.Black, color = EinkPalette.Ink)
+        Spacer(Modifier.height(4.dp))
+        Text("本轮队列还剩 $remaining 项待学习", fontSize = EinkType.Secondary, color = EinkPalette.InkSub)
+        Spacer(Modifier.height(18.dp))
+        Column(modifier = Modifier.fillMaxWidth().border(1.5.dp, EinkPalette.Ink)) {
+            Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+                EinkStatCell(label = "首次通过", value = "${section.first}")
+                EinkStatCell(label = "纠错回测", value = "${section.retest}", showRightBorder = false)
+            }
+            HorizontalDivider(thickness = 1.dp, color = EinkPalette.Ink)
+            Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+                EinkStatCell(label = "待巩固", value = "${section.pending}")
+                EinkStatCell(label = "剩余队列", value = "$remaining", showRightBorder = false)
+            }
+        }
         Spacer(Modifier.height(24.dp))
         EinkBlockButton(text = "继续下一组", trailing = "→", solid = true, onClick = onContinue)
         Spacer(Modifier.height(10.dp))
