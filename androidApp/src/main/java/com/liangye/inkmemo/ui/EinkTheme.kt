@@ -28,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -219,10 +220,10 @@ fun RowScope.EinkStatCell(
         androidx.compose.foundation.layout.Column(
             modifier = Modifier
                 .weight(1f)
-                .padding(horizontal = 8.dp, vertical = 8.dp),
+                .padding(horizontal = 12.dp, vertical = 10.dp),
         ) {
-            Text(label, fontSize = EinkType.Secondary, fontWeight = FontWeight.Bold, color = EinkPalette.InkMuted)
-            Text(value, fontSize = 19.sp, fontWeight = FontWeight.Black, color = EinkPalette.Ink)
+            Text(label, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = EinkPalette.InkMuted)
+            Text(value, fontFamily = FontFamily.Serif, fontSize = 21.sp, fontWeight = FontWeight.Black, color = EinkPalette.Ink)
         }
         if (showRightBorder) {
             Box(
