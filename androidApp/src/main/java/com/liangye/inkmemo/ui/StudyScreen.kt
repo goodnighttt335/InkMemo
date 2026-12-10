@@ -103,7 +103,8 @@ fun StudyScreen(
     var spellHintUsed by remember { mutableStateOf(false) }
     var isCorrecting by remember { mutableStateOf(false) }
 
-    val task = session.queue.firstOrNull()
+    val renderedSession = session
+    val task = renderedSession.queue.firstOrNull()
     val card = task?.let { t -> library.cards.firstOrNull { it.id == t.cardId } }
     val totalInitial = remember(initialQueue) { initialQueue.size.coerceAtLeast(1) }
     val doneCount = session.section.total
@@ -121,12 +122,13 @@ fun StudyScreen(
     }
 
     fun revealRecognition() {
-        if (revealed || card == null) return
+        if (session !== renderedSession || revealed || card == null) return
         revealed = true
-        playback?.play(card)
+        if (settings.autoPronounce) playback?.play(card)
     }
 
     fun rateRecognition(rating: Rating) {
+        if (session !== renderedSession) return
         val t = task ?: return
         val before = card ?: return
         playback?.stop()
@@ -152,7 +154,7 @@ fun StudyScreen(
         isCorrecting = false
     }
 
-    DisposableEffect(task, revealed, session.paused, settings.volumeKeyStudy) {
+    DisposableEffect(renderedSession, revealed, settings.volumeKeyStudy, settings.autoPronounce) {
         if (!settings.volumeKeyStudy || session.paused || task == null || task.kind != StudyKind.RECOGNITION) {
             onRegisterKeyHandler(null)
         } else {
@@ -188,9 +190,12 @@ fun StudyScreen(
                 )
             },
             right = {
-                if (card != null && !session.paused) {
-                    EinkActionChip(label = "🔊 朗读") { playback?.play(card, reportUnavailable = true) }
-                }
+                Text(
+                    "${(doneCount + if (task == null) 0 else 1).coerceAtMost(totalInitial)} / $totalInitial",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = EinkPalette.Ink,
+                )
             },
         )
 
@@ -235,15 +240,16 @@ fun StudyScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 14.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                "$phaseLabel · 队列剩 ${session.queue.size} · ${(doneCount + 1).coerceAtMost(totalInitial)} / $totalInitial",
+                "$phaseLabel · 队列剩 ${session.queue.size}",
                 fontSize = 11.sp,
                 color = EinkPalette.InkSub,
-                modifier = Modifier.weight(1f).padding(end = 8.dp),
+                modifier = Modifier.weight(1f),
             )
+            EinkActionChip(label = "🔊 朗读") { playback?.play(card, reportUnavailable = true) }
             Text(
                 text = if (card.starred) "★ 已收藏" else "☆ 收藏",
                 fontSize = 11.5.sp,
@@ -314,9 +320,10 @@ fun StudyScreen(
                         spellHintUsed = true
                         spellFeedback = "提示：${prompt.kanjiHint ?: target.take(2)}"
                     },
-                    onSubmit = {
+                    onSubmit = submit@{
+                        if (session !== renderedSession) return@submit
                         if (isSpellCorrect(spellInput, target)) {
-                            playback?.play(card)
+                            if (settings.autoPronounce) playback?.play(card)
                             if (isCorrecting) {
                                 val res = session.spellingCorrected()
                                 val committedRating = res.rating

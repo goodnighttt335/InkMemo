@@ -10,6 +10,7 @@ data class InkMemoSettings(
     val dailyNewLimit: Int = 20,
     val dailyNewLimitsByDeck: Map<String, Int> = emptyMap(),
     val volumeKeyStudy: Boolean = true,
+    val autoPronounce: Boolean = true,
 ) {
     fun dailyNewLimitFor(deckId: String): Int = dailyNewLimitsByDeck[deckId] ?: dailyNewLimit
 }
@@ -38,6 +39,7 @@ class SettingsStore(context: Context) {
             dailyNewLimit = prefs.getInt(KEY_DAILY_NEW_LIMIT, 20),
             dailyNewLimitsByDeck = overrides,
             volumeKeyStudy = prefs.getBoolean(KEY_VOLUME_KEY_STUDY, true),
+            autoPronounce = prefs.getBoolean(KEY_AUTO_PRONOUNCE, true),
         )
     }
 
@@ -49,6 +51,7 @@ class SettingsStore(context: Context) {
             .putInt(KEY_DAILY_NEW_LIMIT, s.dailyNewLimit)
             .putString(KEY_DECK_LIMITS, serialized)
             .putBoolean(KEY_VOLUME_KEY_STUDY, s.volumeKeyStudy)
+            .putBoolean(KEY_AUTO_PRONOUNCE, s.autoPronounce)
             .apply()
     }
 
@@ -58,5 +61,6 @@ class SettingsStore(context: Context) {
         const val KEY_DAILY_NEW_LIMIT = "daily_new_limit"
         const val KEY_DECK_LIMITS = "daily_new_limits_by_deck"
         const val KEY_VOLUME_KEY_STUDY = "volume_key_study"
+        const val KEY_AUTO_PRONOUNCE = "auto_pronounce"
     }
 }
