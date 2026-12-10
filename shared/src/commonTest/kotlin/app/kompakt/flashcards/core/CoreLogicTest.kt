@@ -328,7 +328,7 @@ private fun runChecks() {
     check("undoing the first review returns its slot", rated.setReview(firstNew.id, firstNew.review, day).remainingNewCards(1, day) == 1)
     check("new day restores the full allowance", reopened.remainingNewCards(1, day + 1) == 1)
     val midnight = java.time.Instant.parse("2026-12-07T16:00:00Z").toEpochMilli()
-    val zone = java.time.ZoneId.of("Asia/Shanghai")
+    val zone = "Asia/Shanghai"
     check("allowance boundary follows the local midnight", studyDay(midnight, zone) == studyDay(midnight - 1, zone) + 1)
     val legacy = LibraryCodec.decode("""{"version":1,"cards":[]}""")
     check("legacy libraries start with a full allowance", legacy.remainingNewCards(15, day) == 15)

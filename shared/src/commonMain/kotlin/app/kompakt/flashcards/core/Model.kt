@@ -1,7 +1,5 @@
 package app.kompakt.flashcards.core
 
-import java.util.UUID
-
 /**
  * A folder. `parentId == null` means it sits at the top level of the library.
  * [position] is its place among its siblings when a folder is arranged by hand.
@@ -57,7 +55,7 @@ data class DeckCounts(val total: Int = 0, val due: Int = 0, val new: Int = 0) {
     operator fun plus(o: DeckCounts) = DeckCounts(total + o.total, due + o.due, new + o.new)
 }
 
-fun newId(): String = UUID.randomUUID().toString().replace("-", "").take(16)
+fun newId(): String = platformRandomUuid().replace("-", "").take(16)
 
 const val MINUTE_MS = 60_000L
 const val DAY_MS = 86_400_000L

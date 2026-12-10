@@ -1,11 +1,5 @@
 package app.kompakt.flashcards.core
 
-import java.io.ByteArrayOutputStream
-import java.time.Instant
-import java.time.ZoneId
-import java.util.zip.ZipEntry
-import java.util.zip.ZipOutputStream
-
 /** A deck file sent from a computer (or read from a folder on the phone). */
 data class IncomingFile(val path: String, val content: String)
 
@@ -294,8 +288,8 @@ fun LibraryData.upsertCard(card: Card): LibraryData =
 
 fun LibraryData.deleteCard(id: String): LibraryData = copy(cards = cards.filter { it.id != id })
 
-fun studyDay(now: Long, zone: ZoneId = ZoneId.systemDefault()): Long =
-    Instant.ofEpochMilli(now).atZone(zone).toLocalDate().toEpochDay()
+fun studyDay(now: Long, zoneId: String? = null): Long =
+    platformLocalEpochDay(now, zoneId)
 
 fun LibraryData.remainingNewCards(limit: Int, day: Long, deckIds: Set<String>? = null): Int =
     if (limit == 0) Int.MAX_VALUE
@@ -587,19 +581,13 @@ fun LibraryData.deckText(deck: Deck): String =
 
 /** All decks as a .zip of text files in their folders — open it on a computer and edit. */
 fun LibraryData.exportZip(rootName: String = "Cards"): ByteArray {
-    val out = ByteArrayOutputStream()
-    ZipOutputStream(out).use { zip ->
+    val entries = buildList {
         for (deck in decks) {
-            zip.putNextEntry(ZipEntry("$rootName/${safeZipPath(deckPath(deck))}.txt"))
-            zip.write(deckText(deck).toByteArray(Charsets.UTF_8))
-            zip.closeEntry()
+            add("$rootName/${safeZipPath(deckPath(deck))}.txt" to deckText(deck).encodeToByteArray())
         }
-        if (decks.isEmpty()) {
-            zip.putNextEntry(ZipEntry("$rootName/"))
-            zip.closeEntry()
-        }
+        if (decks.isEmpty()) add("$rootName/" to null)
     }
-    return out.toByteArray()
+    return platformBuildZip(entries)
 }
 
 /**
@@ -609,21 +597,15 @@ fun LibraryData.exportZip(rootName: String = "Cards"): ByteArray {
 fun LibraryData.exportFolderZip(folderId: String): ByteArray {
     val top = folder(folderId) ?: return ByteArray(0)
     val parentPath = folderPath(top.parentId)
-    val out = ByteArrayOutputStream()
-    ZipOutputStream(out).use { zip ->
-        val inside = decksUnder(folderId)
+    val inside = decksUnder(folderId)
+    val entries = buildList {
         for (deck in inside) {
             val rel = deckPath(deck).removePrefix(parentPath).removePrefix("/")
-            zip.putNextEntry(ZipEntry("${safeZipPath(rel)}.txt"))
-            zip.write(deckText(deck).toByteArray(Charsets.UTF_8))
-            zip.closeEntry()
+            add("${safeZipPath(rel)}.txt" to deckText(deck).encodeToByteArray())
         }
-        if (inside.isEmpty()) {
-            zip.putNextEntry(ZipEntry("${safeZipPath(top.name)}/"))
-            zip.closeEntry()
-        }
+        if (inside.isEmpty()) add("${safeZipPath(top.name)}/" to null)
     }
-    return out.toByteArray()
+    return platformBuildZip(entries)
 }
 
 /**
@@ -631,31 +613,27 @@ fun LibraryData.exportFolderZip(folderId: String): ByteArray {
  * at the top ("Criminal Law/Defenses.txt") and each deck is a text file beside them.
  */
 fun LibraryData.exportItemsZip(folderIds: Collection<String>, deckIds: Collection<String>): ByteArray {
-    val out = ByteArrayOutputStream()
     val used = mutableSetOf<String>()
-    fun entry(zip: ZipOutputStream, name: String, text: String?) {
+    val entries = mutableListOf<Pair<String, ByteArray?>>()
+    fun entry(name: String, text: String?) {
         if (!used.add(name)) return
-        zip.putNextEntry(ZipEntry(name))
-        if (text != null) zip.write(text.toByteArray(Charsets.UTF_8))
-        zip.closeEntry()
+        entries += name to text?.encodeToByteArray()
     }
-    ZipOutputStream(out).use { zip ->
-        for (id in folderIds) {
-            val top = folder(id) ?: continue
-            val parentPath = folderPath(top.parentId)
-            val inside = decksUnder(id)
-            for (deck in inside) {
-                val rel = deckPath(deck).removePrefix(parentPath).removePrefix("/")
-                entry(zip, "${safeZipPath(rel)}.txt", deckText(deck))
-            }
-            if (inside.isEmpty()) entry(zip, "${safeZipPath(top.name)}/", null)
+    for (id in folderIds) {
+        val top = folder(id) ?: continue
+        val parentPath = folderPath(top.parentId)
+        val inside = decksUnder(id)
+        for (deck in inside) {
+            val rel = deckPath(deck).removePrefix(parentPath).removePrefix("/")
+            entry("${safeZipPath(rel)}.txt", deckText(deck))
         }
-        for (id in deckIds) {
-            val deck = deck(id) ?: continue
-            entry(zip, "${safeZipPath(deck.name)}.txt", deckText(deck))
-        }
+        if (inside.isEmpty()) entry("${safeZipPath(top.name)}/", null)
     }
-    return out.toByteArray()
+    for (id in deckIds) {
+        val deck = deck(id) ?: continue
+        entry("${safeZipPath(deck.name)}.txt", deckText(deck))
+    }
+    return platformBuildZip(entries)
 }
 
 /** A safe file name for exporting one deck or folder. */
@@ -672,16 +650,12 @@ private fun safeZipPath(path: String) =
  */
 fun unzipDeckFiles(bytes: ByteArray, maxFileBytes: Int = 20 * 1024 * 1024): List<IncomingFile> {
     val out = mutableListOf<IncomingFile>()
-    java.util.zip.ZipInputStream(bytes.inputStream()).use { zip ->
-        while (true) {
-            val entry = zip.nextEntry ?: break
-            val path = entry.name.replace('\\', '/').trimStart('/')
-            val name = path.substringAfterLast('/')
-            val hidden = path.split('/').any { it.startsWith(".") || it == "__MACOSX" }
-            if (!entry.isDirectory && !hidden && DeckParser.isSupported(name)) {
-                val data = zip.readBytes()
-                if (data.size <= maxFileBytes) out += IncomingFile(path, data.toString(Charsets.UTF_8))
-            }
+    for ((rawName, data) in platformReadZip(bytes, maxFileBytes)) {
+        val path = rawName.replace('\\', '/').trimStart('/')
+        val name = path.substringAfterLast('/')
+        val hidden = path.split('/').any { it.startsWith(".") || it == "__MACOSX" }
+        if (!hidden && DeckParser.isSupported(name)) {
+            out += IncomingFile(path, data.decodeToString())
         }
     }
     val tops = out.map { it.path.substringBefore('/', "") }.toSet()

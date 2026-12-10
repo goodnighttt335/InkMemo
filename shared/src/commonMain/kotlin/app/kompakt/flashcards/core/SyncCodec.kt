@@ -1,12 +1,5 @@
 package app.kompakt.flashcards.core
 
-import java.io.ByteArrayInputStream
-import java.io.ByteArrayOutputStream
-import java.nio.charset.StandardCharsets
-import java.security.MessageDigest
-import java.util.zip.GZIPInputStream
-import java.util.zip.GZIPOutputStream
-
 data class CatalogCard(
     val id: String,
     val deckId: String,
@@ -235,20 +228,14 @@ object SyncCodec {
         )
     }
 
-    fun catalogHash(catalog: CatalogSnapshot): String {
-        val digest = MessageDigest.getInstance("SHA-256")
-            .digest(encodeCatalog(catalog).toByteArray(StandardCharsets.UTF_8))
-        return digest.joinToString("") { "%02x".format(it) }
-    }
+    fun catalogHash(catalog: CatalogSnapshot): String =
+        platformSha256Hex(encodeCatalog(catalog).encodeToByteArray())
 
-    fun gzip(text: String): ByteArray {
-        val out = ByteArrayOutputStream()
-        GZIPOutputStream(out).use { it.write(text.toByteArray(StandardCharsets.UTF_8)) }
-        return out.toByteArray()
-    }
+    fun gzip(text: String): ByteArray =
+        platformGzip(text.encodeToByteArray())
 
     fun gunzip(bytes: ByteArray): String =
-        GZIPInputStream(ByteArrayInputStream(bytes)).bufferedReader(StandardCharsets.UTF_8).use { it.readText() }
+        platformGunzip(bytes).decodeToString()
 }
 
 data class AudioPackEntry(
