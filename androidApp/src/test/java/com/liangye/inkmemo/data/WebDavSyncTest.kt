@@ -1,11 +1,15 @@
 package com.liangye.inkmemo.data
 
 import app.kompakt.flashcards.core.Card
+import app.kompakt.flashcards.core.AudioManifest
+import app.kompakt.flashcards.core.AudioManifestCodec
+import app.kompakt.flashcards.core.AudioPackEntry
 import app.kompakt.flashcards.core.Deck
 import app.kompakt.flashcards.core.LibraryCodec
 import app.kompakt.flashcards.core.LibraryData
 import app.kompakt.flashcards.core.ReviewState
 import app.kompakt.flashcards.core.SyncCodec
+import app.kompakt.flashcards.core.offlineAudioEntry
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Request
@@ -13,12 +17,17 @@ import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import okio.Buffer
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.io.ByteArrayOutputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
 
 class WebDavSyncTest {
     @get:Rule
@@ -72,6 +81,78 @@ class WebDavSyncTest {
         assertTrue(store.data.value.cards.isEmpty())
         assertEquals(1, sync.syncLibrary(store, null).addedCards)
         assertEquals(legacy, store.data.value)
+    }
+
+    @Test
+    fun audioZipSyncKeepsBothSidesExistingClipsAndSkipsUnchangedPack() {
+        val local = OfflineAudioPack(folder.newFolder())
+        val shared = audioKey("shared")
+        val localOnly = audioKey("local")
+        val remoteOnly = audioKey("remote")
+        local.importPack(folder.newFile().apply { writeBytes(zip(shared to "local choice", localOnly to "local")) })
+        val server = TestDav().apply {
+            resource("word-audio.zip", zip(shared to "remote choice", remoteOnly to "remote"))
+        }
+        val sync = WebDavAudioSync(server.client(), local, folder.root)
+
+        val result = sync.sync(null)
+        assertEquals(1, result.downloaded)
+        assertEquals(1, result.uploaded)
+        assertArrayEquals("local choice".toByteArray(), local.readClip(shared))
+        assertArrayEquals("remote".toByteArray(), local.readClip(remoteOnly))
+        val remoteCopy = folder.newFile().apply { writeBytes(server.bytes("word-audio.zip")) }
+        ZipFile(remoteCopy).use { updated ->
+            assertEquals("remote choice", updated.getInputStream(updated.getEntry(shared)).reader().use { it.readText() })
+            assertEquals(setOf(shared, localOnly, remoteOnly, "cards-audio-v1"), updated.entries().asSequence().map { it.name }.toSet())
+        }
+
+        server.requests.clear()
+        assertNotNull(result.checkpoint)
+        assertEquals(AudioSyncResult(0, 0, result.checkpoint), sync.sync(result.checkpoint))
+        assertEquals(result.checkpoint?.etag, server.requests.single { it.url.pathSegments.last() == "word-audio.zip" }.header("If-None-Match"))
+        assertTrue(server.writes().isEmpty())
+    }
+
+    @Test
+    fun audioManifestDownloadsAndUploadsOnlyMissingClips() {
+        val local = OfflineAudioPack(folder.newFolder())
+        val localOnly = audioKey("local")
+        val remoteOnly = audioKey("remote")
+        local.importPack(folder.newFile().apply { writeBytes(zip(localOnly to "local")) })
+        val existing = zip(remoteOnly to "remote")
+        val initial = AudioPackEntry("pack-existing.zip", existing.size.toLong(), listOf(remoteOnly))
+        val server = TestDav().apply {
+            resource("audio-manifest.json.gz", SyncCodec.gzip(AudioManifestCodec.encode(AudioManifest(packs = listOf(initial)))))
+            resource(initial.file, existing)
+        }
+        val sync = WebDavAudioSync(server.client(), local, folder.root)
+
+        assertEquals(AudioSyncResult(1, 1), sync.sync(null))
+        assertArrayEquals("remote".toByteArray(), local.readClip(remoteOnly))
+        val packs = AudioManifestCodec.decode(SyncCodec.gunzip(server.bytes("audio-manifest.json.gz"))).packs
+        assertEquals(initial, packs.first())
+        assertEquals(listOf(localOnly), packs.last().entries)
+        val uploaded = folder.newFile().apply { writeBytes(server.bytes(packs.last().file)) }
+        ZipFile(uploaded).use { archive ->
+            assertEquals(setOf(localOnly, "cards-audio-v1"), archive.entries().asSequence().map { it.name }.toSet())
+        }
+        server.requests.clear()
+        assertEquals(AudioSyncResult(0, 0), sync.sync(null))
+        assertEquals(listOf("audio-manifest.json.gz"), server.requests.map { it.url.pathSegments.last() })
+    }
+
+    private fun audioKey(word: String) = Card("", "", word, "释义").offlineAudioEntry()
+
+    private fun zip(vararg clips: Pair<String, String>): ByteArray {
+        val bytes = ByteArrayOutputStream()
+        ZipOutputStream(bytes).use { zip ->
+            for ((name, content) in listOf("cards-audio-v1" to "1") + clips) {
+                zip.putNextEntry(ZipEntry(name))
+                zip.write(content.toByteArray())
+                zip.closeEntry()
+            }
+        }
+        return bytes.toByteArray()
     }
 
     private class TestDav {

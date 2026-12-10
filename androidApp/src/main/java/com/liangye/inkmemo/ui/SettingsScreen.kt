@@ -40,6 +40,9 @@ fun SettingsScreen(
     statusMessage: String?,
     onUpdateSettings: ((InkMemoSettings) -> InkMemoSettings) -> Unit,
     onSaveWebDavConfig: (WebDavConfig) -> Unit,
+    onSync: () -> Unit,
+    syncBusy: Boolean = false,
+    syncMessage: String? = null,
     onImportLegacyJson: () -> Unit,
     onSelectTab: (MainTab) -> Unit,
 ) {
@@ -111,7 +114,7 @@ fun SettingsScreen(
             HorizontalDivider(thickness = 1.dp, color = EinkPalette.LineLight)
 
             SectionTitle("坚果云 WebDAV")
-            WebDavSettingsForm(webDavConfig, onSaveWebDavConfig)
+            WebDavSettingsForm(webDavConfig, onSaveWebDavConfig, onSync, syncBusy, syncMessage)
             HorizontalDivider(thickness = 1.dp, color = EinkPalette.LineLight)
 
             SectionTitle("数据迁移")
@@ -146,7 +149,13 @@ fun SettingsScreen(
 }
 
 @Composable
-private fun WebDavSettingsForm(config: WebDavConfig, onSave: (WebDavConfig) -> Unit) {
+private fun WebDavSettingsForm(
+    config: WebDavConfig,
+    onSave: (WebDavConfig) -> Unit,
+    onSync: () -> Unit,
+    syncBusy: Boolean,
+    syncMessage: String?,
+) {
     var server by remember(config.serverUrl) { mutableStateOf(config.serverUrl) }
     var username by remember(config.username) { mutableStateOf(config.username) }
     var password by remember(config) { mutableStateOf(config.password) }
@@ -157,11 +166,15 @@ private fun WebDavSettingsForm(config: WebDavConfig, onSave: (WebDavConfig) -> U
         modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        if (config.isConfigured) {
+            EinkBlockButton(if (syncBusy) "同步中…" else "立即同步", enabled = !syncBusy, onClick = onSync)
+        }
+        syncMessage?.let { Text(it, fontSize = 12.sp, color = EinkPalette.Ink) }
         WebDavField("服务器地址", server, KeyboardType.Uri) { server = it }
         WebDavField("账号", username, KeyboardType.Email) { username = it }
         WebDavField("第三方应用密码", password, KeyboardType.Password) { password = it }
         WebDavField("远端目录", folder, KeyboardType.Text) { folder = it }
-        EinkBlockButton("保存同步配置") {
+        EinkBlockButton("保存同步配置", enabled = !syncBusy) {
             message = runCatching { onSave(WebDavConfig(server, username, password, folder)) }.fold(
                 onSuccess = { "同步配置已保存" },
                 onFailure = { it.message ?: "无法保存同步配置" },
@@ -236,6 +249,7 @@ private fun SettingsScreenPreview() {
         statusMessage = null,
         onUpdateSettings = {},
         onSaveWebDavConfig = {},
+        onSync = {},
         onImportLegacyJson = {},
         onSelectTab = {},
     )

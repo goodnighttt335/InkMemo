@@ -1,0 +1,84 @@
+package com.liangye.inkmemo
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.liangye.inkmemo.data.LibraryStore
+import com.liangye.inkmemo.data.OfflineAudioPack
+import com.liangye.inkmemo.data.SettingsStore
+import com.liangye.inkmemo.data.WebDavAudioSync
+import com.liangye.inkmemo.data.WebDavClient
+import com.liangye.inkmemo.data.WebDavConfig
+import com.liangye.inkmemo.data.WebDavConflict
+import com.liangye.inkmemo.data.WebDavFailure
+import com.liangye.inkmemo.data.WebDavSync
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
+import javax.net.ssl.SSLException
+
+internal data class SyncStatus(val busy: Boolean = false, val message: String? = null)
+
+internal class InkMemoViewModel(app: Application) : AndroidViewModel(app) {
+    val libraryStore = LibraryStore(File(app.filesDir, "library.json"))
+    val settingsStore = SettingsStore(app)
+    private val audioPack = OfflineAudioPack(app.filesDir)
+    private val cacheDir = app.cacheDir
+    private val _syncStatus = MutableStateFlow(SyncStatus())
+    val syncStatus = _syncStatus.asStateFlow()
+
+    fun saveSyncConfig(config: WebDavConfig) {
+        check(!_syncStatus.value.busy) { "请等待当前同步结束。" }
+        settingsStore.saveWebDavConfig(config)
+        _syncStatus.value = SyncStatus()
+    }
+
+    fun sync() {
+        if (_syncStatus.value.busy) return
+        val config = settingsStore.webDavConfig.value
+        if (!config.isConfigured) {
+            _syncStatus.value = SyncStatus(message = "请在设置页保存 WebDAV 配置。")
+            return
+        }
+        _syncStatus.value = SyncStatus(busy = true, message = "正在同步词库与学习进度…")
+        viewModelScope.launch {
+            var librarySummary: String? = null
+            try {
+                val client = WebDavClient(config)
+                val library = withContext(Dispatchers.IO) {
+                    WebDavSync(client).syncLibrary(libraryStore, settingsStore.catalogCheckpoint(config))
+                }
+                settingsStore.saveCatalogCheckpoint(config, library.checkpoint)
+                librarySummary = "新增 ${library.addedCards} 张，更新 ${library.updatedCards} 张，共 ${library.totalCards} 张"
+                _syncStatus.value = SyncStatus(busy = true, message = "正在同步离线录音…")
+                val audio = withContext(Dispatchers.IO) {
+                    WebDavAudioSync(client, audioPack, cacheDir).sync(settingsStore.audioCheckpoint(config))
+                }
+                settingsStore.saveAudioCheckpoint(config, audio.checkpoint)
+                _syncStatus.value = SyncStatus(
+                    message = "同步完成 · $librarySummary\n录音下载 ${audio.downloaded} 条，上传 ${audio.uploaded} 条",
+                )
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                val detail = when (error) {
+                    is WebDavConflict, is WebDavFailure, is IllegalArgumentException -> error.message
+                    is SocketTimeoutException -> "连接超时"
+                    is UnknownHostException -> "无法解析服务器地址"
+                    is SSLException -> "无法验证服务器的 HTTPS 连接"
+                    else -> "无法读取或保存同步文件，请检查网络和剩余存储空间。"
+                }
+                val prefix = librarySummary?.let { "词库已同步 · $it\n音频同步失败" } ?: "同步失败"
+                _syncStatus.value = SyncStatus(message = "$prefix · ${detail ?: "请重试"}")
+            } finally {
+                if (_syncStatus.value.busy) _syncStatus.value = SyncStatus()
+            }
+        }
+    }
+}

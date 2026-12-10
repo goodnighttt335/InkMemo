@@ -78,7 +78,7 @@ fun EinkTopBar(
         if (left != null) {
             Text(title, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = EinkPalette.Ink)
         }
-        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+        Box(modifier = if (left != null) Modifier.weight(1f) else Modifier, contentAlignment = Alignment.CenterEnd) {
             if (right != null) right()
         }
     }
@@ -89,6 +89,7 @@ fun EinkTopBar(
 fun EinkActionChip(
     label: String,
     solid: Boolean = false,
+    enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
     val source = remember { MutableInteractionSource() }
@@ -98,11 +99,15 @@ fun EinkActionChip(
         text = label,
         fontSize = 12.sp,
         fontWeight = FontWeight.ExtraBold,
-        color = if (inverted) EinkPalette.PureWhite else EinkPalette.Ink,
+        color = when {
+            !enabled -> EinkPalette.InkSub
+            inverted -> EinkPalette.PureWhite
+            else -> EinkPalette.Ink
+        },
         modifier = Modifier
             .border(1.5.dp, EinkPalette.Ink)
             .background(if (inverted) EinkPalette.Ink else Color.Transparent)
-            .clickable(interactionSource = source, indication = null, onClick = onClick)
+            .clickable(interactionSource = source, indication = null, enabled = enabled, onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 4.dp),
     )
 }
@@ -113,6 +118,7 @@ fun EinkBlockButton(
     trailing: String? = null,
     solid: Boolean = false,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
     val source = remember { MutableInteractionSource() }
@@ -123,7 +129,7 @@ fun EinkBlockButton(
             .fillMaxWidth()
             .border(1.5.dp, EinkPalette.Ink)
             .background(if (inverted) EinkPalette.Ink else Color.Transparent)
-            .clickable(interactionSource = source, indication = null, onClick = onClick)
+            .clickable(interactionSource = source, indication = null, enabled = enabled, onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         horizontalArrangement = if (trailing != null) Arrangement.SpaceBetween else Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,

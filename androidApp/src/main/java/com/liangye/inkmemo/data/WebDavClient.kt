@@ -43,9 +43,9 @@ internal class WebDavClient(config: WebDavConfig, private val http: OkHttpClient
     private val server = this.config.serverUrl.toHttpUrlOrNull()!!
     private val folders = this.config.remoteFolder.split('/').filter(String::isNotEmpty)
 
-    fun ensureFolder() {
+    fun ensureFolder(subfolder: String? = null) {
         val url = server.newBuilder().removePathSegment(server.pathSegments.lastIndex)
-        for (segment in folders) {
+        for (segment in folders + listOfNotNull(subfolder)) {
             url.addPathSegment(segment).addPathSegment("")
             val request = Request.Builder().url(url.build()).header("Authorization", auth).method("MKCOL", null).build()
             http.newCall(request).execute().use { response ->

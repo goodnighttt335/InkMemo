@@ -60,6 +60,23 @@ class SettingsStore(context: Context) {
             .apply()
     }
 
+    @Synchronized
+    internal fun audioCheckpoint(config: WebDavConfig): AudioCheckpoint? {
+        if (config != _webDavConfig.value) return null
+        val hash = davPrefs.getString("audio_hash", null) ?: return null
+        val etag = davPrefs.getString("audio_etag", null) ?: return null
+        return AudioCheckpoint(hash, etag)
+    }
+
+    @Synchronized
+    internal fun saveAudioCheckpoint(config: WebDavConfig, checkpoint: AudioCheckpoint?) {
+        if (config != _webDavConfig.value) return
+        davPrefs.edit()
+            .putString("audio_hash", checkpoint?.hash)
+            .putString("audio_etag", checkpoint?.etag)
+            .apply()
+    }
+
     fun update(transform: (InkMemoSettings) -> InkMemoSettings) {
         val next = transform(_settings.value)
         _settings.value = next
