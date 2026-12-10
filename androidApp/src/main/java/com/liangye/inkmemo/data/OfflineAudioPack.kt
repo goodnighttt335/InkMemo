@@ -1,7 +1,9 @@
 package com.liangye.inkmemo.data
 
 import java.io.DataInputStream
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.OutputStream
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.util.zip.Deflater
@@ -23,7 +25,7 @@ internal class OfflineAudioPack(private val directory: File) {
     fun importPack(source: File): Int = ZipFile(source).use { zip ->
         require(zip.getEntry(FORMAT_MARKER) != null) { "请选择 Cards 的 word-audio.zip 音频包。" }
         val entries = zip.entries().asSequence().filter { wordEntry.matches(it.name) }.toList()
-        require(entries.isNotEmpty() && entries.all { it.size in 1..MAX_CLIP_BYTES } &&
+        require((entries.isNotEmpty() || zip.size() == 1) && entries.all { it.size in 1..MAX_CLIP_BYTES } &&
             entries.map { it.name }.toSet().size == entries.size) { "音频包中没有录音或录音条目无效。" }
         mergeClips(zip, entries.associate { it.name to it.name })
     }
@@ -39,6 +41,16 @@ internal class OfflineAudioPack(private val directory: File) {
 
     fun mergeFrom(source: OfflineAudioPack): Int = if (source.file.isFile) importPack(source.file) else 0
 
+    fun copyForBackup(output: OutputStream) {
+        if (file.isFile) {
+            file.inputStream().buffered().use { it.copyTo(output) }
+        } else {
+            val buffer = ByteArrayOutputStream()
+            ZipOutputStream(buffer).use { it.writeMarker() }
+            buffer.writeTo(output)
+        }
+    }
+
     fun writeDelta(output: File, remoteEntries: Set<String>): List<String> {
         if (!file.exists()) return emptyList()
         return ZipFile(file).use { zip ->
@@ -48,9 +60,7 @@ internal class OfflineAudioPack(private val directory: File) {
             if (missing.isEmpty()) return emptyList()
             ZipOutputStream(output.outputStream().buffered()).use { out ->
                 out.setLevel(Deflater.NO_COMPRESSION)
-                out.putNextEntry(ZipEntry(FORMAT_MARKER))
-                out.write('1'.code)
-                out.closeEntry()
+                out.writeMarker()
                 for (entry in missing) {
                     out.putNextEntry(ZipEntry(entry.name))
                     out.write(zip.readClip(entry))
@@ -79,9 +89,7 @@ internal class OfflineAudioPack(private val directory: File) {
                 ZipOutputStream(output.outputStream().buffered()).use { out ->
                     out.setLevel(Deflater.NO_COMPRESSION)
                     if (existing?.getEntry(FORMAT_MARKER) == null) {
-                        out.putNextEntry(ZipEntry(FORMAT_MARKER))
-                        out.write('1'.code)
-                        out.closeEntry()
+                        out.writeMarker()
                     }
                     if (existing != null) {
                         for (entry in existing.entries()) {
@@ -115,6 +123,12 @@ internal class OfflineAudioPack(private val directory: File) {
                 require(it.read() == -1)
             }
         }
+    }
+
+    private fun ZipOutputStream.writeMarker() {
+        putNextEntry(ZipEntry(FORMAT_MARKER))
+        write('1'.code)
+        closeEntry()
     }
 
     companion object {

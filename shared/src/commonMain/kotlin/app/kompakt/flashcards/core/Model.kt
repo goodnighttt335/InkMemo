@@ -8,7 +8,7 @@ data class Folder(val id: String, val parentId: String?, val name: String, val p
 
 /** A deck of cards. `folderId == null` means it sits at the top level of the library. */
 data class Deck(val id: String, val folderId: String?, val name: String, val position: Int = 0,
-    val spellEnabled: Boolean = false, val spellChangedAt: Long = 0L)
+    val spellEnabled: Boolean = false, val spellChangedAt: Long = 0L, val nameChangedAt: Long = 0L)
 
 data class Card(
     val id: String,
@@ -18,6 +18,7 @@ data class Card(
     val review: ReviewState = ReviewState.NEW,
     val starred: Boolean = false,
     val spellReview: ReviewState? = null,
+    val contentChangedAt: Long = 0L,
 )
 
 /** Spaced-repetition memory state for one card (FSRS). Times are epoch milliseconds. */
@@ -46,6 +47,8 @@ data class LibraryData(
     val newStudyDay: Long = Long.MIN_VALUE,
     val newCardsStudied: Int = 0,
     val newCardsStudiedByDeck: Map<String, Int> = emptyMap(),
+    val deletedDeckIds: Set<String> = emptySet(),
+    val deletedCardIds: Set<String> = emptySet(),
 )
 
 data class DeckCounts(val total: Int = 0, val due: Int = 0, val new: Int = 0) {

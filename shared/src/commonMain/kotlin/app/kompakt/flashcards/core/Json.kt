@@ -189,9 +189,10 @@ object LibraryCodec {
                     "relearn" to r.relearning,
                     "firstDay" to r.firstStudyDay,
                     "star" to it.starred,
-                ) + (it.spellReview?.let { r -> mapOf("spellReview" to r.jsonFields()) } ?: emptyMap())
+                ) + (it.spellReview?.let { r -> mapOf("spellReview" to r.jsonFields()) } ?: emptyMap()) +
+                    (if (it.contentChangedAt != 0L) mapOf("contentAt" to it.contentChangedAt) else emptyMap())
             },
-        ),
+        ) + deletionFields(data.deletedDeckIds, data.deletedCardIds),
     )
 
     @Suppress("UNCHECKED_CAST")
@@ -216,7 +217,7 @@ object LibraryCodec {
             },
             decks = list("decks").map {
                 Deck(it.str("id")!!, it.str("folder"), it.str("name").orEmpty(), it.long("pos").toInt(),
-                    spellEnabled = it["spell"] == true, spellChangedAt = it.long("spellAt"))
+                    spellEnabled = it["spell"] == true, spellChangedAt = it.long("spellAt"), nameChangedAt = it.long("nameAt"))
             },
             cards = list("cards").map {
                 Card(
@@ -231,8 +232,11 @@ object LibraryCodec {
                     ),
                     starred = it["star"] == true,
                     spellReview = decodeReviewFields(it["spellReview"]),
+                    contentChangedAt = it.long("contentAt"),
                 )
             },
+            deletedDeckIds = decodeDeletedIds(root["deletedDeckIds"]),
+            deletedCardIds = decodeDeletedIds(root["deletedCardIds"]),
         )
     }
 }
@@ -251,4 +255,13 @@ internal fun decodeReviewFields(raw: Any?): ReviewState? {
 }
 internal fun Deck.jsonFields(): Map<String, Any?> = mapOf("id" to id, "folder" to folderId, "name" to name, "pos" to position) +
     (if (spellEnabled) mapOf("spell" to true) else emptyMap()) +
-    (if (spellChangedAt != 0L) mapOf("spellAt" to spellChangedAt) else emptyMap())
+    (if (spellChangedAt != 0L) mapOf("spellAt" to spellChangedAt) else emptyMap()) +
+    (if (nameChangedAt != 0L) mapOf("nameAt" to nameChangedAt) else emptyMap())
+
+internal fun deletionFields(deckIds: Set<String>, cardIds: Set<String>): Map<String, Any?> = buildMap {
+    if (deckIds.isNotEmpty()) put("deletedDeckIds", deckIds.sorted())
+    if (cardIds.isNotEmpty()) put("deletedCardIds", cardIds.sorted())
+}
+
+internal fun decodeDeletedIds(value: Any?): Set<String> =
+    (value as? List<*>)?.filterIsInstance<String>()?.toSet().orEmpty()

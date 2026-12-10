@@ -5,12 +5,15 @@ data class CatalogCard(
     val deckId: String,
     val front: String,
     val back: String,
+    val contentChangedAt: Long = 0L,
 )
 
 data class CatalogSnapshot(
     val folders: List<Folder> = emptyList(),
     val decks: List<Deck> = emptyList(),
     val cards: List<CatalogCard> = emptyList(),
+    val deletedDeckIds: Set<String> = emptySet(),
+    val deletedCardIds: Set<String> = emptySet(),
 )
 
 data class ProgressEntry(
@@ -30,7 +33,9 @@ data class ProgressSnapshot(
 fun LibraryData.toCatalogSnapshot(): CatalogSnapshot = CatalogSnapshot(
     folders = folders,
     decks = decks,
-    cards = cards.map { CatalogCard(it.id, it.deckId, it.front, it.back) },
+    cards = cards.map { CatalogCard(it.id, it.deckId, it.front, it.back, it.contentChangedAt) },
+    deletedDeckIds = deletedDeckIds,
+    deletedCardIds = deletedCardIds,
 )
 
 fun LibraryData.toProgressSnapshot(): ProgressSnapshot = ProgressSnapshot(
@@ -43,6 +48,8 @@ fun LibraryData.toProgressSnapshot(): ProgressSnapshot = ProgressSnapshot(
 )
 
 fun mergeCatalog(local: CatalogSnapshot, remote: CatalogSnapshot): CatalogSnapshot {
+    val deletedDeckIds = local.deletedDeckIds + remote.deletedDeckIds
+    val deletedCardIds = local.deletedCardIds + remote.deletedCardIds
     val localFolderIds = local.folders.mapTo(HashSet()) { it.id }
     val mergedFolders = local.folders + remote.folders.filter { it.id !in localFolderIds }
 
@@ -51,12 +58,17 @@ fun mergeCatalog(local: CatalogSnapshot, remote: CatalogSnapshot): CatalogSnapsh
     val mergedDecks = local.decks.map { d -> remoteDecks[d.id]?.let { mergeDeckSettings(d, it) } ?: d } + remote.decks.filter { it.id !in localDeckIds }
 
     val localCardIds = local.cards.mapTo(HashSet()) { it.id }
-    val mergedCards = local.cards + remote.cards.filter { it.id !in localCardIds }
+    val remoteCards = remote.cards.associateBy { it.id }
+    val mergedCards = local.cards.map { card ->
+        remoteCards[card.id]?.takeIf { it.contentChangedAt > card.contentChangedAt } ?: card
+    } + remote.cards.filter { it.id !in localCardIds }
 
     return CatalogSnapshot(
         folders = mergedFolders,
-        decks = mergedDecks,
-        cards = mergedCards,
+        decks = mergedDecks.filter { it.id !in deletedDeckIds },
+        cards = mergedCards.filter { it.id !in deletedCardIds && it.deckId !in deletedDeckIds },
+        deletedDeckIds = deletedDeckIds,
+        deletedCardIds = deletedCardIds,
     )
 }
 
@@ -114,7 +126,9 @@ internal fun mergeDeckSettings(local: Deck, remote: Deck): Deck {
         remote.spellChangedAt < local.spellChangedAt -> local.spellEnabled
         else -> local.spellEnabled || remote.spellEnabled
     }
-    return local.copy(spellEnabled = enabled, spellChangedAt = maxOf(local.spellChangedAt, remote.spellChangedAt))
+    val name = if (remote.nameChangedAt > local.nameChangedAt) remote.name else local.name
+    return local.copy(name = name, nameChangedAt = maxOf(local.nameChangedAt, remote.nameChangedAt),
+        spellEnabled = enabled, spellChangedAt = maxOf(local.spellChangedAt, remote.spellChangedAt))
 }
 private fun mergeProgressEntry(local: ProgressEntry, remote: ProgressEntry): ProgressEntry {
     val review = mergeReviewState(local.review, remote.review)!!
@@ -135,6 +149,7 @@ fun assembleLibrary(catalog: CatalogSnapshot, progress: ProgressSnapshot): Libra
             review = p?.review ?: ReviewState.NEW,
             starred = p?.starred ?: false,
             spellReview = p?.spellReview,
+            contentChangedAt = c.contentChangedAt,
         )
     }
     return LibraryData(
@@ -144,6 +159,8 @@ fun assembleLibrary(catalog: CatalogSnapshot, progress: ProgressSnapshot): Libra
         newStudyDay = progress.newStudyDay,
         newCardsStudied = progress.newCardsStudied,
         newCardsStudiedByDeck = progress.newCardsStudiedByDeck,
+        deletedDeckIds = catalog.deletedDeckIds,
+        deletedCardIds = catalog.deletedCardIds,
     )
 }
 
@@ -155,8 +172,11 @@ object SyncCodec {
             "version" to VERSION,
             "folders" to catalog.folders.map { mapOf("id" to it.id, "parent" to it.parentId, "name" to it.name, "pos" to it.position) },
             "decks" to catalog.decks.map { it.jsonFields() },
-            "cards" to catalog.cards.map { mapOf("id" to it.id, "deck" to it.deckId, "front" to it.front, "back" to it.back) },
-        ),
+            "cards" to catalog.cards.map {
+                mapOf("id" to it.id, "deck" to it.deckId, "front" to it.front, "back" to it.back) +
+                    (if (it.contentChangedAt != 0L) mapOf("contentAt" to it.contentChangedAt) else emptyMap())
+            },
+        ) + deletionFields(catalog.deletedDeckIds, catalog.deletedCardIds),
     )
 
     @Suppress("UNCHECKED_CAST")
@@ -171,11 +191,13 @@ object SyncCodec {
             },
             decks = list("decks").map {
                 Deck(it.str("id")!!, it.str("folder"), it.str("name").orEmpty(), it.long("pos").toInt(),
-                    spellEnabled = it["spell"] == true, spellChangedAt = it.long("spellAt"))
+                    spellEnabled = it["spell"] == true, spellChangedAt = it.long("spellAt"), nameChangedAt = it.long("nameAt"))
             },
             cards = list("cards").map {
-                CatalogCard(it.str("id")!!, it.str("deck")!!, it.str("front").orEmpty(), it.str("back").orEmpty())
+                CatalogCard(it.str("id")!!, it.str("deck")!!, it.str("front").orEmpty(), it.str("back").orEmpty(), it.long("contentAt"))
             },
+            deletedDeckIds = decodeDeletedIds(root["deletedDeckIds"]),
+            deletedCardIds = decodeDeletedIds(root["deletedCardIds"]),
         )
     }
 

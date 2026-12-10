@@ -248,8 +248,12 @@ fun LibraryData.addDeck(folderId: String?, name: String): Pair<LibraryData, Deck
 fun LibraryData.renameFolder(id: String, name: String): LibraryData =
     copy(folders = folders.map { if (it.id == id) it.copy(name = cleanName(name)) else it })
 
-fun LibraryData.renameDeck(id: String, name: String): LibraryData =
-    copy(decks = decks.map { if (it.id == id) it.copy(name = cleanName(name)) else it })
+fun LibraryData.renameDeck(id: String, name: String, now: Long = 0L): LibraryData =
+    copy(decks = decks.map {
+        if (it.id == id && it.name != cleanName(name)) {
+            it.copy(name = cleanName(name), nameChangedAt = maxOf(now, it.nameChangedAt + 1))
+        } else it
+    })
 
 /** Moves a deck into another folder (null = top level), keeping all its cards. */
 fun LibraryData.moveDeck(deckId: String, toFolderId: String?): LibraryData {
@@ -276,17 +280,29 @@ fun LibraryData.deleteFolder(id: String): LibraryData {
         folders = folders.filter { it.id !in folderIds },
         decks = decks.filter { it.id !in deckIds },
         cards = cards.filter { it.deckId !in deckIds },
+        deletedDeckIds = deletedDeckIds + deckIds,
     )
 }
 
 fun LibraryData.deleteDeck(id: String): LibraryData =
-    copy(decks = decks.filter { it.id != id }, cards = cards.filter { it.deckId != id })
+    if (deck(id) == null) this else copy(
+        decks = decks.filter { it.id != id },
+        cards = cards.filter { it.deckId != id },
+        deletedDeckIds = deletedDeckIds + id,
+    )
 
 fun LibraryData.upsertCard(card: Card): LibraryData =
     if (cards.any { it.id == card.id }) copy(cards = cards.map { if (it.id == card.id) card else it })
     else copy(cards = cards + card)
 
-fun LibraryData.deleteCard(id: String): LibraryData = copy(cards = cards.filter { it.id != id })
+fun LibraryData.editCard(id: String, front: String, back: String, now: Long): LibraryData {
+    val current = cards.firstOrNull { it.id == id } ?: return this
+    if (front == current.front && back == current.back) return this
+    return upsertCard(current.copy(front = front, back = back, contentChangedAt = maxOf(now, current.contentChangedAt + 1)))
+}
+
+fun LibraryData.deleteCard(id: String): LibraryData = if (cards.none { it.id == id }) this else
+    copy(cards = cards.filter { it.id != id }, deletedCardIds = deletedCardIds + id)
 
 fun studyDay(now: Long, zoneId: String? = null): Long =
     platformLocalEpochDay(now, zoneId)
@@ -463,6 +479,7 @@ fun LibraryData.importFiles(
     files: List<IncomingFile>,
     mirror: Boolean = false,
     appendOnly: Boolean = false,
+    now: Long = 0L,
 ): Pair<LibraryData, ImportReport> {
     val folders = folders.toMutableList()
     val decks = decks.toMutableList()
@@ -532,8 +549,12 @@ fun LibraryData.importFiles(
         for ((front, back) in parsed) {
             val match = pool[normalizeKey(front)]?.removeFirstOrNull()
             if (match != null) {
-                if (match.front != front || match.back != back) cardsChanged++
-                val card = match.copy(front = front, back = back)
+                val changed = match.front != front || match.back != back
+                if (changed) cardsChanged++
+                val changedAt = if (changed && (now != 0L || match.contentChangedAt != 0L)) {
+                    maxOf(now, match.contentChangedAt + 1)
+                } else match.contentChangedAt
+                val card = match.copy(front = front, back = back, contentChangedAt = changedAt)
                 updated[match.id] = card
                 result += card
             } else {

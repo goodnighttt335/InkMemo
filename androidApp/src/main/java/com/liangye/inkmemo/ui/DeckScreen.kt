@@ -1,5 +1,6 @@
 package com.liangye.inkmemo.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -11,12 +12,15 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,6 +53,7 @@ fun DeckScreen(
     onStartSpellingPractice: () -> Unit,
     onToggleSpell: () -> Unit,
     onChangeDailyLimit: (Int) -> Unit,
+    onUpdateLibrary: ((LibraryData) -> LibraryData) -> Unit,
 ) {
     val bg = EinkPalette.background(settings.pureWhiteBg)
     val ids = setOf(deck.id)
@@ -61,7 +66,18 @@ fun DeckScreen(
     val dueCount = cards.count { !it.review.isNew && it.review.due <= now }
     val masteredCount = cards.count { it.review.reps > 0 && !it.review.relearning }
     val next = library.nextDue(ids, now)
-    var showBrowse by remember { mutableStateOf(false) }
+    var showBrowse by rememberSaveable(deck.id) { mutableStateOf(false) }
+    var addingCard by rememberSaveable(deck.id) { mutableStateOf(false) }
+    var editingCardId by rememberSaveable(deck.id) { mutableStateOf<String?>(null) }
+    val editingCard = cards.firstOrNull { it.id == editingCardId }
+    BackHandler(showBrowse) { showBrowse = false }
+
+    if (addingCard || editingCard != null) {
+        CardEditor(bg, deck.id, editingCard, onUpdateLibrary, onDismiss = {
+            addingCard = false
+            editingCardId = null
+        })
+    }
 
     Column(
         modifier = Modifier
@@ -74,36 +90,40 @@ fun DeckScreen(
             left = {
                 Text(
                     text = "← 返回",
-                    fontSize = 13.sp,
+                    fontSize = EinkType.Secondary,
                     fontWeight = FontWeight.Bold,
                     color = EinkPalette.Ink,
                     modifier = Modifier.einkClickable { if (showBrowse) showBrowse = false else onBack() },
                 )
             },
+            right = { EinkActionChip(label = "新建卡片") { addingCard = true } },
         )
 
         if (showBrowse) {
             LazyColumn(modifier = Modifier.weight(1f)) {
                 items(cards, key = { it.id }) { card ->
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(
-                            text = RichText.plain(card.front),
-                            fontFamily = FontFamily.Serif,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = EinkPalette.Ink,
-                        )
-                        Text(
-                            text = RichText.plain(card.back).replace('\n', ' '),
-                            fontSize = 12.5.sp,
-                            color = EinkPalette.InkSub,
-                            maxLines = 2,
-                            modifier = Modifier.padding(top = 4.dp),
-                        )
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                text = RichText.plain(card.front),
+                                fontFamily = FontFamily.Serif,
+                                fontSize = EinkType.Body,
+                                fontWeight = FontWeight.Bold,
+                                color = EinkPalette.Ink,
+                            )
+                            Text(
+                                text = RichText.plain(card.back).replace('\n', ' '),
+                                fontSize = EinkType.Secondary,
+                                color = EinkPalette.InkSub,
+                                maxLines = 2,
+                                modifier = Modifier.padding(top = 4.dp),
+                            )
+                        }
+                        EinkActionChip(label = "编辑") { editingCardId = card.id }
                     }
                     HorizontalDivider(thickness = 1.dp, color = EinkPalette.LineLight)
                 }
@@ -111,7 +131,7 @@ fun DeckScreen(
             return@Column
         }
 
-        Column(modifier = Modifier.weight(1f)) {
+        Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 18.dp)) {
                 Text(
                     text = deck.name,
@@ -128,7 +148,7 @@ fun DeckScreen(
                 }
                 Text(
                     text = "总计 ${cards.size} 词 · 已学 $masteredCount · 待复习 $dueCount\n今日新学 $studiedNew/${if (deckLimit == 0) "不限" else deckLimit} · $nextLabel",
-                    fontSize = 12.5.sp,
+                    fontSize = EinkType.Secondary,
                     lineHeight = 19.sp,
                     color = EinkPalette.InkSub,
                 )
@@ -155,7 +175,7 @@ fun DeckScreen(
 
             Text(
                 text = "牌组选项",
-                fontSize = 11.sp,
+                fontSize = EinkType.Secondary,
                 fontWeight = FontWeight.ExtraBold,
                 color = EinkPalette.InkMuted,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
@@ -170,7 +190,7 @@ fun DeckScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("学习中默写", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = EinkPalette.Ink)
+                Text("学习中默写", fontSize = EinkType.Body, fontWeight = FontWeight.Bold, color = EinkPalette.Ink)
                 EinkActionChip(label = if (deck.spellEnabled) "已开启" else "已关闭", solid = deck.spellEnabled, onClick = onToggleSpell)
             }
             HorizontalDivider(thickness = 1.dp, color = EinkPalette.LineLight)
@@ -182,10 +202,10 @@ fun DeckScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("每日新卡目标", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = EinkPalette.Ink)
+                Text("每日新卡目标", fontSize = EinkType.Body, fontWeight = FontWeight.Bold, color = EinkPalette.Ink)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     EinkActionChip(label = "−5", onClick = { onChangeDailyLimit((deckLimit - 5).coerceAtLeast(0)) })
-                    Text(if (deckLimit == 0) "不限" else "$deckLimit 张", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = EinkPalette.Ink)
+                    Text(if (deckLimit == 0) "不限" else "$deckLimit 张", fontSize = EinkType.Secondary, fontWeight = FontWeight.Bold, color = EinkPalette.Ink)
                     EinkActionChip(label = "+5", onClick = { onChangeDailyLimit(deckLimit + 5) })
                 }
             }
@@ -199,8 +219,8 @@ fun DeckScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("浏览全部卡片", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = EinkPalette.Ink)
-                Text("${cards.size} →", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = EinkPalette.Ink)
+                Text("浏览全部卡片", fontSize = EinkType.Body, fontWeight = FontWeight.Bold, color = EinkPalette.Ink)
+                Text("${cards.size} →", fontSize = EinkType.Secondary, fontWeight = FontWeight.Bold, color = EinkPalette.Ink)
             }
             HorizontalDivider(thickness = 1.dp, color = EinkPalette.LineLight)
         }
@@ -225,5 +245,6 @@ private fun DeckScreenPreview() {
         onStartSpellingPractice = {},
         onToggleSpell = {},
         onChangeDailyLimit = {},
+        onUpdateLibrary = {},
     )
 }

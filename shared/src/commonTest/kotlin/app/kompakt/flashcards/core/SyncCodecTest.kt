@@ -5,6 +5,43 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SyncCodecTest {
+    @Test
+    fun managementChangesSyncWithoutLosingReviewOrRestoringDeletedItems() {
+        val reviewed = ReviewState(reps = 3, lastReview = 100)
+        val spelling = ReviewState(reps = 1, lastReview = 110)
+        val original = LibraryData(
+            decks = listOf(Deck("kept", null, "原名"), Deck("drop", null, "旧牌组")),
+            cards = listOf(
+                Card("edit", "kept", "word", "旧释义", starred = true),
+                Card("remove", "kept", "obsolete", "旧卡片"),
+                Card("inside", "drop", "example", "例子"),
+            ),
+        )
+        val edited = original.renameDeck("kept", "新名称", now = 200)
+            .editCard("edit", "word", "新释义", now = 210)
+            .deleteCard("remove")
+            .deleteDeck("drop")
+        assertEquals(edited, LibraryCodec.decode(LibraryCodec.encode(edited)))
+        val otherDevice = original.upsertCard(original.cards.first().copy(review = reviewed, spellReview = spelling))
+        val decoded = SyncCodec.decodeCatalog(SyncCodec.encodeCatalog(edited.toCatalogSnapshot()))
+        val progress = mergeProgress(edited.toProgressSnapshot(), otherDevice.toProgressSnapshot())
+        for (catalog in listOf(
+            mergeCatalog(otherDevice.toCatalogSnapshot(), decoded),
+            mergeCatalog(decoded, otherDevice.toCatalogSnapshot()),
+        )) {
+            val result = assembleLibrary(catalog, progress)
+            assertEquals("新名称", result.decks.single().name)
+            val card = result.cards.single()
+            assertEquals("新释义", card.back)
+            assertEquals(reviewed, card.review)
+            assertEquals(spelling, card.spellReview)
+            assertTrue(card.starred)
+            assertEquals(setOf("remove"), result.deletedCardIds)
+            assertEquals(setOf("drop"), result.deletedDeckIds)
+        }
+        assertEquals("新释义", mergeLibraries(otherDevice, edited).merged.cards.single().back)
+    }
+
 
     @Test
     fun gzipAndSnapshotCodecsRoundTrip() {

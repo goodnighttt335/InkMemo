@@ -11,8 +11,19 @@ data class InkMemoSettings(
     val dailyNewLimitsByDeck: Map<String, Int> = emptyMap(),
     val volumeKeyStudy: Boolean = true,
     val autoPronounce: Boolean = true,
+    val fontScale: Float = 1f,
 ) {
     fun dailyNewLimitFor(deckId: String): Int = dailyNewLimitsByDeck[deckId] ?: dailyNewLimit
+}
+
+internal enum class FontSizeOption(val scale: Float, val label: String) {
+    STANDARD(1f, "标准"),
+    LARGE(1.15f, "偏大"),
+    EXTRA_LARGE(1.3f, "超大");
+
+    companion object {
+        fun fromScale(scale: Float) = entries.firstOrNull { it.scale == scale } ?: STANDARD
+    }
 }
 
 class SettingsStore(context: Context) {
@@ -97,6 +108,7 @@ class SettingsStore(context: Context) {
             dailyNewLimitsByDeck = overrides,
             volumeKeyStudy = prefs.getBoolean(KEY_VOLUME_KEY_STUDY, true),
             autoPronounce = prefs.getBoolean(KEY_AUTO_PRONOUNCE, true),
+            fontScale = FontSizeOption.fromScale(prefs.getFloat(KEY_FONT_SCALE, 1f)).scale,
         )
     }
 
@@ -109,6 +121,7 @@ class SettingsStore(context: Context) {
             .putString(KEY_DECK_LIMITS, serialized)
             .putBoolean(KEY_VOLUME_KEY_STUDY, s.volumeKeyStudy)
             .putBoolean(KEY_AUTO_PRONOUNCE, s.autoPronounce)
+            .putFloat(KEY_FONT_SCALE, s.fontScale)
             .apply()
     }
 
@@ -119,5 +132,6 @@ class SettingsStore(context: Context) {
         const val KEY_DECK_LIMITS = "daily_new_limits_by_deck"
         const val KEY_VOLUME_KEY_STUDY = "volume_key_study"
         const val KEY_AUTO_PRONOUNCE = "auto_pronounce"
+        const val KEY_FONT_SCALE = "font_scale"
     }
 }

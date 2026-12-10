@@ -137,7 +137,7 @@ private fun LocalImportPicker(legacyOnly: Boolean, onSelect: (File) -> Unit, onD
                     if (settingsMissing) "系统无法打开存储授权设置。"
                     else "授权后可浏览 Download 和其他共享目录。",
                     modifier = Modifier.padding(vertical = 12.dp),
-                    fontSize = 13.sp,
+                    fontSize = EinkType.Secondary,
                     color = EinkPalette.InkSub,
                 )
                 EinkBlockButton("授权读取存储") {
@@ -154,7 +154,7 @@ private fun LocalImportPicker(legacyOnly: Boolean, onSelect: (File) -> Unit, onD
                     } else requestRead.launch(Manifest.permission.READ_EXTERNAL_STORAGE)
                 }
             } else {
-                Text(directory.absolutePath, fontSize = 12.sp, color = EinkPalette.InkSub, modifier = Modifier.padding(vertical = 8.dp))
+                Text(directory.absolutePath, fontSize = EinkType.Secondary, color = EinkPalette.InkSub, modifier = Modifier.padding(vertical = 8.dp))
                 if (directory != root) {
                     EinkBlockButton("← 上级目录") { directory = directory.parentFile ?: root }
                 }
@@ -167,7 +167,7 @@ private fun LocalImportPicker(legacyOnly: Boolean, onSelect: (File) -> Unit, onD
                                 legacyOnly -> "此目录没有 JSON 文件"
                                 else -> "此目录没有可导入的文件"
                             }
-                            Text(message, fontSize = 13.sp, color = EinkPalette.InkSub, modifier = Modifier.padding(vertical = 12.dp))
+                            Text(message, fontSize = EinkType.Secondary, color = EinkPalette.InkSub, modifier = Modifier.padding(vertical = 12.dp))
                         }
                     } else {
                         items(entries.orEmpty(), key = { it.path }) { file ->
