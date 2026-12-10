@@ -359,22 +359,6 @@ fun StudyScreen(
                     EinkHole()
                     Text("$phaseLabel · 剩 ${session.queue.size}", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = EinkPalette.Ink)
                 },
-                headerRight = {
-                    Text(
-                        text = if (card.starred) "★" else "☆",
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = EinkPalette.Ink,
-                        modifier = Modifier.einkClickable { onUpdateLibrary { it.toggleStar(card.id, System.currentTimeMillis()) } }
-                            .padding(horizontal = 4.dp),
-                    )
-                    Text(
-                        text = "🔊",
-                        fontSize = 15.sp,
-                        color = EinkPalette.Ink,
-                        modifier = Modifier.einkClickable { playback?.play(card, reportUnavailable = true) }.padding(horizontal = 4.dp),
-                    )
-                },
             ) {
                 if (task.kind == StudyKind.RECOGNITION) {
                     if (!revealed) {
@@ -456,6 +440,24 @@ fun StudyScreen(
                         )
                     }
                 }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                EinkBlockButton(
+                    text = "▶ 朗读",
+                    solid = false,
+                    modifier = Modifier.weight(1f),
+                    onClick = { playback?.play(card, reportUnavailable = true) },
+                )
+                EinkBlockButton(
+                    text = if (card.starred) "★ 已收藏" else "☆ 收藏",
+                    solid = card.starred,
+                    modifier = Modifier.weight(1f),
+                    onClick = { onUpdateLibrary { it.toggleStar(card.id, System.currentTimeMillis()) } },
+                )
             }
 
             if (task.kind == StudyKind.RECOGNITION) {

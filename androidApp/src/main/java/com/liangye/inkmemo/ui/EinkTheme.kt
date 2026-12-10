@@ -68,7 +68,8 @@ internal object EinkType {
 
 enum class MainTab(val label: String) {
     LIBRARY("词库"),
-    TODAY("今日已学"),
+    TODAY("今日"),
+    STARRED("收藏"),
     SETTINGS("设置"),
 }
 
@@ -277,6 +278,45 @@ fun EinkBottomNav(
                     color = if (selected) EinkPalette.PureWhite else EinkPalette.Ink,
                 )
             }
+        }
+    }
+}
+
+@Composable
+fun EinkToast(
+    message: String,
+    busy: Boolean = false,
+    onDismiss: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .clip(EinkShapes.Button)
+            .background(EinkPalette.Ink)
+            .border(1.5.dp, EinkPalette.Ink, EinkShapes.Button)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = message,
+            modifier = Modifier.weight(1f),
+            fontSize = EinkType.Secondary,
+            fontWeight = FontWeight.Bold,
+            color = EinkPalette.PureWhite,
+        )
+        if (!busy && onDismiss != null) {
+            Text(
+                text = "✕",
+                fontSize = EinkType.Action,
+                fontWeight = FontWeight.Black,
+                color = EinkPalette.PureWhite,
+                modifier = Modifier
+                    .einkClickable(onClick = onDismiss)
+                    .padding(horizontal = 4.dp),
+            )
         }
     }
 }
