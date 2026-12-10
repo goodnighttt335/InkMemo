@@ -24,7 +24,10 @@ data class Card(
     val starChangedAt: Long = 0L,
     val reviewOverrideAt: Long = 0L,
     val spellOverrideAt: Long = 0L,
+    val newStudyUndo: NewStudyUndo? = null,
 )
+
+data class NewStudyUndo(val day: Long, val deckId: String, val at: Long)
 
 /** Spaced-repetition memory state for one card (FSRS). Times are epoch milliseconds. */
 data class ReviewState(

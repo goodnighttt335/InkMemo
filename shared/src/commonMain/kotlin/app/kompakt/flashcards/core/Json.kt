@@ -182,7 +182,7 @@ object LibraryCodec {
             "decks" to data.decks.map { it.jsonFields() },
             "cards" to data.cards.map {
                 val r = it.review
-                mapOf(
+                mapOf<String, Any?>(
                     "id" to it.id, "deck" to it.deckId, "front" to it.front, "back" to it.back,
                     "due" to r.due, "s" to r.stability, "d" to r.difficulty,
                     "reps" to r.reps, "lapses" to r.lapses, "last" to r.lastReview,
@@ -191,7 +191,8 @@ object LibraryCodec {
                     "star" to it.starred,
                 ) + (it.spellReview?.let { r -> mapOf("spellReview" to r.jsonFields()) } ?: emptyMap()) +
                     timestampFields("contentAt" to it.contentChangedAt, "moveAt" to it.movedAt, "starAt" to it.starChangedAt,
-                        "reviewOverrideAt" to it.reviewOverrideAt, "spellOverrideAt" to it.spellOverrideAt)
+                        "reviewOverrideAt" to it.reviewOverrideAt, "spellOverrideAt" to it.spellOverrideAt) +
+                    (it.newStudyUndo?.jsonFields() ?: emptyMap())
             },
         ) + deletionFields(data.deletedDeckIds, data.deletedCardIds, data.deletedFolderIds),
     )
@@ -239,6 +240,7 @@ object LibraryCodec {
                     starChangedAt = it.long("starAt"),
                     reviewOverrideAt = it.long("reviewOverrideAt"),
                     spellOverrideAt = it.long("spellOverrideAt"),
+                    newStudyUndo = decodeNewStudyUndo(it["newStudyUndo"]),
                 )
             },
             deletedDeckIds = decodeDeletedIds(root["deletedDeckIds"]),
@@ -263,6 +265,14 @@ internal fun decodeReviewFields(raw: Any?): ReviewState? {
 internal fun timestampFields(vararg times: Pair<String, Long>): Map<String, Long> =
     times.filter { it.second != 0L }.toMap()
 
+internal fun NewStudyUndo.jsonFields(): Map<String, Any?> =
+    mapOf("newStudyUndo" to mapOf("day" to day, "deck" to deckId, "at" to at))
+
+internal fun decodeNewStudyUndo(value: Any?): NewStudyUndo? {
+    val fields = value as? Map<*, *> ?: return null
+    return NewStudyUndo((fields["day"] as? Number)?.toLong() ?: return null,
+        fields["deck"] as? String ?: return null, (fields["at"] as? Number)?.toLong() ?: return null)
+}
 internal fun Folder.jsonFields(): Map<String, Any?> = mapOf("id" to id, "parent" to parentId, "name" to name, "pos" to position) +
     timestampFields("nameAt" to nameChangedAt)
 

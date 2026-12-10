@@ -26,6 +26,7 @@ data class ProgressEntry(
     val starChangedAt: Long = 0L,
     val reviewOverrideAt: Long = 0L,
     val spellOverrideAt: Long = 0L,
+    val newStudyUndo: NewStudyUndo? = null,
 )
 
 data class ProgressSnapshot(
@@ -45,7 +46,7 @@ fun LibraryData.toCatalogSnapshot(): CatalogSnapshot = CatalogSnapshot(
 )
 
 internal fun Card.toProgressEntry() = ProgressEntry(
-    id, review, starred, spellReview, starChangedAt, reviewOverrideAt, spellOverrideAt,
+    id, review, starred, spellReview, starChangedAt, reviewOverrideAt, spellOverrideAt, newStudyUndo,
 )
 
 fun LibraryData.toProgressSnapshot(): ProgressSnapshot = ProgressSnapshot(
@@ -119,11 +120,16 @@ fun mergeProgress(local: ProgressSnapshot, remote: ProgressSnapshot): ProgressSn
         remote.newStudyDay > local.newStudyDay ->
             Triple(remote.newStudyDay, remote.newCardsStudiedByDeck, remote.newCardsStudied)
         else -> {
-            val map = LinkedHashMap(local.newCardsStudiedByDeck)
-            for ((deckId, count) in remote.newCardsStudiedByDeck) {
+            val corrections = mergedEntries.mapNotNull { entry ->
+                entry.newStudyUndo?.takeIf { it.day == local.newStudyDay }?.let { entry.id to it }
+            }
+            val (correctedLocal, localTotal) = correctedDailyCounts(local, localById, corrections)
+            val (correctedRemote, remoteTotal) = correctedDailyCounts(remote, remoteById, corrections)
+            val map = LinkedHashMap(correctedLocal)
+            for ((deckId, count) in correctedRemote) {
                 map[deckId] = maxOf(map[deckId] ?: 0, count)
             }
-            val sum = maxOf(local.newCardsStudied, remote.newCardsStudied, map.values.sum())
+            val sum = maxOf(localTotal, remoteTotal, map.values.sum())
             Triple(local.newStudyDay, map, sum)
         }
     }
@@ -134,6 +140,23 @@ fun mergeProgress(local: ProgressSnapshot, remote: ProgressSnapshot): ProgressSn
         newCardsStudiedByDeck = byDeck,
         entries = mergedEntries,
     )
+}
+
+private fun correctedDailyCounts(
+    snapshot: ProgressSnapshot,
+    entriesById: Map<String, ProgressEntry>,
+    corrections: List<Pair<String, NewStudyUndo>>,
+): Pair<Map<String, Int>, Int> {
+    val withdrawnDecks = corrections.mapNotNull { (id, correction) ->
+        val entry = entriesById[id]
+        if (entry != null && (entry.newStudyUndo?.at ?: 0) < correction.at && !entry.review.isNew &&
+            entry.review.firstStudyDay == correction.day && entry.review.lastReview < correction.at
+        ) correction.deckId else null
+    }
+    if (withdrawnDecks.isEmpty()) return snapshot.newCardsStudiedByDeck to snapshot.newCardsStudied
+    val counts = snapshot.newCardsStudiedByDeck.toMutableMap()
+    for (deckId in withdrawnDecks) counts[deckId] = ((counts[deckId] ?: 0) - 1).coerceAtLeast(0)
+    return counts to (snapshot.newCardsStudied - withdrawnDecks.size).coerceAtLeast(0)
 }
 
 internal fun mergeReviewState(
@@ -185,6 +208,7 @@ internal fun mergeProgressEntry(local: ProgressEntry, remote: ProgressEntry): Pr
         starChangedAt = maxOf(local.starChangedAt, remote.starChangedAt),
         reviewOverrideAt = maxOf(local.reviewOverrideAt, remote.reviewOverrideAt),
         spellOverrideAt = maxOf(local.spellOverrideAt, remote.spellOverrideAt),
+        newStudyUndo = if ((remote.newStudyUndo?.at ?: 0) > (local.newStudyUndo?.at ?: 0)) remote.newStudyUndo else local.newStudyUndo,
     )
 }
 
@@ -205,6 +229,7 @@ fun assembleLibrary(catalog: CatalogSnapshot, progress: ProgressSnapshot): Libra
             starChangedAt = p?.starChangedAt ?: 0L,
             reviewOverrideAt = p?.reviewOverrideAt ?: 0L,
             spellOverrideAt = p?.spellOverrideAt ?: 0L,
+            newStudyUndo = p?.newStudyUndo,
         )
     }
     return LibraryData(
@@ -268,7 +293,7 @@ object SyncCodec {
             "newCardsStudiedByDeck" to progress.newCardsStudiedByDeck,
             "entries" to progress.entries.map {
                 val r = it.review
-                mapOf(
+                mapOf<String, Any?>(
                     "id" to it.id,
                     "due" to r.due, "s" to r.stability, "d" to r.difficulty,
                     "reps" to r.reps, "lapses" to r.lapses, "last" to r.lastReview,
@@ -276,7 +301,7 @@ object SyncCodec {
                     "star" to it.starred,
                 ) + (it.spellReview?.let { r -> mapOf("spellReview" to r.jsonFields()) } ?: emptyMap()) +
                     timestampFields("starAt" to it.starChangedAt, "reviewOverrideAt" to it.reviewOverrideAt,
-                        "spellOverrideAt" to it.spellOverrideAt)
+                        "spellOverrideAt" to it.spellOverrideAt) + (it.newStudyUndo?.jsonFields() ?: emptyMap())
             },
         ),
     )
@@ -309,6 +334,7 @@ object SyncCodec {
                     starChangedAt = it.long("starAt"),
                     reviewOverrideAt = it.long("reviewOverrideAt"),
                     spellOverrideAt = it.long("spellOverrideAt"),
+                    newStudyUndo = decodeNewStudyUndo(it["newStudyUndo"]),
                 )
             },
         )

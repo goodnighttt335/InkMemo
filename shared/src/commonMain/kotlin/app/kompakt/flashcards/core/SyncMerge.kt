@@ -52,15 +52,15 @@ fun mergeLibraries(local: LibraryData, remote: LibraryData): SyncMergeResult {
         }
     }
 
-    val (studyDay, studiedByDeck, studiedTotal) = mergeDailyCounts(local, remote)
+    val progress = mergeProgress(local.toProgressSnapshot(), remote.toProgressSnapshot())
 
     val merged = LibraryData(
         folders = catalog.folders,
         decks = catalog.decks,
         cards = mergedCards,
-        newStudyDay = studyDay,
-        newCardsStudied = studiedTotal,
-        newCardsStudiedByDeck = studiedByDeck,
+        newStudyDay = progress.newStudyDay,
+        newCardsStudied = progress.newCardsStudied,
+        newCardsStudiedByDeck = progress.newCardsStudiedByDeck,
         deletedDeckIds = deletedDeckIds,
         deletedCardIds = deletedCardIds,
         deletedFolderIds = catalog.deletedFolderIds,
@@ -93,22 +93,6 @@ private fun mergeCard(local: Card, remote: Card): Card {
         deckId = location.deckId, movedAt = location.movedAt, review = review, starred = progress.starred,
         spellReview = progress.spellReview, starChangedAt = progress.starChangedAt,
         reviewOverrideAt = progress.reviewOverrideAt, spellOverrideAt = progress.spellOverrideAt,
+        newStudyUndo = progress.newStudyUndo,
     )
-}
-
-private fun mergeDailyCounts(local: LibraryData, remote: LibraryData): Triple<Long, Map<String, Int>, Int> {
-    return when {
-        local.newStudyDay > remote.newStudyDay ->
-            Triple(local.newStudyDay, local.newCardsStudiedByDeck, local.newCardsStudied)
-        remote.newStudyDay > local.newStudyDay ->
-            Triple(remote.newStudyDay, remote.newCardsStudiedByDeck, remote.newCardsStudied)
-        else -> {
-            val mergedByDeck = LinkedHashMap(local.newCardsStudiedByDeck)
-            for ((deckId, count) in remote.newCardsStudiedByDeck) {
-                mergedByDeck[deckId] = maxOf(mergedByDeck[deckId] ?: 0, count)
-            }
-            val total = maxOf(local.newCardsStudied, remote.newCardsStudied, mergedByDeck.values.sum())
-            Triple(local.newStudyDay, mergedByDeck, total)
-        }
-    }
 }

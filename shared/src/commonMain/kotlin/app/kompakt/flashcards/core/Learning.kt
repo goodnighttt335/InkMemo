@@ -50,3 +50,26 @@ fun insertUnlockedTask(queue: List<StudyTask>, before: Card, after: Card?, now: 
     if (before.spellReview != null || after?.spellReview == null || after.spellReview.due > now) return queue
     return delayTask(queue, StudyTask(before.id, StudyKind.SPELLING))
 }
+
+/** Restore only the fields written by this rating, keeping unrelated edits made since it. */
+fun LibraryData.undoRecognitionRating(before: Card, applied: Card, day: Long, now: Long): LibraryData {
+    val current = cards.firstOrNull { it.id == applied.id } ?: return this
+    val reviewChanged = before.review != applied.review
+    val spellChanged = before.spellReview != applied.spellReview
+    if (current.deckId != applied.deckId ||
+        current.review != applied.review || current.reviewOverrideAt != applied.reviewOverrideAt ||
+        (spellChanged && (current.spellReview != applied.spellReview || current.spellOverrideAt != applied.spellOverrideAt))
+    ) return this
+
+    val reviewUndoAt = maxOf(now, maxOf(current.review.lastReview, current.reviewOverrideAt) + 1)
+    val spellUndoAt = maxOf(now, maxOf(current.spellReview?.lastReview ?: 0, current.spellOverrideAt) + 1)
+    val undoNew = reviewChanged && before.review.isNew && !applied.review.isNew
+    val next = if (reviewChanged) setReview(current.id, before.review, day) else this
+    return next.upsertCard(current.copy(
+        review = before.review,
+        spellReview = if (spellChanged) before.spellReview else current.spellReview,
+        reviewOverrideAt = if (reviewChanged) reviewUndoAt else current.reviewOverrideAt,
+        spellOverrideAt = if (spellChanged) spellUndoAt else current.spellOverrideAt,
+        newStudyUndo = if (undoNew) NewStudyUndo(day, applied.deckId, reviewUndoAt) else current.newStudyUndo,
+    ))
+}

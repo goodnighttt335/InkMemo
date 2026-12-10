@@ -9,6 +9,43 @@ class LearningTest {
     private fun library(enabled: Boolean = true) = LibraryData(
         decks = listOf(Deck("d", null, "Words", spellEnabled = enabled)),
         cards = (0 until 7).map { Card("$it", "d", "cat", "猫") })
+
+    @Test
+    fun undoFirstRatingRestoresQuotaWithoutErasingEditsOrRemoteStudy() {
+        val original = library()
+        val day = studyDay(now)
+        val rated = original.applyStudyResult(task, Rating.GOOD, Rating.GOOD, now)
+        assertEquals(1, rated.newCardsStudiedOn(day, setOf("d")))
+        assertNotNull(rated.cards.first().spellReview)
+        val edited = rated.toggleStar(task.cardId, now + 1)
+            .editCard(task.cardId, "cat", "猫（已编辑）", now + 1)
+        val undone = edited.undoRecognitionRating(original.cards.first(), rated.cards.first(), day, now + 2)
+        assertEquals(ReviewState.NEW, undone.cards.first().review)
+        assertNull(undone.cards.first().spellReview)
+        assertTrue(undone.cards.first().starred)
+        assertEquals("猫（已编辑）", undone.cards.first().back)
+        assertEquals(0, undone.newCardsStudiedOn(day))
+        assertEquals(0, undone.newCardsStudiedOn(day, setOf("d")))
+        assertEquals(undone, LibraryCodec.decode(LibraryCodec.encode(undone)))
+
+        val remote = rated.applyStudyResult(StudyTask("1"), Rating.GOOD, Rating.GOOD, now + 3)
+        val restoredProgress = SyncCodec.decodeProgress(SyncCodec.encodeProgress(undone.toProgressSnapshot()))
+        val merged = mergeProgress(remote.toProgressSnapshot(), restoredProgress)
+        assertEquals(ReviewState.NEW, merged.entries.first { it.id == "0" }.review)
+        assertFalse(merged.entries.first { it.id == "1" }.review.isNew)
+        assertEquals(1, merged.newCardsStudied)
+        assertEquals(1, merged.newCardsStudiedByDeck["d"])
+        assertEquals(1, mergeProgress(merged, remote.toProgressSnapshot()).newCardsStudied)
+        assertEquals(1, mergeLibraries(remote, undone).merged.newCardsStudied)
+    }
+
+    @Test
+    fun undoDoesNotOverwriteAnotherRatingForTheSameCard() {
+        val original = library()
+        val rated = original.applyStudyResult(task, Rating.GOOD, Rating.GOOD, now)
+        val newer = rated.applyStudyResult(task, Rating.EASY, Rating.EASY, now + DAY_MS)
+        assertSame(newer, newer.undoRecognitionRating(original.cards.first(), rated.cards.first(), studyDay(now), now + DAY_MS))
+    }
     @Test fun disabledDeckKeepsOriginalSelection() {
         val lib = library(false)
         assertEquals(lib.studyQueue(setOf("d"), now, 2).map { StudyTask(it.id) }, lib.studyTasks(setOf("d"), now, 2))
