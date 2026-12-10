@@ -25,6 +25,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.liangye.inkmemo.data.FontSizeOption
 import com.liangye.inkmemo.data.InkMemoSettings
 import com.liangye.inkmemo.data.WebDavConfig
@@ -56,47 +57,58 @@ fun SettingsScreen(
     }
 
     Column(Modifier.fillMaxSize().background(bg)) {
-        EinkTopBar(title = "设置", bg = bg)
+        EinkTopBar(
+            title = "设置",
+            bg = bg,
+            right = { Text("S4 E-Ink Edition", fontSize = 12.sp, color = EinkPalette.InkMuted) },
+        )
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+            SettingsSectionBar("墨水屏显示与交互")
+            SettingsSwitchRow("纯白高对比底色", settings.pureWhiteBg) {
+                onUpdateSettings { it.copy(pureWhiteBg = !it.pureWhiteBg) }
+            }
+            SettingsSwitchRow("音量键翻面 / 评分", settings.volumeKeyStudy) {
+                onUpdateSettings { it.copy(volumeKeyStudy = !it.volumeKeyStudy) }
+            }
+            SettingsRow("字号大小", "${FontSizeOption.fromScale(settings.fontScale).label} →") {
+                panel = SettingsPanel.FONT
+            }
+
+            SettingsSectionBar("学习与同步")
+            SettingsSwitchRow("翻面/拼对后自动朗读", settings.autoPronounce) {
+                onUpdateSettings { it.copy(autoPronounce = !it.autoPronounce) }
+            }
+            SettingsSwitchRow("打乱学习顺序", settings.shuffle) {
+                onUpdateSettings { it.copy(shuffle = !it.shuffle) }
+            }
+            SettingsRow("默认每日新卡目标", "${limitLabel(settings.dailyNewLimit)} →") {
+                panel = SettingsPanel.NEW_LIMIT
+            }
             SettingsRow(
-                title = "坚果云 WebDAV",
-                value = if (webDavConfig.isConfigured) "已配置" else "未配置",
-                action = {
-                    EinkActionChip(
-                        label = if (syncBusy) "同步中…" else "同步",
-                        enabled = webDavConfig.isConfigured && !syncBusy,
-                        onClick = onSync,
-                    )
-                },
+                title = "WebDAV 云同步",
+                value = if (webDavConfig.isConfigured) "坚果云 · 已配置" else "未配置 →",
+                action = if (webDavConfig.isConfigured) {
+                    {
+                        EinkActionChip(
+                            label = if (syncBusy) "同步中…" else "同步",
+                            enabled = !syncBusy,
+                            onClick = onSync,
+                        )
+                    }
+                } else null,
                 onClick = { panel = SettingsPanel.WEB_DAV },
             )
-            SettingsRow("导入文件", "选择 →", onClick = onImport)
+
+            SettingsSectionBar("数据与备份")
+            SettingsRow("导入词库 / 音频包", "选择 →", onClick = onImport)
             SettingsRow(
                 "导出完整备份",
                 if (backupBusy) "导出中…" else "ZIP →",
                 enabled = !backupBusy,
                 onClick = onExportBackup,
             )
-            backupMessage?.let {
-                Text(it, fontSize = EinkType.Secondary, color = EinkPalette.Ink, modifier = Modifier.padding(12.dp))
-                HorizontalDivider(color = EinkPalette.LineLight)
-            }
-            SettingsRow("默认每日新卡目标", limitLabel(settings.dailyNewLimit)) { panel = SettingsPanel.NEW_LIMIT }
-            SettingsRow("字号大小", FontSizeOption.fromScale(settings.fontScale).label) { panel = SettingsPanel.FONT }
-            SettingsRow("屏幕底色", if (settings.pureWhiteBg) "纯白" else "纸感") {
-                onUpdateSettings { it.copy(pureWhiteBg = !it.pureWhiteBg) }
-            }
-            SettingsRow("音量键翻面 / 评分", stateLabel(settings.volumeKeyStudy)) {
-                onUpdateSettings { it.copy(volumeKeyStudy = !it.volumeKeyStudy) }
-            }
-            SettingsRow("翻面/拼对后自动朗读", stateLabel(settings.autoPronounce)) {
-                onUpdateSettings { it.copy(autoPronounce = !it.autoPronounce) }
-            }
-            SettingsRow("打乱学习顺序", stateLabel(settings.shuffle)) {
-                onUpdateSettings { it.copy(shuffle = !it.shuffle) }
-            }
-            listOfNotNull(syncMessage, statusMessage).forEach {
-                Text(it, fontSize = EinkType.Secondary, color = EinkPalette.Ink, modifier = Modifier.padding(12.dp))
+            listOfNotNull(backupMessage, syncMessage, statusMessage).forEach {
+                Text(it, fontSize = EinkType.Secondary, color = EinkPalette.Ink, modifier = Modifier.padding(14.dp))
             }
         }
         EinkBottomNav(current = MainTab.SETTINGS, bg = bg, onSelect = onSelectTab)
@@ -143,6 +155,40 @@ fun SettingsScreen(
 }
 
 @Composable
+private fun SettingsSectionBar(title: String) {
+    Text(
+        text = title,
+        fontSize = 12.sp,
+        fontWeight = FontWeight.ExtraBold,
+        color = EinkPalette.InkMuted,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+    )
+    HorizontalDivider(thickness = 1.dp, color = EinkPalette.LineLight)
+}
+
+@Composable
+private fun SettingsSwitchRow(
+    title: String,
+    checked: Boolean,
+    onToggle: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .einkClickable(onClick = onToggle)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(title, fontSize = EinkType.Body, fontWeight = FontWeight.Bold, color = EinkPalette.Ink, modifier = Modifier.weight(1f))
+        EinkActionChip(label = stateLabel(checked), solid = checked, onClick = onToggle)
+    }
+    HorizontalDivider(thickness = 1.dp, color = EinkPalette.LineLight)
+}
+
+@Composable
 private fun SettingsRow(
     title: String,
     value: String,
@@ -152,7 +198,7 @@ private fun SettingsRow(
 ) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Row(
-            modifier = Modifier.weight(1f).einkClickable(enabled = enabled, onClick = onClick).padding(horizontal = 12.dp, vertical = 10.dp),
+            modifier = Modifier.weight(1f).einkClickable(enabled = enabled, onClick = onClick).padding(horizontal = 14.dp, vertical = 13.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -160,7 +206,7 @@ private fun SettingsRow(
             Text(value, fontSize = EinkType.Secondary, color = EinkPalette.InkSub)
         }
         if (action != null) {
-            Row(Modifier.padding(end = 12.dp)) { action() }
+            Row(Modifier.padding(end = 14.dp)) { action() }
         }
     }
     HorizontalDivider(thickness = 1.dp, color = EinkPalette.LineLight)
