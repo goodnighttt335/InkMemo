@@ -47,7 +47,7 @@ fun TodayScreen(
     var reviewId by rememberSaveable { mutableStateOf<String?>(null) }
     val playback = rememberCardPlayback()
     library.cards.firstOrNull { it.id == reviewId }?.let { card ->
-        CardReviewDialog(card, bg, playback, onUpdateLibrary, { reviewId = null })
+        CardReviewDialog(card, library, bg, playback, onUpdateLibrary, { reviewId = null })
     }
 
     Column(

@@ -116,7 +116,7 @@ fun StudyScreen(
 
     val renderedSession = session
     val task = renderedSession.queue.firstOrNull()
-    val card = task?.let { t -> library.cards.firstOrNull { it.id == t.cardId } }
+    val card = task?.let { t -> library.cards.firstOrNull { it.id == t.cardId && (deckId == null || it.deckId == deckId) } }
     val editingCard = library.cards.firstOrNull { editingId != null && it.id == editingId }
     val spellingPrompt = if (task?.kind == StudyKind.SPELLING) card?.spellPrompt() else null
     val totalInitial = remember(initialQueue) { initialQueue.size.coerceAtLeast(1) }
@@ -176,6 +176,7 @@ fun StudyScreen(
                     )
                     resetAnswer()
                 },
+                library = library,
             )
         }
         null -> Unit
@@ -324,7 +325,8 @@ fun StudyScreen(
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
                         color = EinkPalette.Ink,
-                        modifier = Modifier.einkClickable { onUpdateLibrary { it.toggleStar(card.id) } }.padding(horizontal = 4.dp),
+                        modifier = Modifier.einkClickable { onUpdateLibrary { it.toggleStar(card.id, System.currentTimeMillis()) } }
+                            .padding(horizontal = 4.dp),
                     )
                     Text(
                         text = "🔊",

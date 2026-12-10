@@ -37,6 +37,11 @@ import app.kompakt.flashcards.core.PracticeFilter
 import app.kompakt.flashcards.core.RichText
 import app.kompakt.flashcards.core.cardsOf
 import app.kompakt.flashcards.core.deleteDeck
+import app.kompakt.flashcards.core.deck
+import app.kompakt.flashcards.core.folderPath
+import app.kompakt.flashcards.core.moveDeck
+import app.kompakt.flashcards.core.nameTakenInFolder
+import app.kompakt.flashcards.core.resetDeck
 import app.kompakt.flashcards.core.newCardsStudiedOn
 import app.kompakt.flashcards.core.nextDue
 import app.kompakt.flashcards.core.practiceCards
@@ -44,11 +49,13 @@ import app.kompakt.flashcards.core.sessionNewLimit
 import app.kompakt.flashcards.core.studyDay
 import app.kompakt.flashcards.core.studyTasks
 import com.liangye.inkmemo.data.InkMemoSettings
+import com.liangye.inkmemo.data.LibraryExport
+import com.liangye.inkmemo.OperationStatus
 
-private enum class DeckDetailPanel { ACTIONS, RENAME, DELETE }
+private enum class DeckDetailPanel { ACTIONS, RENAME, DELETE, MOVE, RESET }
 
 @Composable
-fun DeckScreen(
+internal fun DeckScreen(
     deck: Deck,
     library: LibraryData,
     settings: InkMemoSettings,
@@ -60,6 +67,8 @@ fun DeckScreen(
     onToggleSpell: () -> Unit,
     onChangeDailyLimit: (Int) -> Unit,
     onUpdateLibrary: ((LibraryData) -> LibraryData) -> Unit,
+    onExportSelection: (String, LibraryExport) -> Unit = { _, _ -> },
+    exportStatus: OperationStatus = OperationStatus(),
 ) {
     val bg = EinkPalette.background(settings.pureWhiteBg)
     val ids = setOf(deck.id)
@@ -77,6 +86,7 @@ fun DeckScreen(
     var editingCardId by rememberSaveable(deck.id) { mutableStateOf<String?>(null) }
     var deckPanel by rememberSaveable(deck.id) { mutableStateOf<DeckDetailPanel?>(null) }
     var choosingPractice by rememberSaveable(deck.id) { mutableStateOf(false) }
+    var moveError by rememberSaveable(deck.id) { mutableStateOf<String?>(null) }
     val editingCard = cards.firstOrNull { it.id == editingCardId }
     BackHandler(showBrowse) { showBrowse = false }
 
@@ -104,13 +114,23 @@ fun DeckScreen(
         CardEditor(bg, deck.id, editingCard, onUpdateLibrary, onDismiss = {
             addingCard = false
             editingCardId = null
-        })
+        }, library = library)
     }
 
     when (deckPanel) {
         DeckDetailPanel.ACTIONS -> EinkDialog(deck.name, bg, { deckPanel = null }) {
             EinkBlockButton("新建卡片") { deckPanel = null; addingCard = true }
             EinkBlockButton("重命名牌组") { deckPanel = DeckDetailPanel.RENAME }
+            EinkBlockButton("移动到文件夹") { moveError = null; deckPanel = DeckDetailPanel.MOVE }
+            EinkBlockButton("重置学习进度", enabled = cards.isNotEmpty()) { deckPanel = DeckDetailPanel.RESET }
+            EinkBlockButton("导出 TXT", enabled = !exportStatus.busy) {
+                deckPanel = null
+                onExportSelection(deck.id, LibraryExport.DECK_TEXT)
+            }
+            EinkBlockButton("导出 ZIP", enabled = !exportStatus.busy) {
+                deckPanel = null
+                onExportSelection(deck.id, LibraryExport.DECK_ZIP)
+            }
             EinkBlockButton("删除牌组") { deckPanel = DeckDetailPanel.DELETE }
             EinkBlockButton("取消", onClick = { deckPanel = null })
         }
@@ -119,6 +139,32 @@ fun DeckScreen(
             onUpdateLibrary { it.deleteDeck(deck.id) }
             deckPanel = null
             onBack()
+        }
+        DeckDetailPanel.MOVE -> EinkDialog("移动牌组", bg, { deckPanel = null }) {
+            val destinations = listOf(null) + library.folders.sortedBy { library.folderPath(it.id) }.map { it.id }
+            destinations.filterNot { it == deck.folderId }.forEach { destination ->
+                val label = destination?.let(library::folderPath) ?: "词库根目录"
+                EinkBlockButton(label, enabled = !library.nameTakenInFolder(destination, deck.name, deck.id)) {
+                    runCatching {
+                        onUpdateLibrary { current ->
+                            val currentDeck = requireNotNull(current.deck(deck.id)) { "牌组已删除。" }
+                            require(destination == null || current.folders.any { it.id == destination }) { "目标文件夹已删除。" }
+                            require(!current.nameTakenInFolder(destination, currentDeck.name, deck.id)) { "目标位置已有同名项目。" }
+                            current.moveDeck(deck.id, destination, System.currentTimeMillis())
+                        }
+                    }.onSuccess { deckPanel = null }.onFailure { moveError = it.message ?: "无法移动牌组。" }
+                }
+            }
+            moveError?.let { Text(it, color = EinkPalette.Ink, fontSize = EinkType.Secondary) }
+            EinkBlockButton("取消") { deckPanel = null }
+        }
+        DeckDetailPanel.RESET -> EinkDialog("重置学习进度", bg, { deckPanel = null }) {
+            Text("清除「${deck.name}」的认词和默写进度？卡片和收藏会保留。", color = EinkPalette.Ink, fontSize = EinkType.Body)
+            EinkBlockButton("确认重置", solid = true) {
+                onUpdateLibrary { it.resetDeck(deck.id, System.currentTimeMillis()) }
+                deckPanel = null
+            }
+            EinkBlockButton("取消") { deckPanel = null }
         }
         null -> Unit
     }
@@ -154,6 +200,9 @@ fun DeckScreen(
                 }
             },
         )
+        exportStatus.message?.let {
+            Text(it, color = EinkPalette.Ink, fontSize = EinkType.Secondary, modifier = Modifier.padding(12.dp))
+        }
 
         if (showBrowse) {
             LazyColumn(

@@ -6,6 +6,45 @@ import org.junit.Test
 
 class SyncCodecTest {
     @Test
+    fun organizationAndExplicitProgressChangesSurviveOlderSnapshots() {
+        val review = ReviewState(reps = 1, lastReview = 100)
+        val old = LibraryData(
+            folders = listOf(Folder("f1", null, "旧名称"), Folder("f2", null, "待删除")),
+            decks = listOf(Deck("source", null, "来源"), Deck("target", null, "目标"), Deck("empty", "f2", "空牌组")),
+            cards = listOf(Card("c", "source", "front", "back", review, true, review)),
+        )
+        val edited = old.editCard("c", "front", "edited elsewhere", now = 250)
+        val organized = old.moveCard("c", "target", now = 200)
+            .moveDeck("target", "f1", now = 200)
+            .renameFolder("f1", "新名称", now = 200)
+            .deleteFolder("f2")
+            .resetDeck("target", now = 200)
+            .toggleStar("c", now = 200)
+        val onDisk = LibraryCodec.decode(LibraryCodec.encode(organized))
+        assertEquals(organized, onDisk)
+
+        val catalog = SyncCodec.decodeCatalog(SyncCodec.encodeCatalog(organized.toCatalogSnapshot()))
+        val progress = SyncCodec.decodeProgress(SyncCodec.encodeProgress(organized.toProgressSnapshot()))
+        val merged = assembleLibrary(
+            mergeCatalog(edited.toCatalogSnapshot(), catalog),
+            mergeProgress(edited.toProgressSnapshot(), progress),
+        )
+        assertEquals(mergeLibraries(edited, organized).merged, merged)
+        assertEquals("新名称", merged.folders.single().name)
+        assertEquals("f1", merged.deck("target")?.folderId)
+        assertEquals(null, merged.deck("empty"))
+        val card = merged.cards.single()
+        assertEquals("target", card.deckId)
+        assertEquals("edited elsewhere", card.back)
+        assertEquals(ReviewState.NEW, card.review)
+        assertEquals(null, card.spellReview)
+        assertEquals(false, card.starred)
+
+        val studiedAgain = merged.setReview("c", review.copy(lastReview = 300))
+        val afterNewStudy = mergeProgress(progress, studiedAgain.toProgressSnapshot())
+        assertEquals(300L, afterNewStudy.entries.single().review.lastReview)
+    }
+    @Test
     fun managementChangesSyncWithoutLosingReviewOrRestoringDeletedItems() {
         val reviewed = ReviewState(reps = 3, lastReview = 100)
         val spelling = ReviewState(reps = 1, lastReview = 110)

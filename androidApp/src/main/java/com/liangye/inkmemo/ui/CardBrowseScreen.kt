@@ -99,7 +99,7 @@ internal fun CardBrowseScreen(
     }
     val selected = library.cards.firstOrNull { it.id == selectedId }
     if (selected != null) {
-        CardReviewDialog(selected, bg, playback, onUpdateLibrary, { selectedId = null }, editOnOpen)
+        CardReviewDialog(selected, library, bg, playback, onUpdateLibrary, { selectedId = null }, editOnOpen)
     }
     BackHandler(onBack = onBack)
     Column(Modifier.fillMaxSize().background(bg)) {
@@ -184,6 +184,7 @@ internal fun CardBrowseScreen(
 @Composable
 internal fun CardReviewDialog(
     card: Card,
+    library: LibraryData,
     bg: Color,
     playback: OfflineCardPlayback?,
     onUpdateLibrary: ((LibraryData) -> LibraryData) -> Unit,
@@ -194,7 +195,7 @@ internal fun CardReviewDialog(
     if (editing) {
         CardEditor(bg, card.deckId, card, onUpdateLibrary, onDismiss = {
             if (editOnOpen) onDismiss() else editing = false
-        }, onDeleted = { onDismiss() })
+        }, onDeleted = { onDismiss() }, library = library)
     } else {
         EinkDialog("卡片回顾", bg, onDismiss) {
             EinkIndexCard {
@@ -203,7 +204,7 @@ internal fun CardReviewDialog(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 EinkActionChip("朗读") { playback?.play(card, reportUnavailable = true) }
                 EinkActionChip(if (card.starred) "★ 已收藏" else "☆ 收藏") {
-                    onUpdateLibrary { it.toggleStar(card.id) }
+                    onUpdateLibrary { it.toggleStar(card.id, System.currentTimeMillis()) }
                 }
                 EinkActionChip("编辑") { editing = true }
             }

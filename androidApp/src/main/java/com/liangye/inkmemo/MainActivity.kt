@@ -17,6 +17,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.ViewModelProvider
 import app.kompakt.flashcards.core.deck
 import app.kompakt.flashcards.core.PracticeFilter
+import app.kompakt.flashcards.core.LibraryData
 import com.liangye.inkmemo.ui.CardBrowseMode
 import com.liangye.inkmemo.ui.CardBrowseScreen
 import com.liangye.inkmemo.ui.DeckScreen
@@ -62,12 +63,11 @@ class MainActivity : ComponentActivity() {
             val webDavConfig by settingsStore.webDavConfig.collectAsState()
             val syncStatus by model.syncStatus.collectAsState()
             val backupStatus by model.backupStatus.collectAsState()
+            val exportStatus by model.exportStatus.collectAsState()
             var route by remember { mutableStateOf<Route>(Route.Tab(MainTab.LIBRARY)) }
             var statusMessage by remember { mutableStateOf<String?>(null) }
             val browseState = rememberSaveableStateHolder()
-            val updateLibrary = { change: (app.kompakt.flashcards.core.LibraryData) -> app.kompakt.flashcards.core.LibraryData ->
-                libraryStore.update(change)
-            }
+            val updateLibrary: ((LibraryData) -> LibraryData) -> Unit = libraryStore::update
 
             val pickImport = rememberImportPicker(libraryStore) { statusMessage = it }
 
@@ -89,6 +89,8 @@ class MainActivity : ComponentActivity() {
                             syncBusy = syncStatus.busy,
                             syncMessage = syncStatus.message,
                             statusMessage = statusMessage,
+                            onExportSelection = model::exportSelection,
+                            exportStatus = exportStatus,
                         )
                         MainTab.TODAY -> TodayScreen(
                             library = library,
@@ -155,6 +157,8 @@ class MainActivity : ComponentActivity() {
                                     }
                                 },
                                 onUpdateLibrary = { libraryStore.update(it) },
+                                onExportSelection = model::exportSelection,
+                                exportStatus = exportStatus,
                             )
                         }
                     }

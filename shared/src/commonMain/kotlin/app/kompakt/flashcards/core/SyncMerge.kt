@@ -15,17 +15,12 @@ data class SyncMergeResult(
  *   more recent [ReviewState.lastReview] wins.
  */
 fun mergeLibraries(local: LibraryData, remote: LibraryData): SyncMergeResult {
-    val localFolderIds = local.folders.mapTo(HashSet()) { it.id }
-    val mergedFolders = local.folders + remote.folders.filter { it.id !in localFolderIds }
-
-    val localDeckIds = local.decks.mapTo(HashSet()) { it.id }
-    val remoteDecks = remote.decks.associateBy { it.id }
-    val mergedDecks = local.decks.map { d -> remoteDecks[d.id]?.let { mergeDeckSettings(d, it) } ?: d } + remote.decks.filter { it.id !in localDeckIds }
+    val catalog = mergeCatalog(local.toCatalogSnapshot(), remote.toCatalogSnapshot())
 
     val localCardsById = local.cards.associateBy { it.id }
     val remoteCardsById = remote.cards.associateBy { it.id }
-    val deletedDeckIds = local.deletedDeckIds + remote.deletedDeckIds
-    val deletedCardIds = local.deletedCardIds + remote.deletedCardIds
+    val deletedDeckIds = catalog.deletedDeckIds
+    val deletedCardIds = catalog.deletedCardIds
 
     var addedFromRemote = 0
     var updatedFromRemote = 0
@@ -33,13 +28,15 @@ fun mergeLibraries(local: LibraryData, remote: LibraryData): SyncMergeResult {
 
     val mergedCards = mutableListOf<Card>()
     for (localCard in local.cards) {
-        if (localCard.id in deletedCardIds || localCard.deckId in deletedDeckIds) continue
+        if (localCard.id in deletedCardIds) continue
         val remoteCard = remoteCardsById[localCard.id]
         if (remoteCard == null) {
+            if (localCard.deckId in deletedDeckIds) continue
             mergedCards += localCard
             localOnlyOrNewer++
         } else {
             val winner = mergeCard(localCard, remoteCard)
+            if (winner.deckId in deletedDeckIds) continue
             mergedCards += winner
             if (winner != localCard) {
                 updatedFromRemote++
@@ -58,14 +55,15 @@ fun mergeLibraries(local: LibraryData, remote: LibraryData): SyncMergeResult {
     val (studyDay, studiedByDeck, studiedTotal) = mergeDailyCounts(local, remote)
 
     val merged = LibraryData(
-        folders = mergedFolders,
-        decks = mergedDecks.filter { it.id !in deletedDeckIds },
+        folders = catalog.folders,
+        decks = catalog.decks,
         cards = mergedCards,
         newStudyDay = studyDay,
         newCardsStudied = studiedTotal,
         newCardsStudiedByDeck = studiedByDeck,
         deletedDeckIds = deletedDeckIds,
         deletedCardIds = deletedCardIds,
+        deletedFolderIds = catalog.deletedFolderIds,
     )
     return SyncMergeResult(
         merged = merged,
@@ -78,15 +76,24 @@ fun mergeLibraries(local: LibraryData, remote: LibraryData): SyncMergeResult {
 private fun mergeCard(local: Card, remote: Card): Card {
     val lr = local.review
     val rr = remote.review
-    val review = mergeReviewState(lr, rr)!!
+    val progress = mergeProgressEntry(local.toProgressEntry(), remote.toProgressEntry())
+    val review = progress.review
     val reviewed = if (review == rr && review != lr) remote else local
     val content = when {
         remote.contentChangedAt > local.contentChangedAt -> remote
         local.contentChangedAt > remote.contentChangedAt -> local
         else -> reviewed
     }
-    val starred = if (lr.lastReview == rr.lastReview) local.starred || remote.starred else reviewed.starred
-    return content.copy(review = review, starred = starred, spellReview = mergeReviewState(local.spellReview, remote.spellReview))
+    val location = when {
+        remote.movedAt > local.movedAt -> remote
+        local.movedAt > remote.movedAt -> local
+        else -> content
+    }
+    return content.copy(
+        deckId = location.deckId, movedAt = location.movedAt, review = review, starred = progress.starred,
+        spellReview = progress.spellReview, starChangedAt = progress.starChangedAt,
+        reviewOverrideAt = progress.reviewOverrideAt, spellOverrideAt = progress.spellOverrideAt,
+    )
 }
 
 private fun mergeDailyCounts(local: LibraryData, remote: LibraryData): Triple<Long, Map<String, Int>, Int> {
