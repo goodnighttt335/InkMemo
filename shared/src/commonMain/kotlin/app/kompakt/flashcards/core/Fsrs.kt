@@ -128,8 +128,14 @@ class Fsrs(private val targetRetention: Double = 0.9) {
                 days < 365 -> "${(days / 30).roundToLong()} 个月"
                 else -> {
                     val years = days / 365
-                    if (years < 10) String.format(java.util.Locale.US, "%.1f", years).removeSuffix(".0") + " 年"
-                    else "${years.roundToLong()} 年"
+                    if (years < 10) {
+                        val tenths = (years * 10.0).roundToLong()
+                        val whole = tenths / 10
+                        val frac = tenths % 10
+                        if (frac == 0L) "$whole 年" else "$whole.$frac 年"
+                    } else {
+                        "${years.roundToLong()} 年"
+                    }
                 }
             }
         }

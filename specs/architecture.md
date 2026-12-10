@@ -10,8 +10,8 @@
 
 核心业务逻辑（FSRS-6、学习顺序队列、双轨默写状态机、词库解析、同步编解码与合并）MUST 集中维护在 `shared/` 模块，作为唯一事实来源，不在各端 UI 层重复实现调度或合并算法。
 
-- 当前状态：已将原 `Cards` 项目 `core/` 下的 14 个核心 Kotlin 文件与 7 个单元测试文件完整迁入 `shared/src/commonMain/` 与 `shared/src/commonTest/` 作为初始基线。
-- 后续构建阶段（规划中）：将 `SyncCodec` 等文件中的 `java.util.zip` / `java.nio` 依赖抽离为 KMP `expect / actual` 或跨平台库，以同时支持 Android、Windows (JVM) 与 iOS (`XCFramework`) 编译目标。
+- 当前状态：已搭建 KMP 工程骨架（`shared` + `androidApp`），并将原 `Cards` 的 14 个核心 Kotlin 文件抽离为纯 `commonMain` 代码（通过 `Platform.kt` / `Platform.jvm.kt` 提供 `expect/actual` 平台能力）；`shared:jvmTest` 与 `androidApp:assembleDebug` 已跑通。
+- 后续构建阶段（规划中）：按需新增 `desktopApp`（Compose Desktop）与 `iosApp`（SwiftUI / `XCFramework`）编译目标。
 
 ### Requirement: 各端原生外壳职责划分
 
