@@ -1,0 +1,171 @@
+package com.liangye.inkmemo.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.liangye.inkmemo.data.InkMemoSettings
+
+@Composable
+fun SettingsScreen(
+    settings: InkMemoSettings,
+    statusMessage: String?,
+    onUpdateSettings: ((InkMemoSettings) -> InkMemoSettings) -> Unit,
+    onImportLegacyJson: () -> Unit,
+    onSelectTab: (MainTab) -> Unit,
+) {
+    val bg = EinkPalette.background(settings.pureWhiteBg)
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(bg),
+    ) {
+        EinkTopBar(
+            title = "设置",
+            bg = bg,
+            right = {
+                Text("S4 E-Ink Edition", fontSize = 11.sp, color = EinkPalette.InkMuted)
+            },
+        )
+
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState()),
+        ) {
+            SectionTitle("墨水屏显示与交互")
+            SettingSwitchRow(
+                title = "纯白高对比底色",
+                subtitle = if (settings.pureWhiteBg) "当前：纯白 #FFFFFF" else "当前：纸感 #F6F5F0",
+                checked = settings.pureWhiteBg,
+                onToggle = { onUpdateSettings { it.copy(pureWhiteBg = !it.pureWhiteBg) } },
+            )
+            SettingSwitchRow(
+                title = "音量键翻面 / 评分",
+                subtitle = "音量下键翻面或评「记得」，音量上键评「重来」",
+                checked = settings.volumeKeyStudy,
+                onToggle = { onUpdateSettings { it.copy(volumeKeyStudy = !it.volumeKeyStudy) } },
+            )
+
+            SectionTitle("学习与队列")
+            SettingSwitchRow(
+                title = "打乱学习顺序",
+                subtitle = "先复习到期旧词再学新词；开启后在各阶段内打乱顺序，并从全部未学新词中随机抽取今日额度。",
+                checked = settings.shuffle,
+                onToggle = { onUpdateSettings { it.copy(shuffle = !it.shuffle) } },
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("默认每日新卡目标", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = EinkPalette.Ink)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    EinkActionChip(label = "−5", onClick = {
+                        onUpdateSettings { it.copy(dailyNewLimit = (it.dailyNewLimit - 5).coerceAtLeast(0)) }
+                    })
+                    Text(if (settings.dailyNewLimit == 0) "不限" else "${settings.dailyNewLimit} 张", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = EinkPalette.Ink)
+                    EinkActionChip(label = "+5", onClick = {
+                        onUpdateSettings { it.copy(dailyNewLimit = it.dailyNewLimit + 5) }
+                    })
+                }
+            }
+            HorizontalDivider(thickness = 1.dp, color = EinkPalette.LineLight)
+
+            SectionTitle("数据迁移")
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .einkClickable { onImportLegacyJson() }
+                    .padding(horizontal = 14.dp, vertical = 14.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("从旧版 Cards 导入 library.json", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = EinkPalette.Ink)
+                    Text("完整保留认词与默写复习进度", fontSize = 11.5.sp, color = EinkPalette.InkMuted, modifier = Modifier.padding(top = 2.dp))
+                }
+                Text("选择文件 →", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = EinkPalette.Ink)
+            }
+            HorizontalDivider(thickness = 1.dp, color = EinkPalette.LineLight)
+
+            if (statusMessage != null) {
+                Text(
+                    text = statusMessage,
+                    fontSize = 12.sp,
+                    color = EinkPalette.Ink,
+                    modifier = Modifier.padding(14.dp),
+                )
+            }
+        }
+
+        EinkBottomNav(current = MainTab.SETTINGS, bg = bg, onSelect = onSelectTab)
+    }
+}
+
+@Composable
+private fun SectionTitle(text: String) {
+    Text(
+        text = text,
+        fontSize = 11.sp,
+        fontWeight = FontWeight.ExtraBold,
+        color = EinkPalette.InkMuted,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+    )
+    HorizontalDivider(thickness = 1.dp, color = EinkPalette.LineLight)
+}
+
+@Composable
+private fun SettingSwitchRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onToggle: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .einkClickable(onClick = onToggle)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+            Text(title, fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = EinkPalette.Ink)
+            Text(subtitle, fontSize = 11.5.sp, color = EinkPalette.InkMuted, modifier = Modifier.padding(top = 2.dp))
+        }
+        EinkActionChip(label = if (checked) "已开启" else "已关闭", solid = checked, onClick = onToggle)
+    }
+    HorizontalDivider(thickness = 1.dp, color = EinkPalette.LineLight)
+}
+
+@Preview(showBackground = true, widthDp = 360, heightDp = 640, name = "设置页")
+@Composable
+private fun SettingsScreenPreview() {
+    SettingsScreen(
+        settings = InkMemoSettings(),
+        statusMessage = null,
+        onUpdateSettings = {},
+        onImportLegacyJson = {},
+        onSelectTab = {},
+    )
+}

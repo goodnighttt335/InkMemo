@@ -1,0 +1,62 @@
+package com.liangye.inkmemo.data
+
+import android.content.Context
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+
+data class InkMemoSettings(
+    val pureWhiteBg: Boolean = false,
+    val shuffle: Boolean = true,
+    val dailyNewLimit: Int = 20,
+    val dailyNewLimitsByDeck: Map<String, Int> = emptyMap(),
+    val volumeKeyStudy: Boolean = true,
+) {
+    fun dailyNewLimitFor(deckId: String): Int = dailyNewLimitsByDeck[deckId] ?: dailyNewLimit
+}
+
+class SettingsStore(context: Context) {
+    private val prefs = context.getSharedPreferences("inkmemo_settings", Context.MODE_PRIVATE)
+    private val _settings = MutableStateFlow(read())
+    val settings: StateFlow<InkMemoSettings> = _settings
+
+    fun update(transform: (InkMemoSettings) -> InkMemoSettings) {
+        val next = transform(_settings.value)
+        _settings.value = next
+        write(next)
+    }
+
+    private fun read(): InkMemoSettings {
+        val rawOverrides = prefs.getString(KEY_DECK_LIMITS, "").orEmpty()
+        val overrides = rawOverrides.split(';')
+            .mapNotNull { entry ->
+                val parts = entry.split('=')
+                if (parts.size == 2) parts[0] to (parts[1].toIntOrNull() ?: return@mapNotNull null) else null
+            }.toMap()
+        return InkMemoSettings(
+            pureWhiteBg = prefs.getBoolean(KEY_PURE_WHITE, false),
+            shuffle = prefs.getBoolean(KEY_SHUFFLE, true),
+            dailyNewLimit = prefs.getInt(KEY_DAILY_NEW_LIMIT, 20),
+            dailyNewLimitsByDeck = overrides,
+            volumeKeyStudy = prefs.getBoolean(KEY_VOLUME_KEY_STUDY, true),
+        )
+    }
+
+    private fun write(s: InkMemoSettings) {
+        val serialized = s.dailyNewLimitsByDeck.entries.joinToString(";") { "${it.key}=${it.value}" }
+        prefs.edit()
+            .putBoolean(KEY_PURE_WHITE, s.pureWhiteBg)
+            .putBoolean(KEY_SHUFFLE, s.shuffle)
+            .putInt(KEY_DAILY_NEW_LIMIT, s.dailyNewLimit)
+            .putString(KEY_DECK_LIMITS, serialized)
+            .putBoolean(KEY_VOLUME_KEY_STUDY, s.volumeKeyStudy)
+            .apply()
+    }
+
+    private companion object {
+        const val KEY_PURE_WHITE = "pure_white_bg"
+        const val KEY_SHUFFLE = "shuffle"
+        const val KEY_DAILY_NEW_LIMIT = "daily_new_limit"
+        const val KEY_DECK_LIMITS = "daily_new_limits_by_deck"
+        const val KEY_VOLUME_KEY_STUDY = "volume_key_study"
+    }
+}

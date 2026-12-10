@@ -1,93 +1,157 @@
 package com.liangye.inkmemo
 
 import android.os.Bundle
+import android.view.KeyEvent
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import app.kompakt.flashcards.core.LibraryData
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import app.kompakt.flashcards.core.deck
+import com.liangye.inkmemo.data.LibraryStore
+import com.liangye.inkmemo.data.SettingsStore
+import com.liangye.inkmemo.ui.DeckScreen
+import com.liangye.inkmemo.ui.LibraryScreen
+import com.liangye.inkmemo.ui.MainTab
+import com.liangye.inkmemo.ui.SettingsScreen
+import com.liangye.inkmemo.ui.StudyKeyCallbacks
+import com.liangye.inkmemo.ui.StudyScreen
+import com.liangye.inkmemo.ui.TodayScreen
+import java.io.File
+
+private sealed interface Route {
+    data class Tab(val tab: MainTab) : Route
+    data class DeckDetail(val deckId: String) : Route
+    data class Study(val deckId: String, val spellingOnly: Boolean = false) : Route
+}
 
 class MainActivity : ComponentActivity() {
+    private var studyKeys: StudyKeyCallbacks? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val initial = LibraryData()
+        val libraryStore = LibraryStore(File(filesDir, "library.json"))
+        val settingsStore = SettingsStore(applicationContext)
+
         setContent {
-            InkMemoShell(deckCount = initial.decks.size)
+            val library by libraryStore.data.collectAsState()
+            val settings by settingsStore.settings.collectAsState()
+            val context = LocalContext.current
+            var route by remember { mutableStateOf<Route>(Route.Tab(MainTab.LIBRARY)) }
+            var statusMessage by remember { mutableStateOf<String?>(null) }
+
+            val importJsonLauncher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.OpenDocument(),
+            ) { uri ->
+                if (uri == null) return@rememberLauncherForActivityResult
+                val text = runCatching {
+                    context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                }.getOrNull()
+                if (text == null) {
+                    statusMessage = "读取文件失败"
+                    return@rememberLauncherForActivityResult
+                }
+                libraryStore.importLegacyLibraryJson(text)
+                    .onSuccess { count -> statusMessage = "已成功导入 $count 张卡片与复习进度" }
+                    .onFailure { statusMessage = "导入失败：不是有效的 library.json" }
+            }
+
+            fun openImportPicker() {
+                importJsonLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
+            }
+
+            val now = System.currentTimeMillis()
+            when (val r = route) {
+                is Route.Tab -> when (r.tab) {
+                    MainTab.LIBRARY -> LibraryScreen(
+                        library = library,
+                        settings = settings,
+                        now = now,
+                        onOpenDeck = { deckId -> route = Route.DeckDetail(deckId) },
+                        onStartStudy = { deckId -> route = Route.Study(deckId) },
+                        onSelectTab = { tab -> route = Route.Tab(tab) },
+                        onImportLegacy = { openImportPicker() },
+                    )
+                    MainTab.TODAY -> TodayScreen(
+                        library = library,
+                        settings = settings,
+                        now = now,
+                        onSelectTab = { tab -> route = Route.Tab(tab) },
+                    )
+                    MainTab.SETTINGS -> SettingsScreen(
+                        settings = settings,
+                        statusMessage = statusMessage,
+                        onUpdateSettings = { settingsStore.update(it) },
+                        onImportLegacyJson = { openImportPicker() },
+                        onSelectTab = { tab -> route = Route.Tab(tab) },
+                    )
+                }
+
+                is Route.DeckDetail -> {
+                    val deck = library.deck(r.deckId)
+                    if (deck == null) {
+                        route = Route.Tab(MainTab.LIBRARY)
+                    } else {
+                        DeckScreen(
+                            deck = deck,
+                            library = library,
+                            settings = settings,
+                            now = now,
+                            onBack = { route = Route.Tab(MainTab.LIBRARY) },
+                            onStartStudy = { route = Route.Study(deck.id) },
+                            onStartSpellingPractice = { route = Route.Study(deck.id, spellingOnly = true) },
+                            onToggleSpell = {
+                                libraryStore.update { lib ->
+                                    lib.copy(decks = lib.decks.map {
+                                        if (it.id == deck.id) it.copy(spellEnabled = !it.spellEnabled, spellChangedAt = System.currentTimeMillis()) else it
+                                    })
+                                }
+                            },
+                            onChangeDailyLimit = { limit ->
+                                settingsStore.update { s ->
+                                    s.copy(dailyNewLimitsByDeck = s.dailyNewLimitsByDeck + (deck.id to limit))
+                                }
+                            },
+                        )
+                    }
+                }
+
+                is Route.Study -> {
+                    val deck = library.deck(r.deckId)
+                    StudyScreen(
+                        deckId = r.deckId,
+                        deckName = deck?.name ?: "学习",
+                        spellingOnly = r.spellingOnly,
+                        library = library,
+                        settings = settings,
+                        onUpdateLibrary = { libraryStore.update(it) },
+                        onRegisterKeyHandler = { studyKeys = it },
+                        onExit = { route = Route.Tab(MainTab.LIBRARY) },
+                    )
+                }
+            }
         }
     }
-}
 
-@Composable
-private fun InkMemoShell(deckCount: Int) {
-    val ink = Color(0xFF111111)
-    val paper = Color(0xFFF6F5F0)
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(paper),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text("墨记 InkMemo", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = ink)
-            Text("S4 · E-INK", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = ink)
+    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
+        val keys = studyKeys
+        if (keys != null) {
+            when (keyCode) {
+                KeyEvent.KEYCODE_VOLUME_DOWN -> {
+                    keys.onPrimary()
+                    return true
+                }
+                KeyEvent.KEYCODE_VOLUME_UP -> {
+                    keys.onAgain()
+                    return true
+                }
+            }
         }
-        HorizontalDivider(thickness = 2.dp, color = ink)
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .padding(20.dp),
-            verticalArrangement = Arrangement.Center,
-        ) {
-            Text(
-                text = "墨记",
-                fontFamily = FontFamily.Serif,
-                fontSize = 34.sp,
-                fontWeight = FontWeight.Black,
-                color = ink,
-            )
-            Spacer(Modifier.height(10.dp))
-            Text(
-                text = "KMP 共享内核已就绪（当前牌组：$deckCount）。",
-                fontSize = 14.sp,
-                color = ink,
-            )
-            Spacer(Modifier.height(14.dp))
-            Text(
-                text = "Style A+D · 零动画 · 高对比纯黑白",
-                fontSize = 12.sp,
-                color = ink,
-                modifier = Modifier
-                    .border(1.5.dp, ink)
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
-            )
-        }
+        return super.onKeyDown(keyCode, event)
     }
-}
-
-@Preview(showBackground = true, widthDp = 360, heightDp = 640, name = "S4 E-Ink")
-@Composable
-private fun InkMemoShellPreview() {
-    InkMemoShell(deckCount = 3)
 }
