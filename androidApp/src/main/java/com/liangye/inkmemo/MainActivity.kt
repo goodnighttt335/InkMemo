@@ -26,15 +26,18 @@ import com.liangye.inkmemo.ui.EinkWindow
 import com.liangye.inkmemo.ui.LibraryScreen
 import com.liangye.inkmemo.ui.MainTab
 import com.liangye.inkmemo.ui.SettingsScreen
+import com.liangye.inkmemo.ui.StarredScreen
 import com.liangye.inkmemo.ui.StudyKeyCallbacks
 import com.liangye.inkmemo.ui.StudyScreen
 import com.liangye.inkmemo.ui.TodayScreen
+import com.liangye.inkmemo.ui.WebDavScreen
 import com.liangye.inkmemo.ui.rememberImportPicker
 
 private sealed interface Route {
     data class Tab(val tab: MainTab) : Route
     data class Browse(val mode: CardBrowseMode) : Route
     data class DeckDetail(val deckId: String, val back: Route = Tab(MainTab.LIBRARY)) : Route
+    data class WebDav(val back: Route = Tab(MainTab.SETTINGS)) : Route
     data class Study(
         val deckId: String?,
         val spellingOnly: Boolean = false,
@@ -84,11 +87,15 @@ class MainActivity : ComponentActivity() {
                             onStartStudy = { deckId -> route = Route.Study(deckId) },
                             onSelectTab = { tab -> route = Route.Tab(tab) },
                             onImport = { pickImport(false) },
-                            onSync = model::sync,
+                            onSync = model::syncLibrary,
                             onUpdateLibrary = { libraryStore.update(it) },
                             syncBusy = syncStatus.busy,
                             syncMessage = syncStatus.message,
                             statusMessage = statusMessage,
+                            onDismissToast = {
+                                model.clearSyncStatus()
+                                statusMessage = null
+                            },
                             onExportSelection = model::exportSelection,
                             exportStatus = exportStatus,
                         )
@@ -99,20 +106,39 @@ class MainActivity : ComponentActivity() {
                             onUpdateLibrary = updateLibrary,
                             onSelectTab = { tab -> route = Route.Tab(tab) },
                         )
+                        MainTab.STARRED -> StarredScreen(
+                            library = library,
+                            settings = settings,
+                            onUpdateLibrary = updateLibrary,
+                            onPracticeStarred = { route = Route.Study(null, practiceFilters = setOf(PracticeFilter.STARRED), back = r) },
+                            onSelectTab = { tab -> route = Route.Tab(tab) },
+                        )
                         MainTab.SETTINGS -> SettingsScreen(
                             settings = settings,
                             webDavConfig = webDavConfig,
                             statusMessage = statusMessage,
                             onUpdateSettings = { settingsStore.update(it) },
-                            onSaveWebDavConfig = model::saveSyncConfig,
-                            onSync = model::sync,
-                            syncBusy = syncStatus.busy,
-                            syncMessage = syncStatus.message,
+                            onOpenWebDav = { route = Route.WebDav() },
                             onImport = { pickImport(false) },
                             onExportBackup = model::exportBackup,
                             backupBusy = backupStatus.busy,
                             backupMessage = backupStatus.message,
                             onSelectTab = { tab -> route = Route.Tab(tab) },
+                        )
+                    }
+
+                    is Route.WebDav -> {
+                        BackHandler { route = r.back }
+                        WebDavScreen(
+                            settings = settings,
+                            webDavConfig = webDavConfig,
+                            syncBusy = syncStatus.busy,
+                            syncMessage = syncStatus.message,
+                            onBack = { route = r.back },
+                            onSaveWebDavConfig = model::saveSyncConfig,
+                            onSyncLibrary = model::syncLibrary,
+                            onSyncAudio = model::syncAudio,
+                            onClearSyncStatus = model::clearSyncStatus,
                         )
                     }
 

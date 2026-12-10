@@ -3,6 +3,7 @@ package com.liangye.inkmemo.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -94,6 +95,7 @@ internal fun LibraryScreen(
     syncBusy: Boolean = false,
     syncMessage: String? = null,
     statusMessage: String? = null,
+    onDismissToast: () -> Unit = {},
     onExportSelection: (String, LibraryExport) -> Unit = { _, _ -> },
     exportStatus: OperationStatus = OperationStatus(),
 ) {
@@ -126,7 +128,7 @@ internal fun LibraryScreen(
             title = "墨记 InkMemo",
             bg = bg,
             right = {
-                EinkActionChip(label = if (syncBusy) "同步中…" else "同步", enabled = !syncBusy, onClick = onSync)
+                EinkActionChip(label = if (syncBusy) "同步中…" else "同步词库", enabled = !syncBusy, onClick = onSync)
             },
         )
 
@@ -137,21 +139,6 @@ internal fun LibraryScreen(
             CardBrowseMode.entries.forEach { mode ->
                 EinkActionChip(mode.title) { onBrowse(mode) }
             }
-        }
-
-        if (syncMessage != null || statusMessage != null || exportStatus.message != null) {
-            Text(
-                listOfNotNull(syncMessage, statusMessage, exportStatus.message).joinToString("\n"),
-                fontSize = EinkType.Secondary,
-                color = EinkPalette.Ink,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 4.dp)
-                    .clip(EinkShapes.SubCard)
-                    .border(1.5.dp, EinkPalette.Ink, EinkShapes.SubCard)
-                    .background(EinkPalette.PureWhite)
-                    .padding(10.dp),
-            )
         }
 
         Row(
@@ -182,11 +169,12 @@ internal fun LibraryScreen(
             )
         }
 
-        LazyColumn(
-            modifier = Modifier.weight(1f),
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
             items(rows, key = { it.id }) { row ->
                 if (row is LibraryRow.FolderRow) {
                     val closed = row.folder.id in collapsed
@@ -292,6 +280,17 @@ internal fun LibraryScreen(
                         color = EinkPalette.InkSub,
                     )
                 }
+            }
+            }
+
+            val toastMessage = listOfNotNull(syncMessage, statusMessage, exportStatus.message).joinToString("\n").takeIf { it.isNotBlank() }
+            if (toastMessage != null) {
+                EinkToast(
+                    message = toastMessage,
+                    busy = syncBusy || exportStatus.busy,
+                    onDismiss = onDismissToast,
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                )
             }
         }
 

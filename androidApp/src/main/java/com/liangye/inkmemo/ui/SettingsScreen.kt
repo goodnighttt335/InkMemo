@@ -2,6 +2,7 @@ package com.liangye.inkmemo.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,14 +15,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -29,7 +28,7 @@ import com.liangye.inkmemo.data.FontSizeOption
 import com.liangye.inkmemo.data.InkMemoSettings
 import com.liangye.inkmemo.data.WebDavConfig
 
-private enum class SettingsPanel { WEB_DAV, NEW_LIMIT, FONT }
+private enum class SettingsPanel { NEW_LIMIT, FONT }
 
 @Composable
 fun SettingsScreen(
@@ -37,10 +36,7 @@ fun SettingsScreen(
     webDavConfig: WebDavConfig,
     statusMessage: String?,
     onUpdateSettings: ((InkMemoSettings) -> InkMemoSettings) -> Unit,
-    onSaveWebDavConfig: (WebDavConfig) -> Unit,
-    onSync: () -> Unit,
-    syncBusy: Boolean = false,
-    syncMessage: String? = null,
+    onOpenWebDav: () -> Unit,
     onImport: () -> Unit,
     onExportBackup: () -> Unit,
     backupBusy: Boolean = false,
@@ -49,10 +45,9 @@ fun SettingsScreen(
 ) {
     val bg = EinkPalette.background(settings.pureWhiteBg)
     var panel by rememberSaveable { mutableStateOf<SettingsPanel?>(null) }
-    var configError by remember { mutableStateOf<String?>(null) }
+    var confirmExport by rememberSaveable { mutableStateOf(false) }
     fun closePanel() {
         panel = null
-        configError = null
     }
 
     Column(Modifier.fillMaxSize().background(bg)) {
@@ -105,17 +100,8 @@ fun SettingsScreen(
                 EinkDashedDivider()
                 SettingsRow(
                     title = "WebDAV 云同步",
-                    value = if (webDavConfig.isConfigured) "坚果云 · 已配置" else "未配置 →",
-                    action = if (webDavConfig.isConfigured) {
-                        {
-                            EinkActionChip(
-                                label = if (syncBusy) "同步中…" else "同步",
-                                enabled = !syncBusy,
-                                onClick = onSync,
-                            )
-                        }
-                    } else null,
-                    onClick = { panel = SettingsPanel.WEB_DAV },
+                    value = if (webDavConfig.isConfigured) "坚果云 · 已配置 →" else "未配置 →",
+                    onClick = onOpenWebDav,
                 )
             }
 
@@ -130,31 +116,29 @@ fun SettingsScreen(
                     "导出完整备份",
                     if (backupBusy) "导出中…" else "ZIP →",
                     enabled = !backupBusy,
-                    onClick = onExportBackup,
+                    onClick = { confirmExport = true },
                 )
             }
 
-            listOfNotNull(backupMessage, syncMessage, statusMessage).forEach {
+            listOfNotNull(backupMessage, statusMessage).forEach {
                 Text(it, fontSize = EinkType.Secondary, color = EinkPalette.Ink, modifier = Modifier.padding(horizontal = 4.dp))
             }
         }
         EinkBottomNav(current = MainTab.SETTINGS, bg = bg, onSelect = onSelectTab)
     }
 
+    if (confirmExport) {
+        EinkConfirmDialog(
+            title = "导出完整备份",
+            body = "将打包导出全部词库、学习进度与设置到 ZIP 备份文件，确定继续吗？",
+            confirmLabel = "确认导出",
+            bg = bg,
+            onConfirm = onExportBackup,
+            onDismiss = { confirmExport = false },
+        )
+    }
+
     when (panel) {
-        SettingsPanel.WEB_DAV -> EinkDialog("坚果云 WebDAV", bg, ::closePanel) {
-            WebDavForm(
-                config = webDavConfig,
-                syncBusy = syncBusy,
-                error = configError,
-                onSave = {
-                    runCatching { onSaveWebDavConfig(it) }
-                        .onSuccess { closePanel() }
-                        .onFailure { error -> configError = error.message ?: "无法保存同步配置" }
-                },
-                onDismiss = ::closePanel,
-            )
-        }
         SettingsPanel.NEW_LIMIT -> EinkDialog("默认每日新卡目标", bg, ::closePanel) {
             var draft by rememberSaveable { mutableStateOf(settings.dailyNewLimit.toString()) }
             val limit = draft.toIntOrNull()
@@ -223,35 +207,6 @@ private fun SettingsRow(
     }
 }
 
-@Composable
-private fun WebDavForm(
-    config: WebDavConfig,
-    syncBusy: Boolean,
-    error: String?,
-    onSave: (WebDavConfig) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    var server by remember { mutableStateOf(config.serverUrl) }
-    var username by remember { mutableStateOf(config.username) }
-    var password by remember { mutableStateOf(config.password) }
-    var folder by remember { mutableStateOf(config.remoteFolder) }
-
-    EinkInput("服务器地址", server, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false)) { server = it }
-    EinkInput("账号", username, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, autoCorrectEnabled = false)) { username = it }
-    EinkInput(
-        "第三方应用密码",
-        password,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-        visualTransformation = PasswordVisualTransformation(),
-    ) { password = it }
-    EinkInput("远端目录", folder) { folder = it }
-    error?.let { Text(it, fontSize = EinkType.Secondary, color = EinkPalette.Ink) }
-    EinkBlockButton("保存同步配置", solid = true, enabled = !syncBusy) {
-        onSave(WebDavConfig(server, username, password, folder))
-    }
-    EinkBlockButton("取消", onClick = onDismiss)
-}
-
 private fun stateLabel(enabled: Boolean) = if (enabled) "已开启" else "已关闭"
 private fun limitLabel(limit: Int) = if (limit == 0) "不限" else "$limit 张"
 
@@ -263,8 +218,7 @@ private fun SettingsScreenPreview() {
         webDavConfig = WebDavConfig(),
         statusMessage = null,
         onUpdateSettings = {},
-        onSaveWebDavConfig = {},
-        onSync = {},
+        onOpenWebDav = {},
         onImport = {},
         onExportBackup = {},
         onSelectTab = {},

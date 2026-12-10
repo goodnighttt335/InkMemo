@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -22,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -100,34 +101,20 @@ fun TodayScreen(
                 Text(if (showLearned) "今天还没有新学卡片" else "今天还没有复习卡片", fontSize = EinkType.Secondary, color = EinkPalette.InkMuted)
             }
         } else {
-            Box(modifier = Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 4.dp)) {
-                EinkIndexCard(borderWidth = 1.5.dp) {
-                    LazyColumn(modifier = Modifier.fillMaxWidth()) {
-                        itemsIndexed(list, key = { _, c -> c.id }) { idx, card ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .einkClickable { reviewId = card.id }
-                                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    text = RichText.plain(card.front),
-                                    fontSize = EinkType.Body,
-                                    fontWeight = FontWeight.Bold,
-                                    color = EinkPalette.Ink,
-                                )
-                                Text(
-                                    text = RichText.plain(card.back).lineSequence().firstOrNull().orEmpty(),
-                                    fontSize = EinkType.Secondary,
-                                    color = EinkPalette.InkMuted,
-                                    maxLines = 1,
-                                )
-                            }
-                            if (idx < list.lastIndex) EinkDashedDivider()
-                        }
-                    }
+            LazyColumn(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                items(list, key = { it.id }) { card ->
+                    FlatWordCard(
+                        title = RichText.plain(card.front),
+                        subtitle = RichText.plain(card.back).lineSequence().firstOrNull().orEmpty(),
+                        onPlay = { playback?.play(card, reportUnavailable = true) },
+                        onClick = { reviewId = card.id },
+                    )
                 }
             }
         }

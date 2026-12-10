@@ -3,10 +3,16 @@ package com.liangye.inkmemo.ui
 import android.view.WindowManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -16,9 +22,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.contentDescription
@@ -40,16 +49,87 @@ internal fun EinkDialog(title: String, bg: Color, onDismiss: () -> Unit, content
             window?.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
             window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         }
-        Column(
-            modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth(0.92f)
-                .clip(EinkShapes.Card)
-                .background(EinkPalette.PureWhite).border(2.dp, EinkPalette.Ink, EinkShapes.Card)
-                .verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color(0xD9FFFFFF))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onDismiss,
+                ),
+            contentAlignment = Alignment.Center,
         ) {
-            Text(title, fontSize = EinkType.Title, fontWeight = FontWeight.ExtraBold, color = EinkPalette.Ink)
-            EinkDashedDivider()
-            content()
+            Box(
+                modifier = Modifier
+                    .widthIn(max = 460.dp)
+                    .fillMaxWidth(0.9f),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .offset(x = 5.dp, y = 6.dp)
+                        .background(EinkPalette.Ink),
+                )
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(EinkPalette.PureWhite, RectangleShape)
+                        .border(3.dp, EinkPalette.Ink, RectangleShape)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = {},
+                        )
+                        .verticalScroll(rememberScrollState())
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Text(title, fontSize = EinkType.Title, fontWeight = FontWeight.ExtraBold, color = EinkPalette.Ink)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 2.dp)
+                            .border(1.dp, EinkPalette.Ink),
+                    )
+                    content()
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun EinkConfirmDialog(
+    title: String,
+    body: String,
+    confirmLabel: String = "确认",
+    cancelLabel: String = "取消",
+    bg: Color = EinkPalette.PureWhite,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    EinkDialog(title = title, bg = bg, onDismiss = onDismiss) {
+        Text(body, fontSize = EinkType.Body, color = EinkPalette.Ink)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            EinkBlockButton(
+                text = cancelLabel,
+                solid = false,
+                modifier = Modifier.weight(1f),
+                onClick = onDismiss,
+            )
+            EinkBlockButton(
+                text = confirmLabel,
+                solid = true,
+                modifier = Modifier.weight(1f),
+                onClick = {
+                    onDismiss()
+                    onConfirm()
+                },
+            )
         }
     }
 }
