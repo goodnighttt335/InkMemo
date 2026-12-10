@@ -11,12 +11,14 @@
 核心业务逻辑（FSRS-6、学习顺序队列、双轨默写状态机、词库解析、同步编解码与合并）MUST 集中维护在 `shared/` 模块，作为唯一事实来源，不在各端 UI 层重复实现调度或合并算法。
 
 - 当前状态：已搭建 KMP 工程骨架（`shared` + `androidApp`），并将原 `Cards` 的 14 个核心 Kotlin 文件抽离为纯 `commonMain` 代码（通过 `Platform.kt` / `Platform.jvm.kt` 提供 `expect/actual` 平台能力）；`shared:jvmTest` 与 `androidApp:assembleDebug` 已跑通。
-- 后续构建阶段（规划中）：按需新增 `desktopApp`（Compose Desktop）与 `iosApp`（SwiftUI / `XCFramework`）编译目标。
+- 后续构建阶段（规划中）：
+  - **二期桌面端（Windows + macOS）**：`shared` 启用 `js()` 编译目标，为 Electron（React/TS）提供内核包，一套桌面端同时打包 Windows 与 macOS。
+  - **三期移动端（iOS）**：`shared` 编译为 `XCFramework`，外层使用原生 SwiftUI 界面（通过 GitHub Actions 云端打包）。
 
 ### Requirement: 各端原生外壳职责划分
 
 - **Android 墨水屏端（S4 主力，一期重点）**：使用原生 Kotlin + Jetpack Compose，负责墨水屏零动画渲染、EPD 刷屏策略（后续可扩展厂商 SDK）、物理按键映射、本地录音播放与离线 TTS。
-- **Windows 桌面端（规划中）**：使用 Compose Desktop 复用共享内核与核心组件，提供词库工坊（拖拽导入、批量编辑）与键盘高速刷词。
+- **Windows / macOS 桌面端（规划中）**：优先采用 Electron + React（通过 KMP JS 直接调用 `shared` 内核），提供词库工坊（拖拽导入、批量编辑）与键盘高速刷词，一套代码出双端安装包。
 - **iOS 端（规划中）**：共享 `shared` 编译出的 `XCFramework` 内核，外层使用原生 SwiftUI 保持 iOS 手感。
 
 ### Requirement: 包名与目录边界
