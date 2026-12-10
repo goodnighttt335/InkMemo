@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>墨记 InkMemo · 9 款 App Icon 候选方案</title>
+<style>
+  :root {
+    --bg: #ecebe6;
+    --paper: #f6f5f0;
+    --pure: #ffffff;
+    --ink: #000000;
+    --sub: #333333;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 28px 20px 60px;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Segoe UI", sans-serif;
+  }
+  .header {
+    max-width: 1120px;
+    margin: 0 auto 24px;
+    border-bottom: 2px solid var(--ink);
+    padding-bottom: 14px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 12px;
+  }
+  .header h1 { margin: 0 0 4px; font-size: 22px; font-weight: 900; }
+  .header p { margin: 0; font-size: 13px; color: var(--sub); }
+  .grid {
+    max-width: 1120px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(280px, 1fr));
+    gap: 20px;
+  }
+  @media (max-width: 920px) {
+    .grid { grid-template-columns: repeat(2, 1fr); }
+  }
+  @media (max-width: 600px) {
+    .grid { grid-template-columns: 1fr; }
+  }
+  .card {
+    background: var(--pure);
+    border: 2px solid var(--ink);
+    border-radius: 14px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    cursor: pointer;
+  }
+  .card.selected {
+    box-shadow: 4px 4px 0 var(--ink);
+    background: var(--paper);
+  }
+  .card-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1.5px dashed var(--ink);
+    padding-bottom: 8px;
+  }
+  .num {
+    display: inline-block;
+    border: 1.5px solid var(--ink);
+    border-radius: 999px;
+    padding: 2px 10px;
+    font-size: 11.5px;
+    font-weight: 800;
+  }
+  .card.selected .num {
+    background: var(--ink);
+    color: var(--pure);
+  }
+  .stage {
+    display: flex;
+    align-items: center;
+    justify-content: space-around;
+    padding: 14px 8px;
+    background: var(--paper);
+    border: 1.5px solid var(--ink);
+    border-radius: 10px;
+  }
+  .icon-lg {
+    width: 108px;
+    height: 108px;
+    border-radius: 22px;
+    overflow: hidden;
+    border: 1.5px solid var(--ink);
+    background: var(--pure);
+  }
+  .mini-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+  }
+  .icon-sm {
+    width: 48px;
+    height: 48px;
+    border-radius: 11px;
+    overflow: hidden;
+    border: 1.5px solid var(--ink);
+    background: var(--pure);
+  }
+  .mini-label {
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--sub);
+  }
+  .title { font-size: 15.5px; font-weight: 800; margin: 0; }
+  .desc { font-size: 12.5px; color: var(--sub); margin: 0; line-height: 1.55; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div>
+    <h1>墨记 InkMemo · 9 款 App Icon 候选方案</h1>
+    <p>纯黑白高对比矢量设计（同时适配 S4 墨水屏桌面、Android Adaptive Icon、Windows .ico 与 iOS）。点击卡片可高亮对比，告诉我编号即可直接生成全套应用图标。</p>
+  </div>
+  <div id="pickedInfo" style="font-size:13px; font-weight:800;">当前未选择（点击任意卡片选中）</div>
+</div>
+
+<div class="grid">
+  <!-- 01 -->
+  <div class="card" onclick="pick(this, '01 · 打孔索引卡')">
+    <div class="card-head"><span class="num">01</span><span style="font-size:11.5px; font-weight:700;">Style B 本命</span></div>
+    <div class="stage">
+      <div class="icon-lg">
+        <svg viewBox="0 0 120 120" width="100%" height="100%">
+          <rect width="120" height="120" fill="#FFFFFF"/>
+          <rect x="18" y="18" width="84" height="84" rx="14" fill="#FFFFFF" stroke="#000000" stroke-width="6"/>
+          <circle cx="34" cy="34" r="5" fill="none" stroke="#000000" stroke-width="4"/>
+          <line x1="22" y1="48" x2="98" y2="48" stroke="#000000" stroke-width="4" stroke-dasharray="6 5"/>
+          <line x1="34" y1="66" x2="86" y2="66" stroke="#000000" stroke-width="7" stroke-linecap="round"/>
+          <line x1="34" y1="82" x2="68" y2="82" stroke="#000000" stroke-width="7" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div class="mini-col">
+        <div class="icon-sm">
+          <svg viewBox="0 0 120 120" width="100%" height="100%">
+            <rect width="120" height="120" fill="#FFFFFF"/>
+            <rect x="18" y="18" width="84" height="84" rx="14" fill="#FFFFFF" stroke="#000000" stroke-width="6"/>
+            <circle cx="34" cy="34" r="5" fill="none" stroke="#000000" stroke-width="4"/>
+            <line x1="22" y1="48" x2="98" y2="48" stroke="#000000" stroke-width="4" stroke-dasharray="6 5"/>
+            <line x1="34" y1="66" x2="86" y2="66" stroke="#000000" stroke-width="7" stroke-linecap="round"/>
+            <line x1="34" y1="82" x2="68" y2="82" stroke="#000000" stroke-width="7" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <span class="mini-label">墨记</span>
+      </div>
+    </div>
+    <h3 class="title">01 · 打孔索引卡</h3>
+    <p class="desc">与你选定的 Style B 界面 100% 呼应：圆角卡框 + 左上打孔 + 虚线装订 + 两条词条线，S4 桌面辨识度极稳。</p>
+  </div>
+
+  <!-- 02 -->
+  <div class="card" onclick="pick(this, '02 · 叠卡书签')">
+    <div class="card-head"><span class="num">02</span><span style="font-size:11.5px; font-weight:700;">立体叠卡</span></div>
+    <div class="stage">
+      <div class="icon-lg">
+        <svg viewBox="0 0 120 120" width="100%" height="100%">
+          <rect width="120" height="120" fill="#FFFFFF"/>
+          <rect x="30" y="18" width="70" height="72" rx="12" fill="#000000"/>
+          <rect x="20" y="30" width="70" height="72" rx="12" fill="#FFFFFF" stroke="#000000" stroke-width="6"/>
+          <circle cx="36" cy="46" r="5" fill="#000000"/>
+          <line x1="35" y1="66" x2="75" y2="66" stroke="#000000" stroke-width="7" stroke-linecap="round"/>
+          <line x1="35" y1="81" x2="60" y2="81" stroke="#000000" stroke-width="7" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div class="mini-col">
+        <div class="icon-sm">
+          <svg viewBox="0 0 120 120" width="100%" height="100%">
+            <rect width="120" height="120" fill="#FFFFFF"/>
+            <rect x="30" y="18" width="70" height="72" rx="12" fill="#000000"/>
+            <rect x="20" y="30" width="70" height="72" rx="12" fill="#FFFFFF" stroke="#000000" stroke-width="6"/>
+            <circle cx="36" cy="46" r="5" fill="#000000"/>
+            <line x1="35" y1="66" x2="75" y2="66" stroke="#000000" stroke-width="7" stroke-linecap="round"/>
+            <line x1="35" y1="81" x2="60" y2="81" stroke="#000000" stroke-width="7" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <span class="mini-label">墨记</span>
+      </div>
+    </div>
+    <h3 class="title">02 · 叠卡翻阅</h3>
+    <p class="desc">后卡纯黑衬底 + 前卡白底黑框，黑白强反差直接做出“一叠单词卡”的层次感，小尺寸也非常锐利。</p>
+  </div>
+
+  <!-- 03 -->
+  <div class="card" onclick="pick(this, '03 · 墨印方章')">
+    <div class="card-head"><span class="num">03</span><span style="font-size:11.5px; font-weight:700;">东方印章</span></div>
+    <div class="stage">
+      <div class="icon-lg">
+        <svg viewBox="0 0 120 120" width="100%" height="100%">
+          <rect width="120" height="120" fill="#000000"/>
+          <rect x="16" y="16" width="88" height="88" rx="16" fill="none" stroke="#FFFFFF" stroke-width="5"/>
+          <text x="60" y="79" text-anchor="middle" fill="#FFFFFF" font-size="60" font-weight="900" font-family="Noto Serif SC, Songti SC, SimSun, serif">墨</text>
+        </svg>
+      </div>
+      <div class="mini-col">
+        <div class="icon-sm">
+          <svg viewBox="0 0 120 120" width="100%" height="100%">
+            <rect width="120" height="120" fill="#000000"/>
+            <rect x="16" y="16" width="88" height="88" rx="16" fill="none" stroke="#FFFFFF" stroke-width="5"/>
+            <text x="60" y="79" text-anchor="middle" fill="#FFFFFF" font-size="60" font-weight="900" font-family="Noto Serif SC, Songti SC, SimSun, serif">墨</text>
+          </svg>
+        </div>
+        <span class="mini-label">墨记</span>
+      </div>
+    </div>
+    <h3 class="title">03 · 墨印方章</h3>
+    <p class="desc">纯黑底反白宋体「墨」字，像一枚落款印章；放在任何桌面里一眼就能认出来，很有中文独立工具的气质。</p>
+  </div>
+
+  <!-- 04 -->
+  <div class="card" onclick="pick(this, '04 · 墨笔词笺')">
+    <div class="card-head"><span class="num">04</span><span style="font-size:11.5px; font-weight:700;">书写默写</span></div>
+    <div class="stage">
+      <div class="icon-lg">
+        <svg viewBox="0 0 120 120" width="100%" height="100%">
+          <rect width="120" height="120" fill="#FFFFFF"/>
+          <rect x="20" y="18" width="80" height="84" rx="14" fill="none" stroke="#000000" stroke-width="6"/>
+          <path d="M60 32 L78 62 L66 86 L54 86 L42 62 Z" fill="#000000"/>
+          <line x1="60" y1="32" x2="60" y2="58" stroke="#FFFFFF" stroke-width="4.5" stroke-linecap="round"/>
+          <circle cx="60" cy="61" r="4.5" fill="#FFFFFF"/>
+        </svg>
+      </div>
+      <div class="mini-col">
+        <div class="icon-sm">
+          <svg viewBox="0 0 120 120" width="100%" height="100%">
+            <rect width="120" height="120" fill="#FFFFFF"/>
+            <rect x="20" y="18" width="80" height="84" rx="14" fill="none" stroke="#000000" stroke-width="6"/>
+            <path d="M60 32 L78 62 L66 86 L54 86 L42 62 Z" fill="#000000"/>
+            <line x1="60" y1="32" x2="60" y2="58" stroke="#FFFFFF" stroke-width="4.5" stroke-linecap="round"/>
+            <circle cx="60" cy="61" r="4.5" fill="#FFFFFF"/>
+          </svg>
+        </div>
+        <span class="mini-label">墨记</span>
+      </div>
+    </div>
+    <h3 class="title">04 · 墨笔词笺</h3>
+    <p class="desc">圆角卡片正中嵌入一枚极简钢笔尖，直接点题「墨记」的书写感与双轨默写特色。</p>
+  </div>
+
+  <!-- 05 -->
+  <div class="card" onclick="pick(this, '05 · 折角素笺')">
+    <div class="card-head"><span class="num">05</span><span style="font-size:11.5px; font-weight:700;">极简耐看</span></div>
+    <div class="stage">
+      <div class="icon-lg">
+        <svg viewBox="0 0 120 120" width="100%" height="100%">
+          <rect width="120" height="120" fill="#FFFFFF"/>
+          <path d="M24 18 H74 L96 40 V102 H24 Z" fill="#FFFFFF" stroke="#000000" stroke-width="6" stroke-linejoin="round"/>
+          <path d="M74 18 V40 H96" fill="none" stroke="#000000" stroke-width="6" stroke-linejoin="round"/>
+          <circle cx="40" cy="36" r="5" fill="#000000"/>
+          <line x1="38" y1="62" x2="82" y2="62" stroke="#000000" stroke-width="6.5" stroke-linecap="round"/>
+          <line x1="38" y1="79" x2="68" y2="79" stroke="#000000" stroke-width="6.5" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div class="mini-col">
+        <div class="icon-sm">
+          <svg viewBox="0 0 120 120" width="100%" height="100%">
+            <rect width="120" height="120" fill="#FFFFFF"/>
+            <path d="M24 18 H74 L96 40 V102 H24 Z" fill="#FFFFFF" stroke="#000000" stroke-width="6" stroke-linejoin="round"/>
+            <path d="M74 18 V40 H96" fill="none" stroke="#000000" stroke-width="6" stroke-linejoin="round"/>
+            <circle cx="40" cy="36" r="5" fill="#000000"/>
+            <line x1="38" y1="62" x2="82" y2="62" stroke="#000000" stroke-width="6.5" stroke-linecap="round"/>
+            <line x1="38" y1="79" x2="68" y2="79" stroke="#000000" stroke-width="6.5" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <span class="mini-label">墨记</span>
+      </div>
+    </div>
+    <h3 class="title">05 · 折角素笺</h3>
+    <p class="desc">右上角折页纸笺 + 墨点与词条，克制耐看，无论在 iOS、macOS 还是 Windows 桌面都像成熟独立效率工具。</p>
+  </div>
+
+  <!-- 06 -->
+  <div class="card" onclick="pick(this, '06 · 墨滴记忆曲线')">
+    <div class="card-head"><span class="num">06</span><span style="font-size:11.5px; font-weight:700;">FSRS 内核</span></div>
+    <div class="stage">
+      <div class="icon-lg">
+        <svg viewBox="0 0 120 120" width="100%" height="100%">
+          <rect width="120" height="120" fill="#FFFFFF"/>
+          <path d="M60 16 C60 16 94 52 94 74 C94 92 79 104 60 104 C41 104 26 92 26 74 C26 52 60 16 60 16 Z" fill="#000000"/>
+          <path d="M40 78 L52 66 L61 73 L78 52" fill="none" stroke="#FFFFFF" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="78" cy="52" r="4" fill="#FFFFFF"/>
+        </svg>
+      </div>
+      <div class="mini-col">
+        <div class="icon-sm">
+          <svg viewBox="0 0 120 120" width="100%" height="100%">
+            <rect width="120" height="120" fill="#FFFFFF"/>
+            <path d="M60 16 C60 16 94 52 94 74 C94 92 79 104 60 104 C41 104 26 92 26 74 C26 52 60 16 60 16 Z" fill="#000000"/>
+            <path d="M40 78 L52 66 L61 73 L78 52" fill="none" stroke="#FFFFFF" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="78" cy="52" r="4" fill="#FFFFFF"/>
+          </svg>
+        </div>
+        <span class="mini-label">墨记</span>
+      </div>
+    </div>
+    <h3 class="title">06 · 墨滴记忆曲线</h3>
+    <p class="desc">一滴纯黑浓墨里藏着一条上升的记忆曲线，一眼传达「墨水 + 科学记忆」双重含义。</p>
+  </div>
+
+  <!-- 07 -->
+  <div class="card" onclick="pick(this, '07 · 双轨分栏卡')">
+    <div class="card-head"><span class="num">07</span><span style="font-size:11.5px; font-weight:700;">认词+默写</span></div>
+    <div class="stage">
+      <div class="icon-lg">
+        <svg viewBox="0 0 120 120" width="100%" height="100%">
+          <rect width="120" height="120" fill="#FFFFFF"/>
+          <rect x="18" y="18" width="84" height="84" rx="14" fill="#FFFFFF" stroke="#000000" stroke-width="6"/>
+          <path d="M18 32 A14 14 0 0 1 32 18 H88 A14 14 0 0 1 102 32 V56 H18 Z" fill="#000000"/>
+          <line x1="36" y1="38" x2="84" y2="38" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round"/>
+          <rect x="31" y="70" width="16" height="16" rx="3" fill="none" stroke="#000000" stroke-width="4.5"/>
+          <rect x="52" y="70" width="16" height="16" rx="3" fill="none" stroke="#000000" stroke-width="4.5"/>
+          <rect x="73" y="70" width="16" height="16" rx="3" fill="#000000"/>
+        </svg>
+      </div>
+      <div class="mini-col">
+        <div class="icon-sm">
+          <svg viewBox="0 0 120 120" width="100%" height="100%">
+            <rect width="120" height="120" fill="#FFFFFF"/>
+            <rect x="18" y="18" width="84" height="84" rx="14" fill="#FFFFFF" stroke="#000000" stroke-width="6"/>
+            <path d="M18 32 A14 14 0 0 1 32 18 H88 A14 14 0 0 1 102 32 V56 H18 Z" fill="#000000"/>
+            <line x1="36" y1="38" x2="84" y2="38" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round"/>
+            <rect x="31" y="70" width="16" height="16" rx="3" fill="none" stroke="#000000" stroke-width="4.5"/>
+            <rect x="52" y="70" width="16" height="16" rx="3" fill="none" stroke="#000000" stroke-width="4.5"/>
+            <rect x="73" y="70" width="16" height="16" rx="3" fill="#000000"/>
+          </svg>
+        </div>
+        <span class="mini-label">墨记</span>
+      </div>
+    </div>
+    <h3 class="title">07 · 双轨分栏卡</h3>
+    <p class="desc">上半部分代表「认词」，下半部分是三个「拼写格」，把墨记独有的双轨复习抽象成极简图形。</p>
+  </div>
+
+  <!-- 08 -->
+  <div class="card" onclick="pick(this, '08 · 折卡字母 M')">
+    <div class="card-head"><span class="num">08</span><span style="font-size:11.5px; font-weight:700;">InkMemo 标识</span></div>
+    <div class="stage">
+      <div class="icon-lg">
+        <svg viewBox="0 0 120 120" width="100%" height="100%">
+          <rect width="120" height="120" fill="#000000"/>
+          <path d="M24 90 V30 L60 66 L96 30 V90" fill="none" stroke="#FFFFFF" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="60" cy="30" r="6" fill="#FFFFFF"/>
+        </svg>
+      </div>
+      <div class="mini-col">
+        <div class="icon-sm">
+          <svg viewBox="0 0 120 120" width="100%" height="100%">
+            <rect width="120" height="120" fill="#000000"/>
+            <path d="M24 90 V30 L60 66 L96 30 V90" fill="none" stroke="#FFFFFF" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="60" cy="30" r="6" fill="#FFFFFF"/>
+          </svg>
+        </div>
+        <span class="mini-label">InkMemo</span>
+      </div>
+    </div>
+    <h3 class="title">08 · 折卡字母 M</h3>
+    <p class="desc">以 InkMemo 的首字母 M（Memo）+ 顶部一粒墨点构成，极简几何感最强，适合未来全平台统一 Logo。</p>
+  </div>
+
+  <!-- 09 -->
+  <div class="card" onclick="pick(this, '09 · 良夜月笺')">
+    <div class="card-head"><span class="num">09</span><span style="font-size:11.5px; font-weight:700;">个人印记</span></div>
+    <div class="stage">
+      <div class="icon-lg">
+        <svg viewBox="0 0 120 120" width="100%" height="100%">
+          <rect width="120" height="120" fill="#FFFFFF"/>
+          <rect x="20" y="18" width="80" height="84" rx="14" fill="#000000"/>
+          <path d="M68 35 A20 20 0 1 0 85 68 A16 16 0 1 1 68 35 Z" fill="#FFFFFF"/>
+          <line x1="36" y1="82" x2="84" y2="82" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div class="mini-col">
+        <div class="icon-sm">
+          <svg viewBox="0 0 120 120" width="100%" height="100%">
+            <rect width="120" height="120" fill="#FFFFFF"/>
+            <rect x="20" y="18" width="80" height="84" rx="14" fill="#000000"/>
+            <path d="M68 35 A20 20 0 1 0 85 68 A16 16 0 1 1 68 35 Z" fill="#FFFFFF"/>
+            <line x1="36" y1="82" x2="84" y2="82" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <span class="mini-label">墨记</span>
+      </div>
+    </div>
+    <h3 class="title">09 · 良夜月笺</h3>
+    <p class="desc">黑底圆角词卡里嵌一弯纯白弦月与一条底线，既像索引卡又呼应「良夜」的个人印记。</p>
+  </div>
+</div>
+
+<script>
+  function pick(el, name) {
+    document.querySelectorAll('.card').forEach(c => c.classList.remove('selected'));
+    el.classList.add('selected');
+    document.getElementById('pickedInfo').textContent = '已选中：' + name;
+  }
+</script>
+</body>
+</html>

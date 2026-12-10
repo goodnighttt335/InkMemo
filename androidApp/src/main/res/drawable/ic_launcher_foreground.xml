@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Rounded Index Card -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M34,24 L74,24 A10,10 0 0,1 84,34 L84,74 A10,10 0 0,1 74,84 L34,84 A10,10 0 0,1 24,74 L24,34 A10,10 0 0,1 34,24 Z"
+        android:strokeWidth="4.5"
+        android:strokeColor="#000000" />
+    <!-- Punch Hole -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M36,35 m-3.5,0 a3.5,3.5 0 1,0 7,0 a3.5,3.5 0 1,0 -7,0"
+        android:strokeWidth="3"
+        android:strokeColor="#000000" />
+    <!-- Dashed Binding Line -->
+    <path
+        android:pathData="M28,46 H37 M43,46 H52 M58,46 H67 M73,46 H80"
+        android:strokeWidth="3"
+        android:strokeColor="#000000" />
+    <!-- Card Entry Lines -->
+    <path
+        android:pathData="M35,59 H73"
+        android:strokeLineCap="round"
+        android:strokeWidth="5"
+        android:strokeColor="#000000" />
+    <path
+        android:pathData="M35,71 H60"
+        android:strokeLineCap="round"
+        android:strokeWidth="5"
+        android:strokeColor="#000000" />
+</vector>
