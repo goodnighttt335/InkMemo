@@ -18,4 +18,4 @@
 | 多端架构 | [architecture.md](architecture.md) | KMP 共享内核 + Android(S4) / Windows / iOS 分层边界 |
 | 核心调度与学习闭环 | [core-scheduler.md](core-scheduler.md) | FSRS-6、学习顺序分桶、全量随机新词与双轨默写状态机 |
 | 存储、导入与同步 | [sync-storage.md](sync-storage.md) | 词库格式、音频包保护、WebDAV 增量同步与旧版 Cards 迁移 |
-| 墨水屏 UI 设计系统 | [eink-ui.md](eink-ui.md) | Style A+D 纸质辞典/文库留白规范、零残影与 S4 交互约定 |
+| 墨水屏 UI 设计系统 | [eink-ui.md](eink-ui.md) | Style B 实体索引卡、零残影与 S4 交互约定 |

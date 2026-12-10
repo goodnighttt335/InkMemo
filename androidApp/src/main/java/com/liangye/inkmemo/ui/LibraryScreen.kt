@@ -77,6 +77,7 @@ fun LibraryScreen(
     settings: InkMemoSettings,
     now: Long,
     onOpenDeck: (String) -> Unit,
+    onBrowse: (CardBrowseMode) -> Unit,
     onStartStudy: (String) -> Unit,
     onSelectTab: (MainTab) -> Unit,
     onImport: () -> Unit,
@@ -115,6 +116,15 @@ fun LibraryScreen(
                 EinkActionChip(label = if (syncBusy) "同步中…" else "同步", enabled = !syncBusy, onClick = onSync)
             },
         )
+
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            CardBrowseMode.entries.forEach { mode ->
+                EinkActionChip(mode.title) { onBrowse(mode) }
+            }
+        }
 
         if (syncMessage != null || statusMessage != null) {
             Text(
@@ -309,6 +319,7 @@ private fun LibraryScreenPreview() {
         settings = InkMemoSettings(),
         now = 1000L,
         onOpenDeck = {},
+        onBrowse = {},
         onStartStudy = {},
         onSelectTab = {},
         onImport = {},

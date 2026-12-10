@@ -1,6 +1,5 @@
 package com.liangye.inkmemo.ui
 
-import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -28,7 +27,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -36,8 +34,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -49,6 +45,7 @@ import app.kompakt.flashcards.core.Card
 import app.kompakt.flashcards.core.Fsrs
 import app.kompakt.flashcards.core.LearningSession
 import app.kompakt.flashcards.core.LibraryData
+import app.kompakt.flashcards.core.PracticeFilter
 import app.kompakt.flashcards.core.Rating
 import app.kompakt.flashcards.core.RichText
 import app.kompakt.flashcards.core.Section
@@ -61,13 +58,13 @@ import app.kompakt.flashcards.core.englishContent
 import app.kompakt.flashcards.core.insertUnlockedTask
 import app.kompakt.flashcards.core.isSpellCorrect
 import app.kompakt.flashcards.core.japaneseReading
+import app.kompakt.flashcards.core.practiceCards
 import app.kompakt.flashcards.core.sessionNewLimit
 import app.kompakt.flashcards.core.spellPrompt
 import app.kompakt.flashcards.core.studyDay
 import app.kompakt.flashcards.core.studyTasks
 import app.kompakt.flashcards.core.toggleStar
 import com.liangye.inkmemo.data.InkMemoSettings
-import com.liangye.inkmemo.data.OfflineCardPlayback
 
 data class StudyKeyCallbacks(
     val onPrimary: () -> Unit,
@@ -78,9 +75,10 @@ private enum class CardPanel { ACTIONS, NEW, EDIT }
 
 @Composable
 fun StudyScreen(
-    deckId: String,
+    deckId: String?,
     deckName: String,
     spellingOnly: Boolean,
+    practiceFilters: Set<PracticeFilter>? = null,
     library: LibraryData,
     settings: InkMemoSettings,
     onUpdateLibrary: ((LibraryData) -> LibraryData) -> Unit,
@@ -88,17 +86,22 @@ fun StudyScreen(
     onExit: () -> Unit,
 ) {
     val bg = EinkPalette.background(settings.pureWhiteBg)
-    val initialQueue = remember(deckId, spellingOnly) {
+    val scheduled = !spellingOnly && practiceFilters == null
+    val initialQueue = remember(deckId, spellingOnly, practiceFilters) {
         val now = System.currentTimeMillis()
-        val ids = setOf(deckId)
-        if (spellingOnly) {
-            library.cardsOf(deckId)
+        val ids = deckId?.let(::setOf) ?: library.decks.mapTo(HashSet()) { it.id }
+        when {
+            practiceFilters != null -> library.practiceCards(ids, practiceFilters, now)
+                .let { if (settings.shuffle) it.shuffled() else it }
+                .map { StudyTask(it.id) }
+            spellingOnly -> library.cardsOf(requireNotNull(deckId))
                 .filter { it.spellPrompt() != null }
                 .let { if (settings.shuffle) it.shuffled() else it }
                 .map { StudyTask(it.id, StudyKind.SPELLING) }
-        } else {
-            val limit = library.sessionNewLimit(studyDay(now), ids, settings::dailyNewLimitFor)
-            library.studyTasks(ids, now, limit, shuffle = settings.shuffle)
+            else -> {
+                val limit = library.sessionNewLimit(studyDay(now), ids, settings::dailyNewLimitFor)
+                library.studyTasks(ids, now, limit, shuffle = settings.shuffle)
+            }
         }
     }
 
@@ -119,17 +122,8 @@ fun StudyScreen(
     val totalInitial = remember(initialQueue) { initialQueue.size.coerceAtLeast(1) }
     val doneCount = session.section.total
     val fsrs = remember { Fsrs() }
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val preview = LocalInspectionMode.current
-    val playback = remember(context, scope, preview) {
-        if (preview) null else OfflineCardPlayback(context, scope) {
-            Toast.makeText(context, it, Toast.LENGTH_LONG).show()
-        }
-    }
-    DisposableEffect(playback) {
-        onDispose { playback?.close() }
-    }
+    val playback = rememberCardPlayback()
+    val editorDeckId = card?.deckId ?: deckId
 
     fun resetAnswer() {
         revealed = false
@@ -157,7 +151,7 @@ fun StudyScreen(
 
     when (cardPanel) {
         CardPanel.ACTIONS -> EinkDialog("管理卡片", bg, ::closeCardPanel) {
-            EinkBlockButton("新建卡片") { cardPanel = CardPanel.NEW }
+            if (editorDeckId != null) EinkBlockButton("新建卡片") { cardPanel = CardPanel.NEW }
             if (card != null) {
                 EinkBlockButton("编辑当前卡片") {
                     editingId = card.id
@@ -166,10 +160,10 @@ fun StudyScreen(
             }
             EinkBlockButton("取消", onClick = ::closeCardPanel)
         }
-        CardPanel.NEW -> CardEditor(bg, deckId, null, onUpdateLibrary, ::closeCardPanel)
+        CardPanel.NEW -> editorDeckId?.let { CardEditor(bg, it, null, onUpdateLibrary, ::closeCardPanel) }
         CardPanel.EDIT -> editingCard?.let { editing ->
             CardEditor(
-                bg, deckId, editing, onUpdateLibrary, ::closeCardPanel,
+                bg, editing.deckId, editing, onUpdateLibrary, ::closeCardPanel,
                 onEdited = {
                     playback?.stop()
                     resetAnswer()
@@ -200,7 +194,7 @@ fun StudyScreen(
         playback?.stop()
         val now = System.currentTimeMillis()
         val transition = session.recognitionRated(rating)
-        if (!spellingOnly) {
+        if (scheduled) {
             var updatedLib = library
             onUpdateLibrary { lib ->
                 val next = lib.applyStudyResult(t, transition.rating, rating, now)
@@ -244,7 +238,7 @@ fun StudyScreen(
             bg = bg,
             left = {
                 Text(
-                    text = "← 词库",
+                    text = "← 返回",
                     fontSize = EinkType.Secondary,
                     fontWeight = FontWeight.Bold,
                     color = EinkPalette.Ink,
@@ -261,7 +255,7 @@ fun StudyScreen(
                             color = EinkPalette.Ink,
                         )
                     }
-                    Text(
+                    if (editorDeckId != null) Text(
                         text = if (card == null) "+ 新建" else "⋯",
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Black,
@@ -297,7 +291,7 @@ fun StudyScreen(
                 Spacer(Modifier.height(8.dp))
                 Text(session.section.description, fontSize = EinkType.Secondary, color = EinkPalette.InkSub)
                 Spacer(Modifier.height(24.dp))
-                EinkBlockButton(text = "返回词库", solid = true, onClick = onExit)
+                EinkBlockButton(text = "返回", solid = true, onClick = onExit)
             }
             return@Column
         }
@@ -305,6 +299,7 @@ fun StudyScreen(
         val phaseLabel = when {
             task.kind == StudyKind.SPELLING && isCorrecting -> "默写纠错"
             task.kind == StudyKind.SPELLING -> "默写"
+            !scheduled -> "自由练习"
             card.review.relearning -> "重学"
             card.review.isNew -> "新词"
             else -> "复习"
@@ -384,7 +379,7 @@ fun StudyScreen(
                                     if (isCorrecting) {
                                         val res = session.spellingCorrected()
                                         val committedRating = res.rating
-                                        if (!spellingOnly && committedRating != null) {
+                                        if (scheduled && committedRating != null) {
                                             val now = System.currentTimeMillis()
                                             onUpdateLibrary { it.applyStudyResult(task, committedRating, committedRating, now) }
                                         }
@@ -395,7 +390,7 @@ fun StudyScreen(
                                     } else {
                                         val res = session.spellingPassed(spellHintUsed)
                                         val committedRating = res.rating
-                                        if (!spellingOnly && committedRating != null) {
+                                        if (scheduled && committedRating != null) {
                                             val now = System.currentTimeMillis()
                                             onUpdateLibrary { it.applyStudyResult(task, committedRating, committedRating, now) }
                                         }
@@ -431,8 +426,11 @@ fun StudyScreen(
                     val now = System.currentTimeMillis()
                     RatingBar(
                         intervals = listOf(Rating.AGAIN to "重来", Rating.HARD to "困难", Rating.GOOD to "记得", Rating.EASY to "很熟").map { (r, label) ->
-                            val preview = fsrs.next(card.review, r, now)
-                            Triple(r, label, Fsrs.formatInterval((preview.due - now).coerceAtLeast(60_000L)))
+                            val interval = if (scheduled) {
+                                val preview = fsrs.next(card.review, r, now)
+                                Fsrs.formatInterval((preview.due - now).coerceAtLeast(60_000L))
+                            } else ""
+                            Triple(r, label, interval)
                         },
                         onRate = ::rateRecognition,
                     )
@@ -493,21 +491,21 @@ private fun RatingBar(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(label, fontSize = EinkType.Action, fontWeight = FontWeight.ExtraBold, color = EinkPalette.Ink)
-                Text(interval, fontSize = 11.5.sp, color = EinkPalette.InkMuted)
+                if (interval.isNotEmpty()) Text(interval, fontSize = 11.5.sp, color = EinkPalette.InkMuted)
             }
         }
     }
 }
 
 @Composable
-private fun RecognitionBackView(
+internal fun RecognitionBackView(
     card: Card,
     bg: Color = EinkPalette.Paper,
     modifier: Modifier = Modifier,
 ) {
-    val parsedEn = remember(card.id) { card.englishContent() }
-    val jpReading = remember(card.id) { if (parsedEn == null) card.japaneseReading() else null }
-    val backBlocks = remember(card.id) {
+    val parsedEn = remember(card.front, card.back) { card.englishContent() }
+    val jpReading = remember(card.front, card.back, parsedEn) { if (parsedEn == null) card.japaneseReading() else null }
+    val backBlocks = remember(card.back) {
         RichText.plain(card.back).trim().split(Regex("\n\\s*\n")).map { it.trim() }.filter { it.isNotEmpty() }
     }
     Column(

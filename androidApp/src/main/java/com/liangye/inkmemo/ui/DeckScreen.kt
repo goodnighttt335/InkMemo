@@ -33,11 +33,13 @@ import app.kompakt.flashcards.core.Card
 import app.kompakt.flashcards.core.Deck
 import app.kompakt.flashcards.core.Fsrs
 import app.kompakt.flashcards.core.LibraryData
+import app.kompakt.flashcards.core.PracticeFilter
 import app.kompakt.flashcards.core.RichText
 import app.kompakt.flashcards.core.cardsOf
 import app.kompakt.flashcards.core.deleteDeck
 import app.kompakt.flashcards.core.newCardsStudiedOn
 import app.kompakt.flashcards.core.nextDue
+import app.kompakt.flashcards.core.practiceCards
 import app.kompakt.flashcards.core.sessionNewLimit
 import app.kompakt.flashcards.core.studyDay
 import app.kompakt.flashcards.core.studyTasks
@@ -54,6 +56,7 @@ fun DeckScreen(
     onBack: () -> Unit,
     onStartStudy: () -> Unit,
     onStartSpellingPractice: () -> Unit,
+    onStartPractice: (Set<PracticeFilter>) -> Unit,
     onToggleSpell: () -> Unit,
     onChangeDailyLimit: (Int) -> Unit,
     onUpdateLibrary: ((LibraryData) -> LibraryData) -> Unit,
@@ -73,8 +76,29 @@ fun DeckScreen(
     var addingCard by rememberSaveable(deck.id) { mutableStateOf(false) }
     var editingCardId by rememberSaveable(deck.id) { mutableStateOf<String?>(null) }
     var deckPanel by rememberSaveable(deck.id) { mutableStateOf<DeckDetailPanel?>(null) }
+    var choosingPractice by rememberSaveable(deck.id) { mutableStateOf(false) }
     val editingCard = cards.firstOrNull { it.id == editingCardId }
     BackHandler(showBrowse) { showBrowse = false }
+
+    if (choosingPractice) {
+        EinkDialog("自由练习", bg, { choosingPractice = false }) {
+            Text("练习结果不计入复习排期或今日新学。", fontSize = EinkType.Secondary, color = EinkPalette.Ink)
+            val choices = listOf(
+                "全部" to emptySet(),
+                "到期" to setOf(PracticeFilter.DUE),
+                "新词" to setOf(PracticeFilter.NEW),
+                "已收藏" to setOf(PracticeFilter.STARRED),
+            )
+            choices.forEach { (label, filters) ->
+                val count = library.practiceCards(ids, filters, now).size
+                EinkBlockButton(label, trailing = "$count 张", enabled = count > 0) {
+                    choosingPractice = false
+                    onStartPractice(filters)
+                }
+            }
+            EinkBlockButton("取消") { choosingPractice = false }
+        }
+    }
 
     if (addingCard || editingCard != null) {
         CardEditor(bg, deck.id, editingCard, onUpdateLibrary, onDismiss = {
@@ -219,6 +243,9 @@ fun DeckScreen(
                 trailing = "自由默写 →",
                 onClick = onStartSpellingPractice,
             )
+            EinkBlockButton("自由练习", trailing = "筛选 →", enabled = cards.isNotEmpty()) {
+                choosingPractice = true
+            }
 
             EinkIndexCard(
                 borderWidth = 1.5.dp,
@@ -284,6 +311,7 @@ private fun DeckScreenPreview() {
         onBack = {},
         onStartStudy = {},
         onStartSpellingPractice = {},
+        onStartPractice = {},
         onToggleSpell = {},
         onChangeDailyLimit = {},
         onUpdateLibrary = {},
