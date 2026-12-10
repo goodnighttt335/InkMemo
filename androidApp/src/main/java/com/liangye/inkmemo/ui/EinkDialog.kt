@@ -17,6 +17,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalView
@@ -41,11 +42,13 @@ internal fun EinkDialog(title: String, bg: Color, onDismiss: () -> Unit, content
         }
         Column(
             modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth(0.92f)
-                .background(bg).border(2.dp, EinkPalette.Ink)
-                .verticalScroll(rememberScrollState()).padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+                .clip(EinkShapes.Card)
+                .background(EinkPalette.PureWhite).border(2.dp, EinkPalette.Ink, EinkShapes.Card)
+                .verticalScroll(rememberScrollState()).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Text(title, fontSize = EinkType.Title, fontWeight = FontWeight.ExtraBold, color = EinkPalette.Ink)
+            EinkDashedDivider()
             content()
         }
     }
@@ -72,7 +75,10 @@ internal fun EinkInput(
             keyboardOptions = keyboardOptions,
             visualTransformation = visualTransformation,
             cursorBrush = SolidColor(EinkPalette.Ink),
-            modifier = Modifier.fillMaxWidth().border(1.dp, EinkPalette.Ink).padding(8.dp)
+            modifier = Modifier.fillMaxWidth()
+                .clip(EinkShapes.Button)
+                .border(1.5.dp, EinkPalette.Ink, EinkShapes.Button)
+                .padding(10.dp)
                 .semantics { contentDescription = label },
         )
     }
