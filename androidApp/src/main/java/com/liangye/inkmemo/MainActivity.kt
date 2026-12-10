@@ -3,15 +3,12 @@ package com.liangye.inkmemo
 import android.os.Bundle
 import android.view.KeyEvent
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalContext
 import app.kompakt.flashcards.core.deck
 import com.liangye.inkmemo.data.LibraryStore
 import com.liangye.inkmemo.data.SettingsStore
@@ -22,6 +19,7 @@ import com.liangye.inkmemo.ui.SettingsScreen
 import com.liangye.inkmemo.ui.StudyKeyCallbacks
 import com.liangye.inkmemo.ui.StudyScreen
 import com.liangye.inkmemo.ui.TodayScreen
+import com.liangye.inkmemo.ui.rememberImportPicker
 import java.io.File
 
 private sealed interface Route {
@@ -41,29 +39,10 @@ class MainActivity : ComponentActivity() {
         setContent {
             val library by libraryStore.data.collectAsState()
             val settings by settingsStore.settings.collectAsState()
-            val context = LocalContext.current
             var route by remember { mutableStateOf<Route>(Route.Tab(MainTab.LIBRARY)) }
             var statusMessage by remember { mutableStateOf<String?>(null) }
 
-            val importJsonLauncher = rememberLauncherForActivityResult(
-                contract = ActivityResultContracts.OpenDocument(),
-            ) { uri ->
-                if (uri == null) return@rememberLauncherForActivityResult
-                val text = runCatching {
-                    context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
-                }.getOrNull()
-                if (text == null) {
-                    statusMessage = "读取文件失败"
-                    return@rememberLauncherForActivityResult
-                }
-                libraryStore.importLegacyLibraryJson(text)
-                    .onSuccess { count -> statusMessage = "已成功导入 $count 张卡片与复习进度" }
-                    .onFailure { statusMessage = "导入失败：不是有效的 library.json" }
-            }
-
-            fun openImportPicker() {
-                importJsonLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
-            }
+            val pickImport = rememberImportPicker(libraryStore) { statusMessage = it }
 
             val now = System.currentTimeMillis()
             when (val r = route) {
@@ -75,7 +54,8 @@ class MainActivity : ComponentActivity() {
                         onOpenDeck = { deckId -> route = Route.DeckDetail(deckId) },
                         onStartStudy = { deckId -> route = Route.Study(deckId) },
                         onSelectTab = { tab -> route = Route.Tab(tab) },
-                        onImportLegacy = { openImportPicker() },
+                        onImport = { pickImport(false) },
+                        statusMessage = statusMessage,
                     )
                     MainTab.TODAY -> TodayScreen(
                         library = library,
@@ -87,7 +67,7 @@ class MainActivity : ComponentActivity() {
                         settings = settings,
                         statusMessage = statusMessage,
                         onUpdateSettings = { settingsStore.update(it) },
-                        onImportLegacyJson = { openImportPicker() },
+                        onImportLegacyJson = { pickImport(true) },
                         onSelectTab = { tab -> route = Route.Tab(tab) },
                     )
                 }

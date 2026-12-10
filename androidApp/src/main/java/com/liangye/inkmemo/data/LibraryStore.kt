@@ -48,7 +48,7 @@ class LibraryStore(private val file: File) {
 
     /** Imports a legacy `library.json` exported from Cards, preserving all review and spellReview states. */
     fun importLegacyLibraryJson(jsonText: String): Result<Int> = runCatching {
-        val imported = LibraryCodec.decode(jsonText)
+        val imported = LibraryCodec.decode(jsonText, requireLibrary = true)
         update { imported }
         imported.cards.size
     }

@@ -45,7 +45,8 @@ fun LibraryScreen(
     onOpenDeck: (String) -> Unit,
     onStartStudy: (String) -> Unit,
     onSelectTab: (MainTab) -> Unit,
-    onImportLegacy: () -> Unit,
+    onImport: () -> Unit,
+    statusMessage: String? = null,
 ) {
     val bg = EinkPalette.background(settings.pureWhiteBg)
     val day = studyDay(now)
@@ -64,9 +65,14 @@ fun LibraryScreen(
             title = "墨记 InkMemo",
             bg = bg,
             right = {
-                EinkActionChip(label = "导入旧词库", onClick = onImportLegacy)
+                EinkActionChip(label = "导入文件", onClick = onImport)
             },
         )
+
+        if (statusMessage != null) {
+            Text(statusMessage, fontSize = 12.sp, color = EinkPalette.Ink, modifier = Modifier.padding(14.dp))
+            HorizontalDivider(color = EinkPalette.LineLight)
+        }
 
         Row(modifier = Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min)) {
             EinkStatCell(label = "今日已学", value = "$totalToday")
@@ -178,6 +184,6 @@ private fun LibraryScreenPreview() {
         onOpenDeck = {},
         onStartStudy = {},
         onSelectTab = {},
-        onImportLegacy = {},
+        onImport = {},
     )
 }
