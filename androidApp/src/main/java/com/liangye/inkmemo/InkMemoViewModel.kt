@@ -104,7 +104,11 @@ internal class InkMemoViewModel(app: Application) : AndroidViewModel(app) {
                 librarySummary = "新增 ${library.addedCards} 张，更新 ${library.updatedCards} 张，共 ${library.totalCards} 张"
                 _syncStatus.value = OperationStatus(busy = true, message = "正在同步离线录音…")
                 val audio = withContext(Dispatchers.IO) {
-                    WebDavAudioSync(client, audioPack, cacheDir).sync(settingsStore.audioCheckpoint(config))
+                    WebDavAudioSync(client, audioPack, cacheDir).sync(
+                        checkpoint = settingsStore.audioCheckpoint(config),
+                        syncedPacks = settingsStore.syncedAudioPacks(config),
+                        onPackSynced = { packFile -> settingsStore.addSyncedAudioPack(config, packFile) },
+                    )
                 }
                 settingsStore.saveAudioCheckpoint(config, audio.checkpoint)
                 _syncStatus.value = OperationStatus(

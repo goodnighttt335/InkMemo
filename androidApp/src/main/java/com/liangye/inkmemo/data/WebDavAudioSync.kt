@@ -20,7 +20,11 @@ internal class WebDavAudioSync(
     private val local: OfflineAudioPack,
     private val cacheDir: File,
 ) {
-    fun sync(checkpoint: AudioCheckpoint?): AudioSyncResult {
+    fun sync(
+        checkpoint: AudioCheckpoint?,
+        syncedPacks: Set<String> = emptySet(),
+        onPackSynced: (String) -> Unit = {},
+    ): AudioSyncResult {
         val manifest = client.get(MANIFEST) {
             val text = it.readGzipText()
             val root = Json.parse(text) as? Map<*, *>
@@ -36,7 +40,7 @@ internal class WebDavAudioSync(
         val staging = Files.createTempDirectory(cacheDir.toPath(), "dav-audio-").toFile()
         try {
             val remote = OfflineAudioPack(staging)
-            return if (manifest == null) syncFullPack(remote, checkpoint) else syncDeltas(remote, manifest)
+            return if (manifest == null) syncFullPack(remote, checkpoint) else syncDeltas(remote, manifest, syncedPacks, onPackSynced)
         } finally {
             staging.deleteRecursively()
         }
@@ -55,17 +59,25 @@ internal class WebDavAudioSync(
         return AudioSyncResult(pulled, pushed, version?.etag?.let { AudioCheckpoint(entryHash(remote.entryNames()), it) })
     }
 
-    private fun syncDeltas(remote: OfflineAudioPack, manifest: RemoteFile<AudioManifest>): AudioSyncResult {
+    private fun syncDeltas(
+        remote: OfflineAudioPack,
+        manifest: RemoteFile<AudioManifest>,
+        syncedPacks: Set<String>,
+        onPackSynced: (String) -> Unit,
+    ): AudioSyncResult {
         var pulled = 0
         val known = local.entryNames().toMutableSet()
         for (pack in manifest.value.packs) {
-            if (known.containsAll(pack.entries)) continue
+            if (pack.file in syncedPacks || known.containsAll(pack.entries)) continue
             client.get("$PACKS_DIR/${pack.file}") { it.savePack(remote.file) }
                 ?: throw WebDavFailure("远端音频清单中的 ${pack.file} 不存在。")
             val entries = remote.entryNames()
-            require(entries.containsAll(pack.entries)) { "远端音频包与清单不匹配。" }
+            if (entries.isEmpty() && pack.entries.isNotEmpty()) {
+                throw IllegalArgumentException("远端音频包与清单不匹配。")
+            }
             pulled += local.mergeFrom(remote)
             known += entries
+            onPackSynced(pack.file)
         }
 
         val remoteEntries = manifest.value.packs.flatMap { it.entries }.toSet()

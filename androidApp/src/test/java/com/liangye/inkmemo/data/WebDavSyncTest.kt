@@ -141,6 +141,28 @@ class WebDavSyncTest {
         assertEquals(listOf("audio-manifest.json.gz"), server.requests.map { it.url.pathSegments.last() })
     }
 
+    @Test fun deltaAudioSyncToleratesPhantomManifestEntryAndCachesPack() {
+        val local = OfflineAudioPack(folder.newFolder())
+        val validKey = audioKey("valid")
+        val phantomKey = audioKey("phantom")
+        val existing = zip(validKey to "audio")
+        val manifestEntry = AudioPackEntry("pack-phantom.zip", existing.size.toLong(), listOf(validKey, phantomKey))
+        val server = TestDav().apply {
+            resource("audio-manifest.json.gz", SyncCodec.gzip(AudioManifestCodec.encode(AudioManifest(packs = listOf(manifestEntry)))))
+            resource(manifestEntry.file, existing)
+        }
+        val sync = WebDavAudioSync(server.client(), local, folder.root)
+        val syncedPacks = mutableSetOf<String>()
+
+        assertEquals(AudioSyncResult(1, 0), sync.sync(null, syncedPacks) { syncedPacks += it })
+        assertArrayEquals("audio".toByteArray(), local.readClip(validKey))
+        assertEquals(setOf("pack-phantom.zip"), syncedPacks)
+
+        server.requests.clear()
+        assertEquals(AudioSyncResult(0, 0), sync.sync(null, syncedPacks))
+        assertEquals(listOf("audio-manifest.json.gz"), server.requests.map { it.url.pathSegments.last() })
+    }
+
     private fun audioKey(word: String) = Card("", "", word, "释义").offlineAudioEntry()
 
     private fun zip(vararg clips: Pair<String, String>): ByteArray {

@@ -88,6 +88,22 @@ class SettingsStore(context: Context) {
             .apply()
     }
 
+    @Synchronized
+    internal fun syncedAudioPacks(config: WebDavConfig): Set<String> {
+        if (config != _webDavConfig.value) return emptySet()
+        return davPrefs.getStringSet("synced_audio_packs", emptySet())?.toSet() ?: emptySet()
+    }
+
+    @Synchronized
+    internal fun addSyncedAudioPack(config: WebDavConfig, packFile: String) {
+        if (config != _webDavConfig.value) return
+        val current = syncedAudioPacks(config)
+        if (packFile in current) return
+        davPrefs.edit()
+            .putStringSet("synced_audio_packs", current + packFile)
+            .apply()
+    }
+
     fun update(transform: (InkMemoSettings) -> InkMemoSettings) {
         val next = transform(_settings.value)
         _settings.value = next
