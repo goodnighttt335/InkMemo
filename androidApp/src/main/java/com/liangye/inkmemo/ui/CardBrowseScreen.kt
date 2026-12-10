@@ -150,9 +150,10 @@ internal fun CardBrowseScreen(
                         selectedId = card.id
                     }) {
                         Text((if (card.starred) "★ " else "") + RichText.plain(card.front),
-                            fontSize = EinkType.Body, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            fontSize = EinkType.Body, fontWeight = FontWeight.Bold, color = EinkPalette.Ink,
+                            maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Text(RichText.plain(card.back).replace('\n', ' '),
-                            fontSize = EinkType.Secondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            fontSize = EinkType.Secondary, color = EinkPalette.InkSub, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Text(deckPaths[card.deckId].orEmpty(), fontSize = EinkType.Secondary, color = EinkPalette.InkSub)
                     }
                     EinkActionChip("朗读") { playback?.play(card, reportUnavailable = true) }

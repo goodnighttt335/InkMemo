@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>墨笺 InkSlip · S4 墨水屏产品交互原型（Style B 实体索引卡）</title>
+<title>墨记 InkMemo · S4 墨水屏产品交互原型（Style B 实体索引卡）</title>
 <style>
   :root {
     --page-bg: #e8e6e0;
@@ -959,10 +959,10 @@
           <div class="scroll-area">
             <div class="index-card">
               <button class="b-block-btn" onclick="openPanel('review', 0)"><span>町民</span><span>镇上的居民 →</span></button>
-              <div class="opt-row"><div><strong>準備</strong> <span style="font-size:12px; color:var(--ink-sub);">じゅんび</span></div><span style="font-size:12px; color:var(--ink-muted);">准备，预备</span></div>
-              <div class="opt-row"><div><strong>約束</strong> <span style="font-size:12px; color:var(--ink-sub);">やくそく</span></div><span style="font-size:12px; color:var(--ink-muted);">约定，承诺</span></div>
-              <div class="opt-row"><div><strong>habitat</strong></div><span style="font-size:12px; color:var(--ink-muted);">栖息地</span></div>
-              <div class="opt-row"><div><strong>resilient</strong></div><span style="font-size:12px; color:var(--ink-muted);">有韧性的</span></div>
+              <button class="b-block-btn" onclick="openPanel('review', 2)"><span>準備</span><span>准备，预备 →</span></button>
+              <button class="b-block-btn" onclick="openPanel('review', 3)"><span>約束</span><span>约定，承诺 →</span></button>
+              <button class="b-block-btn" onclick="openPanel('review', 1)"><span>habitat</span><span>栖息地 →</span></button>
+              <button class="b-block-btn" onclick="openPanel('review', 4)"><span>resilient</span><span>有韧性的 →</span></button>
             </div>
           </div>
           <div class="bottom-nav">
@@ -1005,7 +1005,7 @@
   <!-- RIGHT: QUICK JUMP & SPEC -->
   <div class="side">
     <div class="panel">
-      <h1>墨笺 InkSlip · S4 原型（Style B 实体索引卡）</h1>
+      <h1>墨记 InkMemo · S4 原型（Style B 实体索引卡）</h1>
       <p>完全围绕「实体索引卡 / 纸片手账风」打造的全流程 S4 原型。你可以和刚才的 A+D 版本并排对比手感：</p>
 
       <div style="margin-bottom:10px; font-size:12px; font-weight:800;">页面直达：</div>
@@ -1112,8 +1112,11 @@
     goScreen('deck');
   }
 
-  function startStudy(idx) {
+  let studyReturn = 'library';
+  function startStudy(idx, origin = 'library') {
     previousRating = null;
+    studyReturn = origin;
+    document.querySelector('#scr-study .plain-btn').onclick = () => goScreen(studyReturn);
     document.getElementById('studyUndo').classList.add('hidden');
     cardIdx = idx;
     goScreen('study');
@@ -1122,7 +1125,7 @@
 
   function renderCard() {
     const c = cards[cardIdx % cards.length];
-    document.getElementById('studyProgress').textContent = c.progress;
+    document.getElementById('studyProgress').textContent = studyReturn === 'library' ? c.progress : '自由练习';
 
     ['study-front', 'study-reveal-btn', 'study-back', 'study-actions', 'study-spell-jp', 'study-spell-en', 'study-summary']
       .forEach(id => document.getElementById(id).classList.add('hidden'));
@@ -1179,6 +1182,9 @@
   const browseCards = [
     { front: '町民', back: 'ちょうみん · 镇上的居民', deck: 'Kaishi 1.5k 中文版', starred: true, filter: '到期' },
     { front: 'habitat', back: '栖息地', deck: 'IELTS 核心词汇 3611', starred: true, filter: '新词' },
+    { front: '準備', back: 'じゅんび · 准备，预备', deck: 'Kaishi 1.5k 中文版', starred: false, filter: '到期' },
+    { front: '約束', back: 'やくそく · 约定，承诺', deck: 'Kaishi 1.5k 中文版', starred: false, filter: '新词' },
+    { front: 'resilient', back: '有韧性的', deck: 'IELTS 核心词汇 3611', starred: false, filter: '新词' },
   ];
   let browseMode = 'search';
   function openBrowse(mode) {
@@ -1204,14 +1210,12 @@
   function pronounce(index) {
     if (!('speechSynthesis' in window)) return;
     const utterance = new SpeechSynthesisUtterance(browseCards[index].front);
-    utterance.lang = index === 0 ? 'ja-JP' : 'en-US';
+    utterance.lang = browseCards[index].deck.startsWith('Kaishi') ? 'ja-JP' : 'en-US';
     speechSynthesis.speak(utterance);
   }
   function practiceStart(index, origin) {
     document.getElementById('workflowDialog').close();
-    startStudy(index);
-    document.getElementById('studyProgress').textContent = '自由练习 · 不计入排期';
-    document.querySelector('#scr-study .plain-btn').onclick = () => goScreen(origin);
+    startStudy(index, origin);
   }
   function openPanel(kind, index = 0) {
     const { front, back, starred } = browseCards[index];
