@@ -10,11 +10,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
@@ -46,6 +48,11 @@ enum class MainTab(val label: String) {
 }
 
 @Composable
+internal fun EinkWindow(bg: Color, content: @Composable () -> Unit) {
+    Box(Modifier.fillMaxSize().background(bg).safeDrawingPadding()) { content() }
+}
+
+@Composable
 fun Modifier.einkClickable(enabled: Boolean = true, onClick: () -> Unit): Modifier {
     val source = remember { MutableInteractionSource() }
     return this.clickable(
@@ -67,8 +74,8 @@ fun EinkTopBar(
         modifier = Modifier
             .fillMaxWidth()
             .background(bg)
-            .heightIn(min = 44.dp)
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+            .heightIn(min = 42.dp)
+            .padding(horizontal = 12.dp, vertical = 5.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
