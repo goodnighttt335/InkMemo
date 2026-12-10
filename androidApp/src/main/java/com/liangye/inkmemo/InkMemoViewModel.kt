@@ -115,7 +115,7 @@ internal class InkMemoViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun runWebDavSync(
         busyMessage: String,
-        action: suspend (WebDavClient, com.liangye.inkmemo.core.WebDavConfig) -> String,
+        action: suspend (WebDavClient, com.liangye.inkmemo.data.WebDavConfig) -> String,
     ) {
         if (_syncStatus.value.busy) return
         val config = settingsStore.webDavConfig.value
