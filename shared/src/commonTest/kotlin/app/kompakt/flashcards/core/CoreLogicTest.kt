@@ -410,4 +410,20 @@ class CoreLogicTest {
         runChecks()
         assertEquals("checks failed - see output above", 0, failures)
     }
+
+    @Test
+    fun appendImportPreservesDailyNewCardCounters() {
+        val library = LibraryData(newStudyDay = 21_000, newCardsStudied = 3, newCardsStudiedByDeck = mapOf("deck" to 3))
+        val (imported, report) = library.importFiles(
+            listOf(
+                IncomingFile("Vocabulary.csv", "front,back\n\"term\",\"a :: definition\nwith a newline\""),
+                IncomingFile("Invalid.txt", "no card delimiter"),
+            ),
+            appendOnly = true,
+        )
+        assertEquals(listOf("Vocabulary"), imported.decks.map { it.name })
+        assertEquals("a :: definition\nwith a newline", imported.cards.single().back)
+        assertEquals(1, report.warnings.size)
+        assertEquals(library, imported.copy(decks = emptyList(), cards = emptyList()))
+    }
 }

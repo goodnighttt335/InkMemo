@@ -16,6 +16,13 @@
 
 - 离线发音统一使用 `word-audio.zip`，按卡片正面+背面修剪后的稳定键索引。
 - 导入 `.apkg` 或合并音频包时，MUST 保留并合并已有 `word-audio.zip` 中的录音条目，禁止覆盖或清空用户原有离线音频。
+- Android 词库页可单独导入 Cards 的 `word-audio.zip`。已有录音优先，同键录音跳过，合并成功后原子替换音频包。
+
+### Requirement: Android 多格式文件导入
+
+- 词库页支持 Anki 兼容旧版 `.apkg`（`collection.anki21` / `collection.anki2`）以及 UTF-8 `.txt`、`.csv`。Anki 子牌组保留路径，卡片按词汇字段或通用文本字段导入，并提取引用的词条录音。
+- 词库文件以追加方式导入。同牌组内按正面匹配卡片并保留学习进度，保留导入文件之外的卡片。
+- 系统文件选择器不可用时，使用内置文件选择器。共享存储授权后从 Download 开始，可浏览上级目录及子目录。
 
 ### Requirement: 旧版 Cards 数据零丢失迁移（一期重点）
 

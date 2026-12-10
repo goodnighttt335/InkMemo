@@ -484,6 +484,7 @@ fun LibraryData.importFiles(
             val anki = AnkiText.parse(fileName, file.content)
             warnings += anki.warnings
             for (deck in anki.decks) {
+                if (appendOnly && deck.cards.isEmpty()) continue
                 val key = (split.first + deck.folders) to deck.name
                 parsedByDeck.getOrPut(key) { mutableListOf() }.addAll(deck.cards)
             }
@@ -491,6 +492,7 @@ fun LibraryData.importFiles(
         }
         val result = DeckParser.parse(fileName, file.content)
         warnings += result.warnings
+        if (appendOnly && result.cards.isEmpty()) continue
         parsedByDeck.getOrPut(split) { mutableListOf() }.addAll(result.cards)
     }
 
@@ -571,7 +573,7 @@ fun LibraryData.importFiles(
         decksAdded, decksUpdated, decksRemoved, cardsAdded, cardsChanged, cardsRemoved, cardsTotal,
         ignored, warnings,
     )
-    return LibraryData(folders, decks, newCards) to report
+    return copy(folders = folders, decks = decks, cards = newCards) to report
 }
 
 // ---------------------------------------------------------------- export to a computer

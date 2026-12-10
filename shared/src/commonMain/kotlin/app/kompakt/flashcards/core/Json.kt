@@ -195,8 +195,11 @@ object LibraryCodec {
     )
 
     @Suppress("UNCHECKED_CAST")
-    fun decode(text: String): LibraryData {
+    fun decode(text: String, requireLibrary: Boolean = false): LibraryData {
         val root = Json.parse(text) as Map<String, Any?>
+        if (requireLibrary) require(root["cards"] is List<*> && root["decks"] is List<*>) {
+            "请选择 Cards 或墨记导出的 library.json。"
+        }
         fun list(key: String) = (root[key] as? List<Map<String, Any?>>).orEmpty()
         fun Map<String, Any?>.str(k: String) = this[k] as? String
         fun Map<String, Any?>.long(k: String) = (this[k] as? Number)?.toLong() ?: 0L
