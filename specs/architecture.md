@@ -1,0 +1,25 @@
+# 多端架构规范
+
+## Purpose
+
+定义 **墨记（InkMemo）** 的多端分层边界，解决原 `Cards` 仓库 Kotlin 与 TypeScript 双份手工维护导致的逻辑漂移问题，同时保证 Android 墨水屏端获得 100% 原生控制力。
+
+## Requirements
+
+### Requirement: KMP 共享内核单一事实来源
+
+核心业务逻辑（FSRS-6、学习顺序队列、双轨默写状态机、词库解析、同步编解码与合并）MUST 集中维护在 `shared/` 模块，作为唯一事实来源，不在各端 UI 层重复实现调度或合并算法。
+
+- 当前状态：已将原 `Cards` 项目 `core/` 下的 14 个核心 Kotlin 文件与 7 个单元测试文件完整迁入 `shared/src/commonMain/` 与 `shared/src/commonTest/` 作为初始基线。
+- 后续构建阶段（规划中）：将 `SyncCodec` 等文件中的 `java.util.zip` / `java.nio` 依赖抽离为 KMP `expect / actual` 或跨平台库，以同时支持 Android、Windows (JVM) 与 iOS (`XCFramework`) 编译目标。
+
+### Requirement: 各端原生外壳职责划分
+
+- **Android 墨水屏端（S4 主力，一期重点）**：使用原生 Kotlin + Jetpack Compose，负责墨水屏零动画渲染、EPD 刷屏策略（后续可扩展厂商 SDK）、物理按键映射、本地录音播放与离线 TTS。
+- **Windows 桌面端（规划中）**：使用 Compose Desktop 复用共享内核与核心组件，提供词库工坊（拖拽导入、批量编辑）与键盘高速刷词。
+- **iOS 端（规划中）**：共享 `shared` 编译出的 `XCFramework` 内核，外层使用原生 SwiftUI 保持 iOS 手感。
+
+### Requirement: 包名与目录边界
+
+- 独立包名：`com.liangye.inkmemo`（核心模块迁移完成后逐步将原 `app.kompakt.flashcards.core` 包名重构为 `com.liangye.inkmemo.core`）。
+- `core` 包内代码 MUST NOT 引入 Android SDK（`android.*`、`androidx.*`）或 Compose UI 依赖，确保纯平台无关单测可在本地 JVM 秒级运行。

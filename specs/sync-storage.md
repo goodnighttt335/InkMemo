@@ -1,0 +1,23 @@
+# 存储、导入与同步规范
+
+## Purpose
+
+定义本地词库存储、多格式词库导入、音频包保护、WebDAV 增量同步以及从原 `Cards` 项目迁移数据的约束。
+
+## Requirements
+
+### Requirement: 词库与进度分离的同步协议
+
+`SyncCodec.kt` 与 `SyncMerge.kt` 负责多端同步编解码与冲突合并：
+- 采用动静分离 Gzip 分片：`catalog.json.gz`（文件夹、牌组、卡片内容与牌组开关）与 `progress.json.gz`（`review` 与可选 `spellReview` 状态），配合 `ETag` 跳过未变更拉取。
+- 合并策略：`review` 与 `spellReview` 分别按已学习优先、`lastReview` 时间戳较新、`reps` / `lapses` 规则独立合并；牌组 `spellEnabled` 按 `spellChangedAt` 较新者胜出。
+
+### Requirement: 音频包安全与只增不减合并
+
+- 离线发音统一使用 `word-audio.zip`，按卡片正面+背面修剪后的稳定键索引。
+- 导入 `.apkg` 或合并音频包时，MUST 保留并合并已有 `word-audio.zip` 中的录音条目，禁止覆盖或清空用户原有离线音频。
+
+### Requirement: 旧版 Cards 数据零丢失迁移（一期重点）
+
+- 墨记（InkMemo）一期实现本地持久化与导入时，MUST 兼容读取原 `Cards` 导出的 `library.json`、`catalog.json.gz`、`progress.json.gz` 与 `word-audio.zip`。
+- 用户从旧版 `Cards` 迁移至墨记后，所有学习进度、双轨默写状态、每日新卡目标与离线发音 MUST 完整保留。
