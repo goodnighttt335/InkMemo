@@ -23,6 +23,7 @@ internal data class LibrarySyncResult(
     val addedCards: Int,
     val updatedCards: Int,
     val totalCards: Int,
+    val transferredBytes: Long = 0L,
 )
 
 internal class WebDavSync(private val client: WebDavClient) {
@@ -32,10 +33,23 @@ internal class WebDavSync(private val client: WebDavClient) {
         val cachedCatalog = checkpoint?.takeIf { SyncCodec.catalogHash(localCatalog) == it.hash }
             ?.let { it.lastEtag to localCatalog }
 
-        val catalog = client.get(CATALOG, cachedCatalog) { SyncCodec.decodeCatalog(it.readGzipText()) }
-        val progress = client.get(PROGRESS) { SyncCodec.decodeProgress(it.readGzipText()) }
+        var transferredBytes = 0L
+        val catalog = client.get(CATALOG, cachedCatalog) {
+            val raw = it.readBytes()
+            transferredBytes += raw.size
+            SyncCodec.decodeCatalog(raw.inputStream().readGzipText())
+        }
+        val progress = client.get(PROGRESS) {
+            val raw = it.readBytes()
+            transferredBytes += raw.size
+            SyncCodec.decodeProgress(raw.inputStream().readGzipText())
+        }
         val legacy = if (catalog == null) {
-            client.get("library.json") { LibraryCodec.decode(it.readImportText(), requireLibrary = true) }?.value
+            client.get("library.json") {
+                val raw = it.readBytes()
+                transferredBytes += raw.size
+                LibraryCodec.decode(raw.inputStream().readImportText(), requireLibrary = true)
+            }?.value
         } else null
 
         fun mergeCatalogFor(data: LibraryData) =
@@ -51,11 +65,15 @@ internal class WebDavSync(private val client: WebDavClient) {
         val finalProgress = mergeProgressFor(startingData)
         if (catalog == null) client.ensureFolder()
         if (progress == null || !sameProgress(progress.value, finalProgress)) {
-            client.put(PROGRESS, gzipBody(SyncCodec.encodeProgress(finalProgress)), progress?.version)
+            val body = gzipBody(SyncCodec.encodeProgress(finalProgress))
+            transferredBytes += body.contentLength().coerceAtLeast(0L)
+            client.put(PROGRESS, body, progress?.version)
         }
         // Publish the catalog last so a partial legacy migration can read library.json again.
         val etag = if (catalog == null || !sameCatalog(catalog.value, finalCatalog)) {
-            client.put(CATALOG, gzipBody(SyncCodec.encodeCatalog(finalCatalog)), catalog?.version).etag
+            val body = gzipBody(SyncCodec.encodeCatalog(finalCatalog))
+            transferredBytes += body.contentLength().coerceAtLeast(0L)
+            client.put(CATALOG, body, catalog?.version).etag
         } else catalog.version.etag
         val nextCheckpoint = etag?.let { CatalogCheckpoint(SyncCodec.catalogHash(finalCatalog), it) }
 
@@ -70,6 +88,7 @@ internal class WebDavSync(private val client: WebDavClient) {
                 addedCards = added,
                 updatedCards = updated,
                 totalCards = merged.cards.size,
+                transferredBytes = transferredBytes,
             )
         }
     }

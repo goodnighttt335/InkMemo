@@ -13,7 +13,12 @@ import java.security.MessageDigest
 import java.util.UUID
 
 internal data class AudioCheckpoint(val hash: String, val etag: String)
-internal data class AudioSyncResult(val downloaded: Int, val uploaded: Int, val checkpoint: AudioCheckpoint? = null)
+internal data class AudioSyncResult(
+    val downloaded: Int,
+    val uploaded: Int,
+    val checkpoint: AudioCheckpoint? = null,
+    val transferredBytes: Long = 0L,
+)
 
 internal class WebDavAudioSync(
     private val client: WebDavClient,
@@ -51,12 +56,21 @@ internal class WebDavAudioSync(
         val downloaded = client.get(PACK, cached) { input -> input.savePack(remote.file) }
         if (downloaded?.value == false) return AudioSyncResult(0, 0, checkpoint)
 
+        var transferredBytes = if (downloaded != null) remote.file.length() else 0L
         val pulled = local.mergeFrom(remote)
         // Merge in the opposite direction too, keeping the remote copy of any shared entry.
         val pushed = remote.mergeFrom(local)
         val version = if (pushed == 0) downloaded?.version
-            else client.put(PACK, remote.file.asRequestBody(zipType), downloaded?.version)
-        return AudioSyncResult(pulled, pushed, version?.etag?.let { AudioCheckpoint(entryHash(remote.entryNames()), it) })
+            else {
+                transferredBytes += remote.file.length()
+                client.put(PACK, remote.file.asRequestBody(zipType), downloaded?.version)
+            }
+        return AudioSyncResult(
+            pulled,
+            pushed,
+            version?.etag?.let { AudioCheckpoint(entryHash(remote.entryNames()), it) },
+            transferredBytes = transferredBytes,
+        )
     }
 
     private fun syncDeltas(
@@ -66,11 +80,13 @@ internal class WebDavAudioSync(
         onPackSynced: (String) -> Unit,
     ): AudioSyncResult {
         var pulled = 0
+        var transferredBytes = 0L
         val known = local.entryNames().toMutableSet()
         for (pack in manifest.value.packs) {
             if (pack.file in syncedPacks || known.containsAll(pack.entries)) continue
             client.get("$PACKS_DIR/${pack.file}") { it.savePack(remote.file) }
                 ?: throw WebDavFailure("远端音频清单中的 ${pack.file} 不存在。")
+            transferredBytes += remote.file.length()
             val entries = remote.entryNames()
             if (entries.isEmpty() && pack.entries.isNotEmpty()) {
                 throw IllegalArgumentException("远端音频包与清单不匹配。")
@@ -82,13 +98,14 @@ internal class WebDavAudioSync(
 
         val remoteEntries = manifest.value.packs.flatMap { it.entries }.toSet()
         val deltaEntries = local.writeDelta(remote.file, remoteEntries)
-        if (deltaEntries.isEmpty()) return AudioSyncResult(pulled, 0)
+        if (deltaEntries.isEmpty()) return AudioSyncResult(pulled, 0, transferredBytes = transferredBytes)
         client.ensureFolder(PACKS_DIR)
         val name = "pack-${UUID.randomUUID()}.zip"
+        transferredBytes += remote.file.length()
         client.put("$PACKS_DIR/$name", remote.file.asRequestBody(zipType), null)
         val next = AudioManifest(packs = manifest.value.packs + AudioPackEntry(name, remote.file.length(), deltaEntries))
         client.put(MANIFEST, gzipBody(AudioManifestCodec.encode(next)), manifest.version)
-        return AudioSyncResult(pulled, deltaEntries.size)
+        return AudioSyncResult(pulled, deltaEntries.size, transferredBytes = transferredBytes)
     }
 
     private fun InputStream.savePack(file: File): Boolean {

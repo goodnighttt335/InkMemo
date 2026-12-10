@@ -127,7 +127,10 @@ class WebDavSyncTest {
         }
         val sync = WebDavAudioSync(server.client(), local, folder.root)
 
-        assertEquals(AudioSyncResult(1, 1), sync.sync(null))
+        val result = sync.sync(null)
+        assertEquals(1, result.downloaded)
+        assertEquals(1, result.uploaded)
+        assertTrue(result.transferredBytes > 0L)
         assertArrayEquals("remote".toByteArray(), local.readClip(remoteOnly))
         val packs = AudioManifestCodec.decode(SyncCodec.gunzip(server.bytes("audio-manifest.json.gz"))).packs
         assertEquals(initial, packs.first())
@@ -154,7 +157,10 @@ class WebDavSyncTest {
         val sync = WebDavAudioSync(server.client(), local, folder.root)
         val syncedPacks = mutableSetOf<String>()
 
-        assertEquals(AudioSyncResult(1, 0), sync.sync(null, syncedPacks) { syncedPacks += it })
+        val result = sync.sync(null, syncedPacks) { syncedPacks += it }
+        assertEquals(1, result.downloaded)
+        assertEquals(0, result.uploaded)
+        assertTrue(result.transferredBytes > 0L)
         assertArrayEquals("audio".toByteArray(), local.readClip(validKey))
         assertEquals(setOf("pack-phantom.zip"), syncedPacks)
 

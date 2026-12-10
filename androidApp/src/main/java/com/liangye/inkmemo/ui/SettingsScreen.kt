@@ -41,6 +41,7 @@ fun SettingsScreen(
     onExportBackup: () -> Unit,
     backupBusy: Boolean = false,
     backupMessage: String? = null,
+    onDismissToast: () -> Unit = {},
     onSelectTab: (MainTab) -> Unit,
 ) {
     val bg = EinkPalette.background(settings.pureWhiteBg)
@@ -56,13 +57,14 @@ fun SettingsScreen(
             bg = bg,
             right = { EinkActionChip(label = "S4 E-Ink", onClick = {}) },
         )
-        Column(
-            Modifier
-                .weight(1f)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 12.dp, vertical = 6.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
             EinkIndexCard(
                 borderWidth = 1.5.dp,
                 headerLeft = { Text("墨水屏显示与交互", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = EinkPalette.Ink) },
@@ -119,9 +121,16 @@ fun SettingsScreen(
                     onClick = { confirmExport = true },
                 )
             }
+            }
 
-            listOfNotNull(backupMessage, statusMessage).forEach {
-                Text(it, fontSize = EinkType.Secondary, color = EinkPalette.Ink, modifier = Modifier.padding(horizontal = 4.dp))
+            val toastMessage = listOfNotNull(backupMessage, statusMessage).joinToString("\n").takeIf { it.isNotBlank() }
+            if (toastMessage != null) {
+                EinkToast(
+                    message = toastMessage,
+                    busy = backupBusy,
+                    onDismiss = onDismissToast,
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                )
             }
         }
         EinkBottomNav(current = MainTab.SETTINGS, bg = bg, onSelect = onSelectTab)

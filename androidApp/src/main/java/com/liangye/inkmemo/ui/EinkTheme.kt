@@ -289,14 +289,20 @@ fun EinkToast(
     onDismiss: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
+    androidx.compose.runtime.LaunchedEffect(message, busy) {
+        if (!busy && onDismiss != null) {
+            kotlinx.coroutines.delay(4000L)
+            onDismiss()
+        }
+    }
     Row(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 12.dp, vertical = 6.dp)
             .clip(EinkShapes.Button)
-            .background(EinkPalette.Ink)
-            .border(1.5.dp, EinkPalette.Ink, EinkShapes.Button)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .background(EinkPalette.PureWhite)
+            .border(2.dp, EinkPalette.Ink, EinkShapes.Button)
+            .padding(start = 12.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -305,17 +311,17 @@ fun EinkToast(
             modifier = Modifier.weight(1f),
             fontSize = EinkType.Secondary,
             fontWeight = FontWeight.Bold,
-            color = EinkPalette.PureWhite,
+            color = EinkPalette.Ink,
         )
         if (!busy && onDismiss != null) {
             Text(
                 text = "✕",
                 fontSize = EinkType.Action,
                 fontWeight = FontWeight.Black,
-                color = EinkPalette.PureWhite,
+                color = EinkPalette.Ink,
                 modifier = Modifier
                     .einkClickable(onClick = onDismiss)
-                    .padding(horizontal = 4.dp),
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
             )
         }
     }

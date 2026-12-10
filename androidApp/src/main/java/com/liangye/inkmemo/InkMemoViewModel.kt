@@ -89,13 +89,21 @@ internal class InkMemoViewModel(app: Application) : AndroidViewModel(app) {
         if (!_syncStatus.value.busy) _syncStatus.value = OperationStatus()
     }
 
+    fun clearExportStatus() {
+        if (!_exportStatus.value.busy) _exportStatus.value = OperationStatus()
+    }
+
+    fun clearBackupStatus() {
+        if (!_backupStatus.value.busy) _backupStatus.value = OperationStatus()
+    }
+
     fun syncLibrary() {
         runWebDavSync("正在同步词库与学习进度…") { client, config ->
             val library = withContext(Dispatchers.IO) {
                 WebDavSync(client).syncLibrary(libraryStore, settingsStore.catalogCheckpoint(config))
             }
             settingsStore.saveCatalogCheckpoint(config, library.checkpoint)
-            "词库同步完成 · 新增 ${library.addedCards} 张，更新 ${library.updatedCards} 张，共 ${library.totalCards} 张"
+            "词库同步完成（${formatByteSize(library.transferredBytes)}）· 新增 ${library.addedCards} 张，更新 ${library.updatedCards} 张，共 ${library.totalCards} 张"
         }
     }
 
@@ -109,8 +117,14 @@ internal class InkMemoViewModel(app: Application) : AndroidViewModel(app) {
                 )
             }
             settingsStore.saveAudioCheckpoint(config, audio.checkpoint)
-            "音频同步完成 · 下载 ${audio.downloaded} 条，上传 ${audio.uploaded} 条"
+            "音频同步完成（${formatByteSize(audio.transferredBytes)}）· 下载 ${audio.downloaded} 条，上传 ${audio.uploaded} 条"
         }
+    }
+
+    private fun formatByteSize(bytes: Long): String = when {
+        bytes < 1024L -> "${bytes} B"
+        bytes < 1024L * 1024L -> String.format("%.1f KB", bytes / 1024.0)
+        else -> String.format("%.2f MB", bytes / (1024.0 * 1024.0))
     }
 
     private fun runWebDavSync(

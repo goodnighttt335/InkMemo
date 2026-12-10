@@ -94,6 +94,7 @@ class MainActivity : ComponentActivity() {
                             statusMessage = statusMessage,
                             onDismissToast = {
                                 model.clearSyncStatus()
+                                model.clearExportStatus()
                                 statusMessage = null
                             },
                             onExportSelection = model::exportSelection,
@@ -123,6 +124,10 @@ class MainActivity : ComponentActivity() {
                             onExportBackup = model::exportBackup,
                             backupBusy = backupStatus.busy,
                             backupMessage = backupStatus.message,
+                            onDismissToast = {
+                                model.clearBackupStatus()
+                                statusMessage = null
+                            },
                             onSelectTab = { tab -> route = Route.Tab(tab) },
                         )
                     }
