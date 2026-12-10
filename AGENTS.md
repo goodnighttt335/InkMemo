@@ -39,6 +39,6 @@
 
 1. **共享内核优先**：核心算法与数据协议（FSRS-6、学习顺序、双轨默写、词库解析、WebDAV 同步）集中在 `shared/` 纯 Kotlin 模块，不依赖 Android/UI；现阶段已从原 `Cards` 完整迁入 `core` 基础代码。
 2. **UI 基准风格**：正式确立 **Style B（实体索引卡 · 纯黑白高对比无横格线版）** 为 S4 墨水屏落地设计方案（圆角索引卡、打孔圆点 `○`、纯黑虚线分隔、胶囊开关、零阴影、零动画、瞬时反色）。
-3. **原型先行为工作流**：产品交互原型归档于 [`docs/prototype.html`](docs/prototype.html)。后续新增核心页面或做较大 UI 改版时，**先在 `docs/prototype.html` 更新原型确认效果，再同步实现到客户端与 `specs/eink-ui.md`**。
+3. **原型先行为工作流**：产品交互原型归档于 [`prototype/index.html`](prototype/index.html)。后续新增核心页面或做较大 UI 改版时，**先在 `prototype/index.html` 更新原型确认效果，再同步实现到客户端与 `specs/eink-ui.md`**。
 4. **数据与媒体安全**：导入或迁移词库时保留并合并已有 `word-audio.zip`，禁止无意覆盖；同步继续兼容动静分离 Gzip + `ETag` + 时间戳合并。
 5. **验证与文档整洁**：只声称实际运行通过的测试与构建结果；阶段性工作完成后同步更新 Obsidian 看板 `看板-墨记.md`。
