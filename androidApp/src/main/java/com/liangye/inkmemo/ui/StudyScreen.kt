@@ -1,5 +1,6 @@
 package com.liangye.inkmemo.ui
 
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -26,11 +27,14 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -59,6 +63,7 @@ import app.kompakt.flashcards.core.studyDay
 import app.kompakt.flashcards.core.studyTasks
 import app.kompakt.flashcards.core.toggleStar
 import com.liangye.inkmemo.data.InkMemoSettings
+import com.liangye.inkmemo.data.OfflineCardPlayback
 
 data class StudyKeyCallbacks(
     val onPrimary: () -> Unit,
@@ -103,10 +108,28 @@ fun StudyScreen(
     val totalInitial = remember(initialQueue) { initialQueue.size.coerceAtLeast(1) }
     val doneCount = session.section.total
     val fsrs = remember { Fsrs() }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val preview = LocalInspectionMode.current
+    val playback = remember(context, scope, preview) {
+        if (preview) null else OfflineCardPlayback(context, scope) {
+            Toast.makeText(context, it, Toast.LENGTH_LONG).show()
+        }
+    }
+    DisposableEffect(playback) {
+        onDispose { playback?.close() }
+    }
+
+    fun revealRecognition() {
+        if (revealed || card == null) return
+        revealed = true
+        playback?.play(card)
+    }
 
     fun rateRecognition(rating: Rating) {
         val t = task ?: return
         val before = card ?: return
+        playback?.stop()
         val now = System.currentTimeMillis()
         val transition = session.recognitionRated(rating)
         if (!spellingOnly) {
@@ -136,10 +159,10 @@ fun StudyScreen(
             onRegisterKeyHandler(
                 StudyKeyCallbacks(
                     onPrimary = {
-                        if (!revealed) revealed = true else rateRecognition(Rating.GOOD)
+                        if (!revealed) revealRecognition() else rateRecognition(Rating.GOOD)
                     },
                     onAgain = {
-                        if (revealed) rateRecognition(Rating.AGAIN) else revealed = true
+                        if (revealed) rateRecognition(Rating.AGAIN) else revealRecognition()
                     },
                 ),
             )
@@ -165,12 +188,9 @@ fun StudyScreen(
                 )
             },
             right = {
-                Text(
-                    text = "${(doneCount + if (task != null) 1 else 0).coerceAtMost(totalInitial)} / $totalInitial",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = EinkPalette.Ink,
-                )
+                if (card != null && !session.paused) {
+                    EinkActionChip(label = "🔊 朗读") { playback?.play(card, reportUnavailable = true) }
+                }
             },
         )
 
@@ -218,7 +238,12 @@ fun StudyScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("$phaseLabel · 队列剩 ${session.queue.size}", fontSize = 11.sp, color = EinkPalette.InkSub)
+            Text(
+                "$phaseLabel · 队列剩 ${session.queue.size} · ${(doneCount + 1).coerceAtMost(totalInitial)} / $totalInitial",
+                fontSize = 11.sp,
+                color = EinkPalette.InkSub,
+                modifier = Modifier.weight(1f).padding(end = 8.dp),
+            )
             Text(
                 text = if (card.starred) "★ 已收藏" else "☆ 收藏",
                 fontSize = 11.5.sp,
@@ -234,14 +259,14 @@ fun StudyScreen(
                 RecognitionFrontView(
                     card = card,
                     modifier = Modifier.weight(1f),
-                    onReveal = { revealed = true },
+                    onReveal = ::revealRecognition,
                 )
                 HorizontalDivider(thickness = 2.dp, color = EinkPalette.Ink)
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(EinkPalette.Ink)
-                        .einkClickable { revealed = true }
+                        .einkClickable(onClick = ::revealRecognition)
                         .padding(vertical = 16.dp),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -291,6 +316,7 @@ fun StudyScreen(
                     },
                     onSubmit = {
                         if (isSpellCorrect(spellInput, target)) {
+                            playback?.play(card)
                             if (isCorrecting) {
                                 val res = session.spellingCorrected()
                                 val committedRating = res.rating
