@@ -64,6 +64,12 @@ fun SettingsScreen(
 
             SectionTitle("学习与队列")
             SettingSwitchRow(
+                title = "翻面/拼对后自动朗读",
+                subtitle = "关闭后仍可在学习页手动朗读",
+                checked = settings.autoPronounce,
+                onToggle = { onUpdateSettings { it.copy(autoPronounce = !it.autoPronounce) } },
+            )
+            SettingSwitchRow(
                 title = "打乱学习顺序",
                 subtitle = "先复习到期旧词再学新词；开启后在各阶段内打乱顺序，并从全部未学新词中随机抽取今日额度。",
                 checked = settings.shuffle,
