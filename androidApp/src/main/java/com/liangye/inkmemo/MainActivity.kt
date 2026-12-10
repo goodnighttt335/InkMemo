@@ -56,7 +56,7 @@ class MainActivity : ComponentActivity() {
             val pickImport = rememberImportPicker(libraryStore) { statusMessage = it }
 
             val now = System.currentTimeMillis()
-            EinkWindow(EinkPalette.background(settings.pureWhiteBg)) {
+            EinkWindow(EinkPalette.background(settings.pureWhiteBg), settings.fontScale) {
                 when (val r = route) {
                     is Route.Tab -> when (r.tab) {
                         MainTab.LIBRARY -> LibraryScreen(

@@ -21,12 +21,17 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -41,6 +46,13 @@ object EinkPalette {
     fun background(pureWhite: Boolean): Color = if (pureWhite) PureWhite else Paper
 }
 
+internal object EinkType {
+    val Title = 18.sp
+    val Body = 16.sp
+    val Secondary = 13.5.sp
+    val Action = 14.sp
+}
+
 enum class MainTab(val label: String) {
     LIBRARY("词库"),
     TODAY("今日已学"),
@@ -48,8 +60,11 @@ enum class MainTab(val label: String) {
 }
 
 @Composable
-internal fun EinkWindow(bg: Color, content: @Composable () -> Unit) {
-    Box(Modifier.fillMaxSize().background(bg).safeDrawingPadding()) { content() }
+internal fun EinkWindow(bg: Color, fontScale: Float, content: @Composable () -> Unit) {
+    val density = LocalDensity.current
+    CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale * fontScale)) {
+        Box(Modifier.fillMaxSize().background(bg).safeDrawingPadding()) { content() }
+    }
 }
 
 @Composable
@@ -76,18 +91,21 @@ fun EinkTopBar(
             .background(bg)
             .heightIn(min = 42.dp)
             .padding(horizontal = 12.dp, vertical = 5.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-            if (left != null) left() else Text(title, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = EinkPalette.Ink)
-        }
-        if (left != null) {
-            Text(title, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = EinkPalette.Ink)
-        }
-        Box(modifier = if (left != null) Modifier.weight(1f) else Modifier, contentAlignment = Alignment.CenterEnd) {
-            if (right != null) right()
-        }
+        left?.invoke()
+        Text(
+            title,
+            modifier = Modifier.weight(1f),
+            fontSize = EinkType.Title,
+            fontWeight = FontWeight.ExtraBold,
+            color = EinkPalette.Ink,
+            textAlign = if (left == null) TextAlign.Start else TextAlign.Center,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        right?.invoke()
     }
     HorizontalDivider(thickness = 2.dp, color = EinkPalette.Ink)
 }
@@ -104,7 +122,7 @@ fun EinkActionChip(
     val inverted = solid xor pressed
     Text(
         text = label,
-        fontSize = 12.sp,
+        fontSize = EinkType.Action,
         fontWeight = FontWeight.ExtraBold,
         color = when {
             !enabled -> EinkPalette.InkSub
@@ -115,7 +133,7 @@ fun EinkActionChip(
             .border(1.5.dp, EinkPalette.Ink)
             .background(if (inverted) EinkPalette.Ink else Color.Transparent)
             .clickable(interactionSource = source, indication = null, enabled = enabled, onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 4.dp),
+            .padding(horizontal = 8.dp, vertical = 5.dp),
     )
 }
 
@@ -141,9 +159,9 @@ fun EinkBlockButton(
         horizontalArrangement = if (trailing != null) Arrangement.SpaceBetween else Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(text, fontSize = 13.5.sp, fontWeight = FontWeight.ExtraBold, color = if (inverted) EinkPalette.PureWhite else EinkPalette.Ink)
+        Text(text, fontSize = EinkType.Action, fontWeight = FontWeight.ExtraBold, color = if (inverted) EinkPalette.PureWhite else EinkPalette.Ink)
         if (trailing != null) {
-            Text(trailing, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = if (inverted) EinkPalette.PureWhite else EinkPalette.Ink)
+            Text(trailing, fontSize = EinkType.Secondary, fontWeight = FontWeight.Bold, color = if (inverted) EinkPalette.PureWhite else EinkPalette.Ink)
         }
     }
 }
@@ -173,7 +191,7 @@ fun EinkBottomNav(
             ) {
                 Text(
                     text = tab.label,
-                    fontSize = 12.5.sp,
+                    fontSize = EinkType.Action,
                     fontWeight = FontWeight.Bold,
                     color = if (selected) EinkPalette.PureWhite else EinkPalette.Ink,
                 )
@@ -200,9 +218,9 @@ fun RowScope.EinkStatCell(
         androidx.compose.foundation.layout.Column(
             modifier = Modifier
                 .weight(1f)
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .padding(horizontal = 8.dp, vertical = 8.dp),
         ) {
-            Text(label, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = EinkPalette.InkMuted)
+            Text(label, fontSize = EinkType.Secondary, fontWeight = FontWeight.Bold, color = EinkPalette.InkMuted)
             Text(value, fontSize = 19.sp, fontWeight = FontWeight.Black, color = EinkPalette.Ink)
         }
         if (showRightBorder) {

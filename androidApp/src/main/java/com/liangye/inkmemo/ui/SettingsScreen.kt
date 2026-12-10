@@ -31,6 +31,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.liangye.inkmemo.data.InkMemoSettings
+import com.liangye.inkmemo.data.FontSizeOption
 import com.liangye.inkmemo.data.WebDavConfig
 
 @Composable
@@ -57,7 +58,7 @@ fun SettingsScreen(
             title = "设置",
             bg = bg,
             right = {
-                Text("S4 E-Ink Edition", fontSize = 11.sp, color = EinkPalette.InkMuted)
+                Text("S4 E-Ink Edition", fontSize = EinkType.Secondary, color = EinkPalette.InkMuted)
             },
         )
 
@@ -73,6 +74,19 @@ fun SettingsScreen(
                 checked = settings.pureWhiteBg,
                 onToggle = { onUpdateSettings { it.copy(pureWhiteBg = !it.pureWhiteBg) } },
             )
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("字号大小", fontSize = EinkType.Body, color = EinkPalette.Ink, modifier = Modifier.weight(1f))
+                FontSizeOption.entries.forEach { option ->
+                    EinkActionChip(label = option.label, solid = settings.fontScale == option.scale) {
+                        onUpdateSettings { it.copy(fontScale = option.scale) }
+                    }
+                }
+            }
+            HorizontalDivider(thickness = 1.dp, color = EinkPalette.LineLight)
             SettingSwitchRow(
                 title = "音量键翻面 / 评分",
                 subtitle = "音量下键翻面或评「记得」，音量上键评「重来」",
@@ -100,12 +114,12 @@ fun SettingsScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("默认每日新卡目标", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = EinkPalette.Ink)
+                Text("默认每日新卡目标", fontSize = EinkType.Body, fontWeight = FontWeight.Bold, color = EinkPalette.Ink)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     EinkActionChip(label = "−5", onClick = {
                         onUpdateSettings { it.copy(dailyNewLimit = (it.dailyNewLimit - 5).coerceAtLeast(0)) }
                     })
-                    Text(if (settings.dailyNewLimit == 0) "不限" else "${settings.dailyNewLimit} 张", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = EinkPalette.Ink)
+                    Text(if (settings.dailyNewLimit == 0) "不限" else "${settings.dailyNewLimit} 张", fontSize = EinkType.Secondary, fontWeight = FontWeight.Bold, color = EinkPalette.Ink)
                     EinkActionChip(label = "+5", onClick = {
                         onUpdateSettings { it.copy(dailyNewLimit = it.dailyNewLimit + 5) }
                     })
@@ -127,17 +141,17 @@ fun SettingsScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("从旧版 Cards 导入 library.json", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = EinkPalette.Ink)
-                    Text("完整保留认词与默写复习进度", fontSize = 11.5.sp, color = EinkPalette.InkMuted, modifier = Modifier.padding(top = 2.dp))
+                    Text("从旧版 Cards 导入 library.json", fontSize = EinkType.Body, fontWeight = FontWeight.Bold, color = EinkPalette.Ink)
+                    Text("完整保留认词与默写复习进度", fontSize = EinkType.Secondary, color = EinkPalette.InkMuted, modifier = Modifier.padding(top = 2.dp))
                 }
-                Text("选择文件 →", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = EinkPalette.Ink)
+                Text("选择文件 →", fontSize = EinkType.Secondary, fontWeight = FontWeight.Bold, color = EinkPalette.Ink)
             }
             HorizontalDivider(thickness = 1.dp, color = EinkPalette.LineLight)
 
             if (statusMessage != null) {
                 Text(
                     text = statusMessage,
-                    fontSize = 12.sp,
+                    fontSize = EinkType.Secondary,
                     color = EinkPalette.Ink,
                     modifier = Modifier.padding(14.dp),
                 )
@@ -169,7 +183,7 @@ private fun WebDavSettingsForm(
         if (config.isConfigured) {
             EinkBlockButton(if (syncBusy) "同步中…" else "立即同步", enabled = !syncBusy, onClick = onSync)
         }
-        syncMessage?.let { Text(it, fontSize = 12.sp, color = EinkPalette.Ink) }
+        syncMessage?.let { Text(it, fontSize = EinkType.Secondary, color = EinkPalette.Ink) }
         WebDavField("服务器地址", server, KeyboardType.Uri) { server = it }
         WebDavField("账号", username, KeyboardType.Email) { username = it }
         WebDavField("第三方应用密码", password, KeyboardType.Password) { password = it }
@@ -180,19 +194,19 @@ private fun WebDavSettingsForm(
                 onFailure = { it.message ?: "无法保存同步配置" },
             )
         }
-        message?.let { Text(it, fontSize = 12.sp, color = EinkPalette.Ink) }
+        message?.let { Text(it, fontSize = EinkType.Secondary, color = EinkPalette.Ink) }
     }
 }
 
 @Composable
 private fun WebDavField(label: String, value: String, keyboard: KeyboardType, onValueChange: (String) -> Unit) {
     Column {
-        Text(label, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = EinkPalette.Ink)
+        Text(label, fontSize = EinkType.Secondary, fontWeight = FontWeight.Bold, color = EinkPalette.Ink)
         BasicTextField(
             value = value,
             onValueChange = onValueChange,
             singleLine = true,
-            textStyle = TextStyle(color = EinkPalette.Ink, fontSize = 14.sp),
+            textStyle = TextStyle(color = EinkPalette.Ink, fontSize = EinkType.Body),
             keyboardOptions = KeyboardOptions(keyboardType = keyboard, autoCorrectEnabled = false),
             cursorBrush = SolidColor(EinkPalette.Ink),
             visualTransformation = if (keyboard == KeyboardType.Password) PasswordVisualTransformation()
@@ -206,7 +220,7 @@ private fun WebDavField(label: String, value: String, keyboard: KeyboardType, on
 private fun SectionTitle(text: String) {
     Text(
         text = text,
-        fontSize = 11.sp,
+        fontSize = EinkType.Secondary,
         fontWeight = FontWeight.ExtraBold,
         color = EinkPalette.InkMuted,
         modifier = Modifier
@@ -232,8 +246,8 @@ private fun SettingSwitchRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
-            Text(title, fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = EinkPalette.Ink)
-            Text(subtitle, fontSize = 11.5.sp, color = EinkPalette.InkMuted, modifier = Modifier.padding(top = 2.dp))
+            Text(title, fontSize = EinkType.Body, fontWeight = FontWeight.Bold, color = EinkPalette.Ink)
+            Text(subtitle, fontSize = EinkType.Secondary, color = EinkPalette.InkMuted, modifier = Modifier.padding(top = 2.dp))
         }
         EinkActionChip(label = if (checked) "已开启" else "已关闭", solid = checked, onClick = onToggle)
     }

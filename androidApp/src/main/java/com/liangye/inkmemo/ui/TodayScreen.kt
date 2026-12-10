@@ -56,7 +56,7 @@ fun TodayScreen(
             title = "今日已学",
             bg = bg,
             right = {
-                Text("共 ${today.learned.size + today.reviewed.size} 词", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = EinkPalette.Ink)
+                Text("共 ${today.learned.size + today.reviewed.size} 词", fontSize = EinkType.Secondary, fontWeight = FontWeight.Bold, color = EinkPalette.Ink)
             },
         )
 
@@ -69,7 +69,7 @@ fun TodayScreen(
                     .padding(vertical = 10.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("新学 (${today.learned.size})", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = if (showLearned) EinkPalette.PureWhite else EinkPalette.Ink)
+                Text("新学 (${today.learned.size})", fontSize = EinkType.Action, fontWeight = FontWeight.Bold, color = if (showLearned) EinkPalette.PureWhite else EinkPalette.Ink)
             }
             Box(modifier = Modifier.width(1.dp).fillMaxHeight().background(EinkPalette.Ink))
             Box(
@@ -80,14 +80,14 @@ fun TodayScreen(
                     .padding(vertical = 10.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("复习 (${today.reviewed.size})", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = if (!showLearned) EinkPalette.PureWhite else EinkPalette.Ink)
+                Text("复习 (${today.reviewed.size})", fontSize = EinkType.Action, fontWeight = FontWeight.Bold, color = if (!showLearned) EinkPalette.PureWhite else EinkPalette.Ink)
             }
         }
         HorizontalDivider(thickness = 1.5.dp, color = EinkPalette.Ink)
 
         if (list.isEmpty()) {
             Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Text(if (showLearned) "今天还没有新学卡片" else "今天还没有复习卡片", fontSize = 13.sp, color = EinkPalette.InkMuted)
+                Text(if (showLearned) "今天还没有新学卡片" else "今天还没有复习卡片", fontSize = EinkType.Secondary, color = EinkPalette.InkMuted)
             }
         } else {
             LazyColumn(modifier = Modifier.weight(1f)) {
@@ -108,7 +108,7 @@ fun TodayScreen(
                         )
                         Text(
                             text = RichText.plain(card.back).lineSequence().firstOrNull().orEmpty(),
-                            fontSize = 12.sp,
+                            fontSize = EinkType.Secondary,
                             color = EinkPalette.InkMuted,
                             maxLines = 1,
                         )

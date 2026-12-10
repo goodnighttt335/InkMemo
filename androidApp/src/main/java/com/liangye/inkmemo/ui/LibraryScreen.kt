@@ -76,7 +76,7 @@ fun LibraryScreen(
         )
 
         if (syncMessage != null || statusMessage != null) {
-            Text(listOfNotNull(syncMessage, statusMessage).joinToString("\n"), fontSize = 12.sp, color = EinkPalette.Ink, modifier = Modifier.padding(14.dp))
+            Text(listOfNotNull(syncMessage, statusMessage).joinToString("\n"), fontSize = EinkType.Secondary, color = EinkPalette.Ink, modifier = Modifier.padding(14.dp))
             HorizontalDivider(color = EinkPalette.LineLight)
         }
 
@@ -93,8 +93,8 @@ fun LibraryScreen(
                 .padding(horizontal = 14.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text("牌组 · ${library.decks.size}", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = EinkPalette.InkMuted)
-            Text("先复习后新学", fontSize = 11.sp, color = EinkPalette.InkMuted)
+            Text("牌组 · ${library.decks.size}", fontSize = EinkType.Secondary, fontWeight = FontWeight.ExtraBold, color = EinkPalette.InkMuted)
+            Text("先复习后新学", fontSize = EinkType.Secondary, color = EinkPalette.InkMuted)
         }
         HorizontalDivider(thickness = 1.dp, color = EinkPalette.LineLight)
 
@@ -149,7 +149,7 @@ fun LibraryScreen(
                         )
                         Text(
                             text = subText,
-                            fontSize = 11.5.sp,
+                            fontSize = EinkType.Secondary,
                             color = EinkPalette.InkSub,
                             modifier = Modifier.padding(top = 4.dp),
                         )
