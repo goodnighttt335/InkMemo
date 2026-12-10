@@ -1,0 +1,1255 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>墨笺 InkSlip · S4 墨水屏产品交互原型（Style B 实体索引卡）</title>
+<style>
+  :root {
+    --page-bg: #e8e6e0;
+    --ink: #000000;
+    --ink-sub: #222222;
+    --ink-muted: #333333;
+    --line-light: #000000;
+    --screen-bg: #f6f5f0;
+    --pure: #ffffff;
+    --sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Segoe UI", "Microsoft YaHei", sans-serif;
+  }
+
+  body.pure-white {
+    --screen-bg: #ffffff;
+  }
+
+  body.no-lines .ruled-bg {
+    background-image: none !important;
+  }
+
+  body.large-text .b-word { font-size: 36px !important; }
+  body.large-text .b-def { font-size: 18.5px !important; }
+  body.large-text .b-ex-box { font-size: 14.5px !important; }
+
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    margin: 0;
+    padding: 24px 20px 48px;
+    background: var(--page-bg);
+    color: var(--ink);
+    font-family: var(--sans);
+    line-height: 1.5;
+  }
+
+  .layout {
+    max-width: 1120px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: 380px 1fr;
+    gap: 32px;
+    align-items: start;
+  }
+
+  @media (max-width: 860px) {
+    .layout {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  /* =========================================================
+     S4 DEVICE MOCKUP
+     ========================================================= */
+  .device-wrap {
+    position: sticky;
+    top: 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .device {
+    width: 360px;
+    background: #1f1f1f;
+    padding: 14px 12px 22px;
+    border-radius: 20px;
+    box-shadow: 0 8px 0 rgba(0, 0, 0, 0.14);
+  }
+
+  .device-bar {
+    display: flex;
+    justify-content: space-between;
+    color: #9e9e9e;
+    font-size: 10.5px;
+    padding: 0 4px 8px;
+    font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  }
+
+  .screen {
+    background: var(--screen-bg);
+    color: var(--ink);
+    height: 640px;
+    border: 1.5px solid #000;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    position: relative;
+    user-select: none;
+  }
+
+  .screen-pad {
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    height: 100%;
+  }
+
+  .hidden {
+    display: none !important;
+  }
+
+  /* =========================================================
+     STYLE B PRIMITIVES: Rounded Cards, Dashed Lines, Pills
+     ========================================================= */
+  .topbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    min-height: 32px;
+  }
+
+  .topbar-title {
+    font-size: 15px;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .pill {
+    border: 1.5px solid var(--ink);
+    border-radius: 999px;
+    background: var(--pure);
+    color: var(--ink);
+    padding: 3px 11px;
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+    font-family: inherit;
+    white-space: nowrap;
+  }
+
+  .pill.solid {
+    background: var(--ink);
+    color: var(--pure);
+  }
+
+  .pill:active,
+  .pill.pressed {
+    background: var(--ink);
+    color: var(--pure);
+  }
+
+  .plain-btn {
+    border: none;
+    background: transparent;
+    color: var(--ink);
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    padding: 4px 2px;
+    font-family: inherit;
+  }
+
+  .scroll-area {
+    flex: 1;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .bottom-nav {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    padding-top: 2px;
+  }
+
+  .nav-pill {
+    border: 1.5px solid var(--ink);
+    border-radius: 10px;
+    background: var(--pure);
+    color: var(--ink);
+    padding: 9px 4px;
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+    font-family: inherit;
+  }
+
+  .nav-pill.active {
+    background: var(--ink);
+    color: var(--pure);
+  }
+
+  /* Ruled index card background */
+  .ruled-bg {
+    background-image: repeating-linear-gradient(
+      to bottom,
+      transparent 0px,
+      transparent 31px,
+      rgba(0, 0, 0, 0.085) 31px,
+      rgba(0, 0, 0, 0.085) 32px
+    );
+  }
+
+  .hole {
+    width: 10px;
+    height: 10px;
+    border: 1.5px solid var(--ink);
+    border-radius: 50%;
+    display: inline-block;
+    margin-right: 6px;
+    vertical-align: -1px;
+  }
+
+  /* =========================================================
+     SCREEN 1: LIBRARY
+     ========================================================= */
+  .stats-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+
+  .stat-card {
+    border: 1.5px solid var(--ink);
+    border-radius: 12px;
+    background: var(--pure);
+    padding: 8px 10px;
+  }
+
+  .stat-label {
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--ink-muted);
+  }
+
+  .stat-val {
+    font-size: 19px;
+    font-weight: 800;
+    margin-top: 1px;
+  }
+
+  .deck-card {
+    border: 1.5px solid var(--ink);
+    border-radius: 14px;
+    background: var(--pure);
+    padding: 12px 14px;
+    cursor: pointer;
+  }
+
+  .deck-card.featured {
+    border-width: 2px;
+  }
+
+  .deck-card:active,
+  .deck-card.pressed {
+    background: var(--ink);
+    color: var(--pure);
+  }
+
+  .deck-card:active .deck-sub,
+  .deck-card.pressed .deck-sub {
+    color: #dddddd;
+  }
+
+  .deck-card:active .pill,
+  .deck-card.pressed .pill {
+    background: var(--pure);
+    color: var(--ink);
+    border-color: var(--pure);
+  }
+
+  .deck-card-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .deck-name {
+    font-size: 15.5px;
+    font-weight: 800;
+  }
+
+  .deck-sub {
+    font-size: 11.5px;
+    color: var(--ink-sub);
+    margin-top: 6px;
+    padding-top: 6px;
+    border-top: 1px dashed var(--line-light);
+  }
+
+  /* =========================================================
+     SCREEN 2: DECK DETAIL
+     ========================================================= */
+  .index-card {
+    border: 2px solid var(--ink);
+    border-radius: 14px;
+    background: var(--pure);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .index-card-head {
+    padding: 8px 14px;
+    border-bottom: 1.5px dashed var(--ink);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 11px;
+    font-weight: 700;
+  }
+
+  .b-block-btn {
+    width: 100%;
+    border: 2px solid var(--ink);
+    border-radius: 12px;
+    background: var(--pure);
+    color: var(--ink);
+    padding: 12px 14px;
+    font-size: 13.5px;
+    font-weight: 800;
+    cursor: pointer;
+    font-family: inherit;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .b-block-btn.solid {
+    background: var(--ink);
+    color: var(--pure);
+  }
+
+  .b-block-btn:active,
+  .b-block-btn.pressed {
+    background: var(--ink);
+    color: var(--pure);
+  }
+
+  .opt-row {
+    padding: 12px 14px;
+    border-bottom: 1px dashed var(--line-light);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 13px;
+    cursor: pointer;
+  }
+
+  .opt-row:last-child {
+    border-bottom: none;
+  }
+
+  /* =========================================================
+     SCREEN 3: STUDY (Index Card Experience)
+     ========================================================= */
+  .study-card {
+    flex: 1;
+    border: 2px solid var(--ink);
+    border-radius: 14px;
+    background: var(--pure);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .study-card-body {
+    flex: 1;
+    padding: 18px 16px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .b-word {
+    font-size: 32px;
+    font-weight: 800;
+    text-align: center;
+    margin: 6px 0 4px;
+    line-height: 1.2;
+  }
+
+  .b-kana {
+    text-align: center;
+    font-size: 14px;
+    color: var(--ink-sub);
+    margin-bottom: 14px;
+  }
+
+  .b-divider {
+    border-top: 1.5px dashed var(--ink);
+    margin: 4px 0 14px;
+  }
+
+  .b-sec-label {
+    font-size: 10.5px;
+    font-weight: 800;
+    color: var(--ink-muted);
+    letter-spacing: 0.08em;
+    margin-bottom: 4px;
+  }
+
+  .b-def {
+    font-size: 17px;
+    font-weight: 700;
+    line-height: 1.6;
+    margin-bottom: 14px;
+  }
+
+  .b-ex-box {
+    border: 1.5px solid var(--ink);
+    border-radius: 10px;
+    padding: 10px 12px;
+    background: var(--screen-bg);
+    font-size: 13.5px;
+    line-height: 1.6;
+  }
+
+  .b-ex-zh {
+    color: var(--ink-sub);
+    font-size: 12px;
+    margin-top: 4px;
+  }
+
+  .b-reveal {
+    border: 2px solid var(--ink);
+    border-radius: 12px;
+    background: var(--ink);
+    color: var(--pure);
+    padding: 14px;
+    font-size: 14px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    cursor: pointer;
+    font-family: inherit;
+  }
+
+  .b-actions {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+  }
+
+  .b-rate-btn {
+    border: 1.5px solid var(--ink);
+    border-radius: 10px;
+    background: var(--pure);
+    color: var(--ink);
+    padding: 10px 2px;
+    cursor: pointer;
+    font-family: inherit;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1px;
+  }
+
+  .b-rate-btn strong {
+    font-size: 13px;
+    font-weight: 800;
+  }
+
+  .b-rate-btn span {
+    font-size: 10px;
+    color: var(--ink-muted);
+  }
+
+  .b-rate-btn:active,
+  .b-rate-btn.pressed {
+    background: var(--ink);
+    color: var(--pure);
+  }
+
+  .b-rate-btn:active span,
+  .b-rate-btn.pressed span {
+    color: #dddddd;
+  }
+
+  /* Spelling */
+  .b-slots {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 7px;
+    margin: 14px 0 18px;
+  }
+
+  .b-slot {
+    width: 36px;
+    height: 40px;
+    border: 1.5px solid var(--ink);
+    border-radius: 9px;
+    background: var(--pure);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    font-weight: 800;
+  }
+
+  .b-slot.cursor {
+    border-width: 2.5px;
+  }
+
+  .b-tiles {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 7px;
+    margin-top: auto;
+  }
+
+  .b-tile {
+    border: 1.5px solid var(--ink);
+    border-radius: 10px;
+    background: var(--pure);
+    color: var(--ink);
+    padding: 10px 0;
+    font-size: 16.5px;
+    font-weight: 700;
+    cursor: pointer;
+    font-family: inherit;
+  }
+
+  .b-tile:active,
+  .b-tile.pressed {
+    background: var(--ink);
+    color: var(--pure);
+  }
+
+  .b-feedback {
+    border: 1.5px dashed var(--ink);
+    border-radius: 10px;
+    padding: 8px 10px;
+    font-size: 12px;
+    text-align: center;
+    margin-bottom: 10px;
+    background: var(--screen-bg);
+  }
+
+  .b-input {
+    width: 100%;
+    border: 1.5px solid var(--ink);
+    border-radius: 10px;
+    background: var(--pure);
+    font-size: 20px;
+    font-weight: 800;
+    padding: 10px 12px;
+    outline: none;
+    color: var(--ink);
+    margin: 10px 0 12px;
+  }
+
+  /* Stamp Summary */
+  .stamp {
+    align-self: center;
+    border: 2px solid var(--ink);
+    border-radius: 999px;
+    padding: 4px 14px;
+    font-size: 11.5px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    margin-bottom: 10px;
+  }
+
+  .summary-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin: 16px 0 20px;
+  }
+
+  .summary-cell {
+    border: 1.5px solid var(--ink);
+    border-radius: 10px;
+    padding: 10px 12px;
+    background: var(--screen-bg);
+  }
+
+  /* =========================================================
+     TODAY & SETTINGS
+     ========================================================= */
+  .seg-pills {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+
+  .seg-pill {
+    border: 1.5px solid var(--ink);
+    border-radius: 10px;
+    background: var(--pure);
+    color: var(--ink);
+    padding: 8px;
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+    font-family: inherit;
+  }
+
+  .seg-pill.active {
+    background: var(--ink);
+    color: var(--pure);
+  }
+
+  /* =========================================================
+     RIGHT PANEL
+     ========================================================= */
+  .side {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .panel {
+    background: var(--pure);
+    border: 1.5px solid var(--ink);
+    padding: 16px 18px;
+  }
+
+  .panel h1 {
+    margin: 0 0 6px;
+    font-size: 20px;
+    font-weight: 800;
+  }
+
+  .panel h3 {
+    margin: 0 0 10px;
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    border-bottom: 1.5px solid var(--ink);
+    padding-bottom: 6px;
+  }
+
+  .panel p {
+    margin: 0 0 10px;
+    font-size: 13px;
+    color: var(--ink-sub);
+  }
+
+  .btn-wrap {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .ctrl-btn {
+    border: 1.5px solid var(--ink);
+    background: var(--pure);
+    color: var(--ink);
+    padding: 6px 11px;
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+    font-family: inherit;
+  }
+
+  .ctrl-btn.active {
+    background: var(--ink);
+    color: var(--pure);
+  }
+
+  .spec-list {
+    margin: 0;
+    padding-left: 18px;
+    font-size: 13px;
+    color: var(--ink-sub);
+  }
+
+  .spec-list li {
+    margin-bottom: 6px;
+  }
+
+  .kbd {
+    display: inline-block;
+    border: 1px solid var(--ink);
+    padding: 0 5px;
+    font-family: ui-monospace, monospace;
+    font-size: 11px;
+    font-weight: 700;
+    background: var(--screen-bg);
+  }
+</style>
+</head>
+<body class="no-lines">
+
+<div class="layout">
+  <!-- LEFT: S4 INTERACTIVE DEVICE -->
+  <div class="device-wrap">
+    <div class="device">
+      <div class="device-bar">
+        <span>S4 · E-INK (360×640)</span>
+        <span>19:16 · 84%</span>
+      </div>
+
+      <div class="screen">
+        <!-- ========== 1. LIBRARY SCREEN ========== -->
+        <div id="scr-library" class="screen-pad">
+          <div class="topbar">
+            <span class="topbar-title"><span class="hole"></span>墨笺 <span style="font-weight:500; font-size:11.5px; color:var(--ink-muted);">InkSlip</span></span>
+            <button class="pill" onclick="syncToast(this)">同步 ✓</button>
+          </div>
+
+          <div class="stats-row">
+            <div class="stat-card">
+              <div class="stat-label">今日新学</div>
+              <div class="stat-val">10<span style="font-size:11.5px; font-weight:500;">/20</span></div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label">待复习</div>
+              <div class="stat-val">31</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label">打卡印章</div>
+              <div class="stat-val">14<span style="font-size:11.5px; font-weight:500;">天</span></div>
+            </div>
+          </div>
+
+          <div class="scroll-area">
+            <div class="deck-card featured" onclick="openDeck('Kaishi 1.5k 中文版')">
+              <div class="deck-card-top">
+                <div class="deck-name"><span class="hole"></span>Kaishi 1.5k 中文版</div>
+                <button class="pill solid" onclick="event.stopPropagation(); startStudy(0)">继续 41</button>
+              </div>
+              <div class="deck-sub">今日新学 10/20 · 复习 31 · 学习中默写已开启</div>
+            </div>
+
+            <div class="deck-card" onclick="openDeck('IELTS 核心词汇 3611')">
+              <div class="deck-card-top">
+                <div class="deck-name"><span class="hole"></span>IELTS 核心词汇 3611</div>
+                <button class="pill" onclick="event.stopPropagation(); startStudy(1)">加学</button>
+              </div>
+              <div class="deck-sub">今日已完成 ✓ · 明日复习 14</div>
+            </div>
+
+            <div class="deck-card" onclick="openDeck('Ultimate Geography')">
+              <div class="deck-card-top">
+                <div class="deck-name"><span class="hole"></span>Ultimate Geography</div>
+                <button class="pill" onclick="event.stopPropagation(); startStudy(0)">开始 20</button>
+              </div>
+              <div class="deck-sub">新卡 20 · 可以开始复习</div>
+            </div>
+          </div>
+
+          <div class="bottom-nav">
+            <button class="nav-pill active" onclick="goScreen('library')">词库</button>
+            <button class="nav-pill" onclick="goScreen('today')">今日已学</button>
+            <button class="nav-pill" onclick="goScreen('settings')">设置</button>
+          </div>
+        </div>
+
+        <!-- ========== 2. DECK DETAIL SCREEN ========== -->
+        <div id="scr-deck" class="screen-pad hidden">
+          <div class="topbar">
+            <button class="plain-btn" onclick="goScreen('library')">← 返回</button>
+            <span class="topbar-title" id="deckTitle">Kaishi 1.5k</span>
+            <span style="width:42px;"></span>
+          </div>
+
+          <div class="scroll-area">
+            <div class="index-card">
+              <div class="index-card-head">
+                <span><span class="hole"></span>DECK INDEX</span>
+                <span>1,500 词</span>
+              </div>
+              <div class="ruled-bg" style="padding:14px;">
+                <div style="font-size:19px; font-weight:800; margin-bottom:6px;" id="deckHeroTitle">Kaishi 1.5k 中文版</div>
+                <div style="font-size:12px; color:var(--ink-sub); line-height:1.7;">
+                  已掌握 412 · 待复习 31<br/>
+                  今日新学 10 / 20 · 可以开始复习
+                </div>
+              </div>
+            </div>
+
+            <button class="b-block-btn solid" onclick="startStudy(0)">
+              <span>继续学习</span>
+              <span>41 项 →</span>
+            </button>
+            <button class="b-block-btn" onclick="startStudy(2)">
+              <span>拼写自测</span>
+              <span>默写练习 →</span>
+            </button>
+
+            <div class="index-card">
+              <div class="index-card-head"><span>牌组设置</span><span>OPTIONS</span></div>
+              <div class="opt-row" onclick="toggleSpellSwitch()">
+                <strong>学习中默写</strong>
+                <span class="pill solid" id="deckSpellSwitch">已开启</span>
+              </div>
+              <div class="opt-row">
+                <strong>每日新卡目标</strong>
+                <span>20 张</span>
+              </div>
+              <div class="opt-row">
+                <strong>浏览全部卡片</strong>
+                <span>1,500 →</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ========== 3. STUDY SCREEN ========== -->
+        <div id="scr-study" class="screen-pad hidden">
+          <div class="topbar">
+            <button class="plain-btn" onclick="goScreen('library')">← 词库</button>
+            <span class="pill" id="studyProgress">12 / 41 · 复习</span>
+          </div>
+
+          <!-- Recognition Front -->
+          <div id="study-front" class="study-card" onclick="revealCard()">
+            <div class="index-card-head">
+              <span><span class="hole"></span><span id="frontCardNo">CARD #0412</span></span>
+              <span onclick="event.stopPropagation(); toggleStar()" id="starFront" style="cursor:pointer;">☆ · 🔊</span>
+            </div>
+            <div class="study-card-body ruled-bg" style="justify-content:center; align-items:center;">
+              <span class="pill" id="frontPos" style="margin-bottom:10px;">名词</span>
+              <div class="b-word" id="frontWord">町民</div>
+              <div class="b-kana" style="margin-top:8px; margin-bottom:0;">轻触卡片或按空格翻看背面</div>
+            </div>
+          </div>
+          <button id="study-reveal-btn" class="b-reveal" onclick="revealCard()">翻看背面</button>
+
+          <!-- Recognition Back -->
+          <div id="study-back" class="study-card hidden">
+            <div class="index-card-head">
+              <span><span class="hole"></span><span id="backDeckTag">Kaishi 1.5k</span></span>
+              <span onclick="toggleStar()" id="starBack" style="cursor:pointer;">★ · 🔊</span>
+            </div>
+            <div class="study-card-body ruled-bg">
+              <div class="b-word" id="backWord">町民</div>
+              <div class="b-kana" id="backKana">ちょうみん · 名词</div>
+              <div class="b-divider"></div>
+              <div class="b-sec-label">释义</div>
+              <div class="b-def" id="backDef">镇上的居民，城镇居民</div>
+              <div class="b-ex-box">
+                <span id="backEx">町民の協力で祭りが成功した。</span>
+                <div class="b-ex-zh" id="backExZh">在镇上居民的协助下，祭典取得了成功。</div>
+              </div>
+            </div>
+          </div>
+          <div id="study-actions" class="b-actions hidden">
+            <button class="b-rate-btn" onclick="rateCard(this)"><strong>重来</strong><span>10分</span></button>
+            <button class="b-rate-btn" onclick="rateCard(this)"><strong>困难</strong><span>1天</span></button>
+            <button class="b-rate-btn" onclick="rateCard(this)"><strong>记得</strong><span>4天</span></button>
+            <button class="b-rate-btn" onclick="rateCard(this)"><strong>很熟</strong><span>9天</span></button>
+          </div>
+
+          <!-- Japanese Tile Spelling -->
+          <div id="study-spell-jp" class="study-card hidden">
+            <div class="index-card-head">
+              <span><span class="hole"></span>SPELLING · 默写</span>
+              <span>日语拼块</span>
+            </div>
+            <div class="study-card-body ruled-bg">
+              <div class="b-sec-label" style="text-align:center; margin-top:4px;">根据释义拼写读音</div>
+              <div class="b-def" style="text-align:center; margin-top:4px; margin-bottom:6px;">镇上的居民，城镇居民</div>
+              <div class="b-slots" id="jpSlots">
+                <div class="b-slot">ち</div>
+                <div class="b-slot">ょ</div>
+                <div class="b-slot">う</div>
+                <div class="b-slot cursor"></div>
+                <div class="b-slot"></div>
+              </div>
+              <div id="jpFeedback" class="b-feedback hidden"></div>
+              <div class="b-tiles">
+                <button class="b-tile" onclick="tapTile(this, 'み')">み</button>
+                <button class="b-tile" onclick="tapTile(this, 'ん')">ん</button>
+                <button class="b-tile" onclick="tapTile(this, 'ま')">ま</button>
+                <button class="b-tile" onclick="tapTile(this, 'し')">し</button>
+                <button class="b-tile" onclick="tapTile(this, 'た')">た</button>
+                <button class="b-tile" onclick="tapTile(this, 'め')">め</button>
+                <button class="b-tile" onclick="tapBack()">⌫</button>
+                <button class="b-tile" onclick="nextCard()">跳过</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- English Keyboard Spelling -->
+          <div id="study-spell-en" class="study-card hidden">
+            <div class="index-card-head">
+              <span><span class="hole"></span>SPELLING · 默写</span>
+              <span>英语键盘</span>
+            </div>
+            <div class="study-card-body ruled-bg">
+              <div class="b-sec-label" style="margin-top:4px;">根据释义拼写英文单词</div>
+              <div class="b-def" style="margin-top:4px;">n. 栖息地，自然环境</div>
+              <input class="b-input" type="text" value="habita" placeholder="输入英文单词..." />
+              <div style="font-size:11.5px; color:var(--ink-muted);">仅展示中文释义，隐藏音标与例句</div>
+              <div style="margin-top:auto; display:grid; grid-template-columns:1fr 2fr; gap:8px;">
+                <button class="b-block-btn" style="justify-content:center; padding:10px;" onclick="flashBtn(this)">提示</button>
+                <button class="b-block-btn solid" style="justify-content:center; padding:10px;" onclick="nextCard()">提交检查</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Section Summary -->
+          <div id="study-summary" class="study-card hidden">
+            <div class="index-card-head">
+              <span><span class="hole"></span>CHECKPOINT</span>
+              <span>2026-12-10</span>
+            </div>
+            <div class="study-card-body ruled-bg" style="justify-content:center;">
+              <div class="stamp">✓ 阶段印章 · 完成 10 项</div>
+              <div style="text-align:center; font-size:21px; font-weight:800;">节奏很稳，继续保持</div>
+              <div style="text-align:center; font-size:12px; color:var(--ink-sub); margin-top:4px;">今日新学 10/20 · 剩余 31 项</div>
+              <div class="summary-grid">
+                <div class="summary-cell"><div class="stat-label">本组用时</div><div class="stat-val">2m 18s</div></div>
+                <div class="summary-cell"><div class="stat-label">一次通过</div><div class="stat-val">90%</div></div>
+                <div class="summary-cell"><div class="stat-label">待巩固</div><div class="stat-val">1</div></div>
+                <div class="summary-cell"><div class="stat-label">今日总计</div><div class="stat-val">22</div></div>
+              </div>
+              <button class="b-block-btn solid" style="justify-content:center;" onclick="nextCard()">继续下一组 →</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- ========== 4. TODAY SCREEN ========== -->
+        <div id="scr-today" class="screen-pad hidden">
+          <div class="topbar">
+            <span class="topbar-title"><span class="hole"></span>今日已学</span>
+            <span class="pill">共 22 词</span>
+          </div>
+          <div class="seg-pills">
+            <button class="seg-pill active" onclick="switchTodayTab(this)">新学 (10)</button>
+            <button class="seg-pill" onclick="switchTodayTab(this)">复习 (12)</button>
+          </div>
+          <div class="scroll-area">
+            <div class="index-card">
+              <div class="opt-row"><div><strong>町民</strong> <span style="font-size:12px; color:var(--ink-sub);">ちょうみん</span></div><span style="font-size:12px; color:var(--ink-muted);">镇上的居民</span></div>
+              <div class="opt-row"><div><strong>準備</strong> <span style="font-size:12px; color:var(--ink-sub);">じゅんび</span></div><span style="font-size:12px; color:var(--ink-muted);">准备，预备</span></div>
+              <div class="opt-row"><div><strong>約束</strong> <span style="font-size:12px; color:var(--ink-sub);">やくそく</span></div><span style="font-size:12px; color:var(--ink-muted);">约定，承诺</span></div>
+              <div class="opt-row"><div><strong>habitat</strong></div><span style="font-size:12px; color:var(--ink-muted);">栖息地</span></div>
+              <div class="opt-row"><div><strong>resilient</strong></div><span style="font-size:12px; color:var(--ink-muted);">有韧性的</span></div>
+            </div>
+          </div>
+          <div class="bottom-nav">
+            <button class="nav-pill" onclick="goScreen('library')">词库</button>
+            <button class="nav-pill active" onclick="goScreen('today')">今日已学</button>
+            <button class="nav-pill" onclick="goScreen('settings')">设置</button>
+          </div>
+        </div>
+
+        <!-- ========== 5. SETTINGS SCREEN ========== -->
+        <div id="scr-settings" class="screen-pad hidden">
+          <div class="topbar">
+            <span class="topbar-title"><span class="hole"></span>设置</span>
+            <span class="pill">S4 E-Ink</span>
+          </div>
+          <div class="scroll-area">
+            <div class="index-card">
+              <div class="index-card-head"><span>墨水屏显示与手感</span><span>DISPLAY</span></div>
+              <div class="opt-row" onclick="toggleBg()"><strong>纯白高对比底色</strong><span class="pill" id="einkSwitch">纸感</span></div>
+              <div class="opt-row" onclick="toggleLines()"><strong>卡片淡横格线</strong><span class="pill solid" id="lineSwitch">已开启</span></div>
+              <div class="opt-row"><strong>音量键翻面 / 评分</strong><span class="pill solid">已开启</span></div>
+            </div>
+            <div class="index-card">
+              <div class="index-card-head"><span>学习与同步</span><span>SYNC</span></div>
+              <div class="opt-row"><strong>打乱学习顺序</strong><span class="pill solid">已开启</span></div>
+              <div class="opt-row"><strong>默认每日新卡目标</strong><span>20 张</span></div>
+              <div class="opt-row"><strong>WebDAV 云同步</strong><span>坚果云 · 已连接</span></div>
+              <div class="opt-row"><strong>从旧版 Cards 迁移词库</strong><span>导入 →</span></div>
+            </div>
+          </div>
+          <div class="bottom-nav">
+            <button class="nav-pill" onclick="goScreen('library')">词库</button>
+            <button class="nav-pill" onclick="goScreen('today')">今日已学</button>
+            <button class="nav-pill active" onclick="goScreen('settings')">设置</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT: QUICK JUMP & SPEC -->
+  <div class="side">
+    <div class="panel">
+      <h1>墨笺 InkSlip · S4 原型（Style B 实体索引卡）</h1>
+      <p>完全围绕「实体索引卡 / 纸片手账风」打造的全流程 S4 原型。你可以和刚才的 A+D 版本并排对比手感：</p>
+
+      <div style="margin-bottom:10px; font-size:12px; font-weight:800;">页面直达：</div>
+      <div class="btn-wrap" style="margin-bottom:14px;">
+        <button class="ctrl-btn active" data-jump="library" onclick="jumpTo('library')">1. 词库首页</button>
+        <button class="ctrl-btn" data-jump="deck" onclick="jumpTo('deck')">2. 牌组详情</button>
+        <button class="ctrl-btn" data-jump="study-front" onclick="jumpTo('study-front')">3. 认词正面</button>
+        <button class="ctrl-btn" data-jump="study-back" onclick="jumpTo('study-back')">4. 认词背面</button>
+        <button class="ctrl-btn" data-jump="study-jp" onclick="jumpTo('study-jp')">5. 日语默写</button>
+        <button class="ctrl-btn" data-jump="study-en" onclick="jumpTo('study-en')">6. 英语默写</button>
+        <button class="ctrl-btn" data-jump="study-summary" onclick="jumpTo('study-summary')">7. 阶段小结</button>
+        <button class="ctrl-btn" data-jump="today" onclick="jumpTo('today')">8. 今日已学</button>
+        <button class="ctrl-btn" data-jump="settings" onclick="jumpTo('settings')">9. 设置页</button>
+      </div>
+
+      <div style="margin-bottom:10px; font-size:12px; font-weight:800;">显示调节：</div>
+      <div class="btn-wrap">
+        <button class="ctrl-btn" id="bgBtn" onclick="toggleBg()">底色：墨水屏纸感</button>
+        <button class="ctrl-btn active" id="linesBtn" onclick="toggleLines()">横格线：开启</button>
+        <button class="ctrl-btn" id="sizeBtn" onclick="toggleSize()">字号：标准</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h3>Style B 实体索引卡 · 设计细节</h3>
+      <ul class="spec-list">
+        <li><strong>核心视觉元素</strong>：14px 圆角粗框卡片、顶部打孔圆点（<code>○</code>）、虚线装订线、胶囊进度与状态标签。</li>
+        <li><strong>淡横格线可开关</strong>：背词卡内衬淡淡横格线，手账仪式感很强；考虑到部分墨水屏灰度表现差异，设置里提供「关闭横格线」开关，一键变纯白卡片。</li>
+        <li><strong>手账打卡印章</strong>：每完成 10 项的阶段小结采用「✓ 阶段印章」样式，强化“好玩”和成就感。</li>
+        <li><strong>独立圆角按键</strong>：底部 4 档评分按钮与拼块均为独立圆角按钮，点击瞬时反色，绝无水波纹残影。</li>
+        <li><strong>键盘 / 实体按键预演</strong>：在学习页可按 <span class="kbd">Space</span> 翻面，按 <span class="kbd">1</span> <span class="kbd">2</span> <span class="kbd">3</span> <span class="kbd">4</span> 评分并切换下一张。</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<script>
+  const cards = [
+    {
+      no: 'CARD #0412',
+      deck: 'Kaishi 1.5k',
+      progress: '12 / 41 · 复习',
+      mode: 'rec',
+      pos: '名词',
+      word: '町民',
+      kana: 'ちょうみん · 名词',
+      def: '镇上的居民，城镇居民',
+      ex: '町民の協力で祭りが成功した。',
+      exZh: '在镇上居民的协助下，祭典取得了成功。',
+    },
+    {
+      no: 'CARD #1088',
+      deck: 'IELTS 核心词汇',
+      progress: '13 / 41 · 复习',
+      mode: 'rec',
+      pos: 'adj.',
+      word: 'resilient',
+      kana: '/rɪˈzɪliənt/ · 形容词',
+      def: '有韧性的；能迅速恢复的；有弹性的',
+      ex: 'Local communities proved remarkably resilient after the storm.',
+      exZh: '暴风雨过后，当地社区表现出了惊人的韧性。',
+    },
+    {
+      deck: 'Kaishi 1.5k',
+      progress: '14 / 41 · 默写',
+      mode: 'spell-jp',
+    },
+    {
+      no: 'CARD #0413',
+      deck: 'Kaishi 1.5k',
+      progress: '15 / 41 · 新词',
+      mode: 'rec',
+      pos: '名词 · 自サ',
+      word: '準備',
+      kana: 'じゅんび · 名词',
+      def: '准备，预备',
+      ex: '旅行の準備はもう終わりましたか。',
+      exZh: '旅行的准备已经做好了吗？',
+    },
+    {
+      deck: 'Kaishi 1.5k',
+      progress: '15 / 41 · 小结',
+      mode: 'summary',
+    }
+  ];
+
+  let cardIdx = 0;
+
+  function updateJumpActive(key) {
+    document.querySelectorAll('[data-jump]').forEach(b => {
+      b.classList.toggle('active', b.dataset.jump === key);
+    });
+  }
+
+  function goScreen(name) {
+    ['library', 'deck', 'study', 'today', 'settings'].forEach(s => {
+      document.getElementById('scr-' + s).classList.toggle('hidden', s !== name);
+    });
+    if (name !== 'study') updateJumpActive(name);
+  }
+
+  function openDeck(title) {
+    document.getElementById('deckTitle').textContent = title;
+    document.getElementById('deckHeroTitle').textContent = title;
+    goScreen('deck');
+  }
+
+  function startStudy(idx) {
+    cardIdx = idx;
+    goScreen('study');
+    renderCard();
+  }
+
+  function renderCard() {
+    const c = cards[cardIdx % cards.length];
+    document.getElementById('studyProgress').textContent = c.progress;
+
+    ['study-front', 'study-reveal-btn', 'study-back', 'study-actions', 'study-spell-jp', 'study-spell-en', 'study-summary']
+      .forEach(id => document.getElementById(id).classList.add('hidden'));
+
+    if (c.mode === 'rec') {
+      document.getElementById('frontCardNo').textContent = c.no;
+      document.getElementById('frontPos').textContent = c.pos;
+      document.getElementById('frontWord').textContent = c.word;
+      document.getElementById('backDeckTag').textContent = c.deck;
+      document.getElementById('backWord').textContent = c.word;
+      document.getElementById('backKana').textContent = c.kana;
+      document.getElementById('backDef').textContent = c.def;
+      document.getElementById('backEx').textContent = c.ex;
+      document.getElementById('backExZh').textContent = c.exZh;
+      document.getElementById('study-front').classList.remove('hidden');
+      document.getElementById('study-reveal-btn').classList.remove('hidden');
+      updateJumpActive('study-front');
+    } else if (c.mode === 'spell-jp') {
+      document.getElementById('study-spell-jp').classList.remove('hidden');
+      updateJumpActive('study-jp');
+    } else if (c.mode === 'summary') {
+      document.getElementById('study-summary').classList.remove('hidden');
+      updateJumpActive('study-summary');
+    }
+  }
+
+  function revealCard() {
+    document.getElementById('study-front').classList.add('hidden');
+    document.getElementById('study-reveal-btn').classList.add('hidden');
+    document.getElementById('study-back').classList.remove('hidden');
+    document.getElementById('study-actions').classList.remove('hidden');
+    updateJumpActive('study-back');
+  }
+
+  function rateCard(btn) {
+    flashBtn(btn);
+    setTimeout(nextCard, 120);
+  }
+
+  function nextCard() {
+    cardIdx = (cardIdx + 1) % cards.length;
+    renderCard();
+  }
+
+  function jumpTo(key) {
+    if (key === 'library' || key === 'deck' || key === 'today' || key === 'settings') {
+      goScreen(key);
+      return;
+    }
+    goScreen('study');
+    if (key === 'study-front') { cardIdx = 0; renderCard(); }
+    if (key === 'study-back') { cardIdx = 0; renderCard(); revealCard(); }
+    if (key === 'study-jp') { cardIdx = 2; renderCard(); }
+    if (key === 'study-en') {
+      ['study-front', 'study-reveal-btn', 'study-back', 'study-actions', 'study-spell-jp', 'study-summary']
+        .forEach(id => document.getElementById(id).classList.add('hidden'));
+      document.getElementById('study-spell-en').classList.remove('hidden');
+      document.getElementById('studyProgress').textContent = '16 / 41 · 默写';
+      updateJumpActive('study-en');
+    }
+    if (key === 'study-summary') { cardIdx = 4; renderCard(); }
+  }
+
+  const jpChars = ['ち', 'ょ', 'う'];
+  function renderJpSlots() {
+    const slots = document.querySelectorAll('#jpSlots .b-slot');
+    slots.forEach((s, i) => {
+      s.textContent = jpChars[i] || '';
+      s.classList.toggle('cursor', i === jpChars.length);
+    });
+  }
+  function tapTile(btn, ch) {
+    flashBtn(btn);
+    if (jpChars.length < 5) {
+      jpChars.push(ch);
+      renderJpSlots();
+      if (jpChars.length === 5) {
+        const word = jpChars.join('');
+        const fb = document.getElementById('jpFeedback');
+        fb.classList.remove('hidden');
+        fb.textContent = word === 'ちょうみん' ? '✓ 拼写正确：ちょうみん（已自动朗读）' : '✕ 正确读音：ちょうみん（请按退格重拼）';
+      }
+    }
+  }
+  function tapBack() {
+    if (jpChars.length > 0) jpChars.pop();
+    document.getElementById('jpFeedback').classList.add('hidden');
+    renderJpSlots();
+  }
+
+  function toggleStar() {
+    const f = document.getElementById('starFront');
+    const b = document.getElementById('starBack');
+    const starred = f.textContent.includes('☆');
+    f.textContent = starred ? '★ · 🔊' : '☆ · 🔊';
+    b.textContent = starred ? '★ · 🔊' : '☆ · 🔊';
+  }
+
+  function toggleSpellSwitch() {
+    const s = document.getElementById('deckSpellSwitch');
+    const on = s.classList.toggle('solid');
+    s.textContent = on ? '已开启' : '已关闭';
+  }
+
+  function switchTodayTab(btn) {
+    document.querySelectorAll('.seg-pill').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+  }
+
+  function syncToast(btn) {
+    btn.textContent = '同步中…';
+    setTimeout(() => { btn.textContent = '同步 ✓'; }, 400);
+  }
+
+  function flashBtn(el) {
+    el.classList.add('pressed');
+    setTimeout(() => el.classList.remove('pressed'), 140);
+  }
+
+  function toggleBg() {
+    const pure = document.body.classList.toggle('pure-white');
+    document.getElementById('bgBtn').textContent = pure ? '底色：纯白高对比' : '底色：墨水屏纸感';
+    document.getElementById('bgBtn').classList.toggle('active', pure);
+    const sw = document.getElementById('einkSwitch');
+    sw.classList.toggle('solid', pure);
+    sw.textContent = pure ? '纯白高对比' : '纸感';
+  }
+
+  function toggleLines() {
+    const off = document.body.classList.toggle('no-lines');
+    document.getElementById('linesBtn').textContent = off ? '横格线：关闭' : '横格线：开启';
+    document.getElementById('linesBtn').classList.toggle('active', !off);
+    const sw = document.getElementById('lineSwitch');
+    sw.classList.toggle('solid', !off);
+    sw.textContent = off ? '已关闭' : '已开启';
+  }
+
+  function toggleSize() {
+    const large = document.body.classList.toggle('large-text');
+    document.getElementById('sizeBtn').textContent = large ? '字号：偏大' : '字号：标准';
+    document.getElementById('sizeBtn').classList.toggle('active', large);
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if (document.getElementById('scr-study').classList.contains('hidden')) return;
+    if (e.code === 'Space' && !document.getElementById('study-front').classList.contains('hidden')) {
+      e.preventDefault();
+      revealCard();
+    } else if (['Digit1', 'Digit2', 'Digit3', 'Digit4'].includes(e.code) && !document.getElementById('study-back').classList.contains('hidden')) {
+      const idx = parseInt(e.code.replace('Digit', ''), 10) - 1;
+      const btns = document.querySelectorAll('#study-actions .b-rate-btn');
+      if (btns[idx]) rateCard(btns[idx]);
+    }
+  });
+</script>
+</body>
+</html>
