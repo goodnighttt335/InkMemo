@@ -1,0 +1,229 @@
+package com.liangye.inkmemo.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.kompakt.flashcards.core.Card
+import app.kompakt.flashcards.core.Deck
+import app.kompakt.flashcards.core.Fsrs
+import app.kompakt.flashcards.core.LibraryData
+import app.kompakt.flashcards.core.RichText
+import app.kompakt.flashcards.core.cardsOf
+import app.kompakt.flashcards.core.newCardsStudiedOn
+import app.kompakt.flashcards.core.nextDue
+import app.kompakt.flashcards.core.sessionNewLimit
+import app.kompakt.flashcards.core.studyDay
+import app.kompakt.flashcards.core.studyTasks
+import com.liangye.inkmemo.data.InkMemoSettings
+
+@Composable
+fun DeckScreen(
+    deck: Deck,
+    library: LibraryData,
+    settings: InkMemoSettings,
+    now: Long,
+    onBack: () -> Unit,
+    onStartStudy: () -> Unit,
+    onStartSpellingPractice: () -> Unit,
+    onToggleSpell: () -> Unit,
+    onChangeDailyLimit: (Int) -> Unit,
+) {
+    val bg = EinkPalette.background(settings.pureWhiteBg)
+    val ids = setOf(deck.id)
+    val day = studyDay(now)
+    val cards = library.cardsOf(deck.id)
+    val deckLimit = settings.dailyNewLimitFor(deck.id)
+    val newLimit = library.sessionNewLimit(day, ids, settings::dailyNewLimitFor)
+    val tasks = library.studyTasks(ids, now, newLimit, shuffle = false)
+    val studiedNew = library.newCardsStudiedOn(day, ids)
+    val dueCount = cards.count { !it.review.isNew && it.review.due <= now }
+    val masteredCount = cards.count { it.review.reps > 0 && !it.review.relearning }
+    val next = library.nextDue(ids, now)
+    var showBrowse by remember { mutableStateOf(false) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(bg),
+    ) {
+        EinkTopBar(
+            title = if (showBrowse) "全部卡片 (${cards.size})" else "牌组详情",
+            bg = bg,
+            left = {
+                Text(
+                    text = "← 返回",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = EinkPalette.Ink,
+                    modifier = Modifier.einkClickable { if (showBrowse) showBrowse = false else onBack() },
+                )
+            },
+        )
+
+        if (showBrowse) {
+            LazyColumn(modifier = Modifier.weight(1f)) {
+                items(cards, key = { it.id }) { card ->
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                    ) {
+                        Text(
+                            text = RichText.plain(card.front),
+                            fontFamily = FontFamily.Serif,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = EinkPalette.Ink,
+                        )
+                        Text(
+                            text = RichText.plain(card.back).replace('\n', ' '),
+                            fontSize = 12.5.sp,
+                            color = EinkPalette.InkSub,
+                            maxLines = 2,
+                            modifier = Modifier.padding(top = 4.dp),
+                        )
+                    }
+                    HorizontalDivider(thickness = 1.dp, color = EinkPalette.LineLight)
+                }
+            }
+            return@Column
+        }
+
+        Column(modifier = Modifier.weight(1f)) {
+            Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 18.dp)) {
+                Text(
+                    text = deck.name,
+                    fontFamily = FontFamily.Serif,
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Black,
+                    color = EinkPalette.Ink,
+                )
+                Spacer(Modifier.height(6.dp))
+                val nextLabel = when {
+                    next == null -> "暂无后续复习"
+                    next <= now -> "可以开始复习"
+                    else -> "${Fsrs.formatInterval(next - now)}后复习"
+                }
+                Text(
+                    text = "总计 ${cards.size} 词 · 已学 $masteredCount · 待复习 $dueCount\n今日新学 $studiedNew/${if (deckLimit == 0) "不限" else deckLimit} · $nextLabel",
+                    fontSize = 12.5.sp,
+                    lineHeight = 19.sp,
+                    color = EinkPalette.InkSub,
+                )
+            }
+            HorizontalDivider(thickness = 1.5.dp, color = EinkPalette.Ink)
+
+            Column(
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                EinkBlockButton(
+                    text = if (tasks.isNotEmpty()) "继续学习" else "暂无待学任务",
+                    trailing = if (tasks.isNotEmpty()) "${tasks.size} 项 →" else null,
+                    solid = tasks.isNotEmpty(),
+                    onClick = { if (tasks.isNotEmpty()) onStartStudy() },
+                )
+                EinkBlockButton(
+                    text = "拼写自测",
+                    trailing = "自由默写 →",
+                    onClick = onStartSpellingPractice,
+                )
+            }
+            HorizontalDivider(thickness = 1.5.dp, color = EinkPalette.Ink)
+
+            Text(
+                text = "牌组选项",
+                fontSize = 11.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = EinkPalette.InkMuted,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            )
+            HorizontalDivider(thickness = 1.dp, color = EinkPalette.LineLight)
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .einkClickable { onToggleSpell() }
+                    .padding(horizontal = 16.dp, vertical = 13.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("学习中默写", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = EinkPalette.Ink)
+                EinkActionChip(label = if (deck.spellEnabled) "已开启" else "已关闭", solid = deck.spellEnabled, onClick = onToggleSpell)
+            }
+            HorizontalDivider(thickness = 1.dp, color = EinkPalette.LineLight)
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("每日新卡目标", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = EinkPalette.Ink)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    EinkActionChip(label = "−5", onClick = { onChangeDailyLimit((deckLimit - 5).coerceAtLeast(0)) })
+                    Text(if (deckLimit == 0) "不限" else "$deckLimit 张", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = EinkPalette.Ink)
+                    EinkActionChip(label = "+5", onClick = { onChangeDailyLimit(deckLimit + 5) })
+                }
+            }
+            HorizontalDivider(thickness = 1.dp, color = EinkPalette.LineLight)
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .einkClickable { showBrowse = true }
+                    .padding(horizontal = 16.dp, vertical = 13.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("浏览全部卡片", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = EinkPalette.Ink)
+                Text("${cards.size} →", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = EinkPalette.Ink)
+            }
+            HorizontalDivider(thickness = 1.dp, color = EinkPalette.LineLight)
+        }
+    }
+}
+
+@Preview(showBackground = true, widthDp = 360, heightDp = 640, name = "牌组详情")
+@Composable
+private fun DeckScreenPreview() {
+    val deck = Deck("d1", null, "Kaishi 1.5k 中文版", 0, spellEnabled = true)
+    val lib = LibraryData(
+        decks = listOf(deck),
+        cards = listOf(Card("1", "d1", "町民", "ちょうみん · 镇上的居民")),
+    )
+    DeckScreen(
+        deck = deck,
+        library = lib,
+        settings = InkMemoSettings(),
+        now = 1000L,
+        onBack = {},
+        onStartStudy = {},
+        onStartSpellingPractice = {},
+        onToggleSpell = {},
+        onChangeDailyLimit = {},
+    )
+}

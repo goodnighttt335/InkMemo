@@ -1,0 +1,580 @@
+package com.liangye.inkmemo.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.kompakt.flashcards.core.Card
+import app.kompakt.flashcards.core.Fsrs
+import app.kompakt.flashcards.core.LearningSession
+import app.kompakt.flashcards.core.LibraryData
+import app.kompakt.flashcards.core.Rating
+import app.kompakt.flashcards.core.RichText
+import app.kompakt.flashcards.core.StudyKind
+import app.kompakt.flashcards.core.StudyTask
+import app.kompakt.flashcards.core.applyStudyResult
+import app.kompakt.flashcards.core.buildSpellTiles
+import app.kompakt.flashcards.core.cardsOf
+import app.kompakt.flashcards.core.englishContent
+import app.kompakt.flashcards.core.insertUnlockedTask
+import app.kompakt.flashcards.core.isSpellCorrect
+import app.kompakt.flashcards.core.sessionNewLimit
+import app.kompakt.flashcards.core.spellPrompt
+import app.kompakt.flashcards.core.studyDay
+import app.kompakt.flashcards.core.studyTasks
+import app.kompakt.flashcards.core.toggleStar
+import com.liangye.inkmemo.data.InkMemoSettings
+
+data class StudyKeyCallbacks(
+    val onPrimary: () -> Unit,
+    val onAgain: () -> Unit,
+)
+
+@Composable
+fun StudyScreen(
+    deckId: String,
+    deckName: String,
+    spellingOnly: Boolean,
+    library: LibraryData,
+    settings: InkMemoSettings,
+    onUpdateLibrary: ((LibraryData) -> LibraryData) -> Unit,
+    onRegisterKeyHandler: (StudyKeyCallbacks?) -> Unit,
+    onExit: () -> Unit,
+) {
+    val bg = EinkPalette.background(settings.pureWhiteBg)
+    val initialQueue = remember(deckId, spellingOnly) {
+        val now = System.currentTimeMillis()
+        val ids = setOf(deckId)
+        if (spellingOnly) {
+            library.cardsOf(deckId)
+                .filter { it.spellPrompt() != null }
+                .let { if (settings.shuffle) it.shuffled() else it }
+                .map { StudyTask(it.id, StudyKind.SPELLING) }
+        } else {
+            val limit = library.sessionNewLimit(studyDay(now), ids, settings::dailyNewLimitFor)
+            library.studyTasks(ids, now, limit, shuffle = settings.shuffle)
+        }
+    }
+
+    var session by remember { mutableStateOf(LearningSession(initialQueue)) }
+    var revealed by remember { mutableStateOf(false) }
+    var spellInput by remember { mutableStateOf("") }
+    var spellFeedback by remember { mutableStateOf<String?>(null) }
+    var spellHintUsed by remember { mutableStateOf(false) }
+    var isCorrecting by remember { mutableStateOf(false) }
+
+    val task = session.queue.firstOrNull()
+    val card = task?.let { t -> library.cards.firstOrNull { it.id == t.cardId } }
+    val totalInitial = remember(initialQueue) { initialQueue.size.coerceAtLeast(1) }
+    val doneCount = session.section.total
+    val fsrs = remember { Fsrs() }
+
+    fun rateRecognition(rating: Rating) {
+        val t = task ?: return
+        val before = card ?: return
+        val now = System.currentTimeMillis()
+        val transition = session.recognitionRated(rating)
+        if (!spellingOnly) {
+            var updatedLib = library
+            onUpdateLibrary { lib ->
+                val next = lib.applyStudyResult(t, transition.rating, rating, now)
+                updatedLib = next
+                next
+            }
+            val after = updatedLib.cards.firstOrNull { it.id == before.id }
+            val nextQueue = insertUnlockedTask(transition.session.queue, before, after, now)
+            session = transition.session.copy(queue = nextQueue)
+        } else {
+            session = transition.session
+        }
+        revealed = false
+        spellInput = ""
+        spellFeedback = null
+        spellHintUsed = false
+        isCorrecting = false
+    }
+
+    DisposableEffect(task, revealed, session.paused, settings.volumeKeyStudy) {
+        if (!settings.volumeKeyStudy || session.paused || task == null || task.kind != StudyKind.RECOGNITION) {
+            onRegisterKeyHandler(null)
+        } else {
+            onRegisterKeyHandler(
+                StudyKeyCallbacks(
+                    onPrimary = {
+                        if (!revealed) revealed = true else rateRecognition(Rating.GOOD)
+                    },
+                    onAgain = {
+                        if (revealed) rateRecognition(Rating.AGAIN) else revealed = true
+                    },
+                ),
+            )
+        }
+        onDispose { onRegisterKeyHandler(null) }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(bg),
+    ) {
+        EinkTopBar(
+            title = deckName,
+            bg = bg,
+            left = {
+                Text(
+                    text = "← 词库",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = EinkPalette.Ink,
+                    modifier = Modifier.einkClickable { onExit() },
+                )
+            },
+            right = {
+                Text(
+                    text = "${(doneCount + if (task != null) 1 else 0).coerceAtMost(totalInitial)} / $totalInitial",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = EinkPalette.Ink,
+                )
+            },
+        )
+
+        if (session.paused) {
+            SectionSummaryView(
+                completed = session.section.total,
+                summaryLine = session.section.description,
+                remaining = session.queue.size,
+                onContinue = { session = session.continueSection() },
+                onExit = onExit,
+            )
+            return@Column
+        }
+
+        if (task == null || card == null) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .padding(24.dp),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text("本轮学习已完成", fontFamily = FontFamily.Serif, fontSize = 24.sp, fontWeight = FontWeight.Black, color = EinkPalette.Ink)
+                Spacer(Modifier.height(8.dp))
+                Text(session.section.description, fontSize = 13.sp, color = EinkPalette.InkSub)
+                Spacer(Modifier.height(24.dp))
+                EinkBlockButton(text = "返回词库", solid = true, onClick = onExit)
+            }
+            return@Column
+        }
+
+        val phaseLabel = when {
+            task.kind == StudyKind.SPELLING && isCorrecting -> "默写纠错 · 请照答案重拼"
+            task.kind == StudyKind.SPELLING -> "默写练习"
+            card.review.relearning -> "重学旧词"
+            card.review.isNew -> "今日新词"
+            else -> "复习旧词"
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("$phaseLabel · 队列剩 ${session.queue.size}", fontSize = 11.sp, color = EinkPalette.InkSub)
+            Text(
+                text = if (card.starred) "★ 已收藏" else "☆ 收藏",
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.Bold,
+                color = EinkPalette.Ink,
+                modifier = Modifier.einkClickable { onUpdateLibrary { it.toggleStar(card.id) } },
+            )
+        }
+        HorizontalDivider(thickness = 1.dp, color = EinkPalette.Ink)
+
+        if (task.kind == StudyKind.RECOGNITION) {
+            if (!revealed) {
+                RecognitionFrontView(
+                    card = card,
+                    modifier = Modifier.weight(1f),
+                    onReveal = { revealed = true },
+                )
+                HorizontalDivider(thickness = 2.dp, color = EinkPalette.Ink)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(EinkPalette.Ink)
+                        .einkClickable { revealed = true }
+                        .padding(vertical = 16.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text("显示答案", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp, color = EinkPalette.PureWhite)
+                }
+            } else {
+                val now = System.currentTimeMillis()
+                RecognitionBackView(
+                    card = card,
+                    modifier = Modifier.weight(1f),
+                )
+                HorizontalDivider(thickness = 2.dp, color = EinkPalette.Ink)
+                Row(modifier = Modifier.fillMaxWidth().background(bg)) {
+                    val ratings = listOf(
+                        Rating.AGAIN to "重来",
+                        Rating.HARD to "困难",
+                        Rating.GOOD to "记得",
+                        Rating.EASY to "很熟",
+                    )
+                    ratings.forEachIndexed { idx, (r, label) ->
+                        val preview = fsrs.next(card.review, r, now)
+                        val interval = Fsrs.formatInterval((preview.due - now).coerceAtLeast(60_000L))
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .einkClickable { rateRecognition(r) }
+                                .padding(vertical = 12.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Text(label, fontSize = 13.5.sp, fontWeight = FontWeight.ExtraBold, color = EinkPalette.Ink)
+                            Text(interval, fontSize = 10.5.sp, color = EinkPalette.InkMuted)
+                        }
+                        if (idx < ratings.lastIndex) {
+                            Box(modifier = Modifier.background(EinkPalette.Ink).padding(horizontal = 0.5.dp, vertical = 28.dp))
+                        }
+                    }
+                }
+            }
+        } else {
+            val prompt = card.spellPrompt()
+            if (prompt == null) {
+                session = session.copy(queue = session.queue.drop(1))
+            } else {
+                val target = prompt.target
+                val tiles = remember(card.id, isCorrecting) {
+                    if (prompt.isJapanese) {
+                        val pool = library.cardsOf(card.deckId).mapNotNull { it.spellPrompt()?.target }.filter { it != target }
+                        buildSpellTiles(target, pool)
+                    } else emptyList()
+                }
+                SpellingView(
+                    meaning = prompt.meaning,
+                    target = target,
+                    isJapanese = prompt.isJapanese,
+                    isCorrecting = isCorrecting,
+                    tiles = tiles,
+                    input = spellInput,
+                    feedback = spellFeedback,
+                    modifier = Modifier.weight(1f),
+                    onInputChange = { spellInput = it; spellFeedback = null },
+                    onHint = {
+                        spellHintUsed = true
+                        spellFeedback = "提示：${prompt.kanjiHint ?: target.take(2)}"
+                    },
+                    onSubmit = {
+                        if (isSpellCorrect(spellInput, target)) {
+                            if (isCorrecting) {
+                                val res = session.spellingCorrected()
+                                val committedRating = res.rating
+                                if (!spellingOnly && committedRating != null) {
+                                    val now = System.currentTimeMillis()
+                                    onUpdateLibrary { it.applyStudyResult(task, committedRating, committedRating, now) }
+                                }
+                                session = res.session
+                                spellInput = ""
+                                spellFeedback = null
+                                isCorrecting = false
+                            } else {
+                                val res = session.spellingPassed(spellHintUsed)
+                                val committedRating = res.rating
+                                if (!spellingOnly && committedRating != null) {
+                                    val now = System.currentTimeMillis()
+                                    onUpdateLibrary { it.applyStudyResult(task, committedRating, committedRating, now) }
+                                }
+                                session = res.session
+                                spellInput = ""
+                                spellFeedback = null
+                                spellHintUsed = false
+                            }
+                        } else {
+                            if (!isCorrecting) {
+                                session = session.spellingFailed()
+                                isCorrecting = true
+                                spellInput = ""
+                                spellFeedback = "答案：$target（请照着输入一遍）"
+                            } else {
+                                spellFeedback = "还未一致，请照答案输入：$target"
+                            }
+                        }
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun RecognitionFrontView(
+    card: Card,
+    modifier: Modifier = Modifier,
+    onReveal: () -> Unit,
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .einkClickable(onClick = onReveal)
+            .padding(horizontal = 24.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            text = RichText.plain(card.front),
+            fontFamily = FontFamily.Serif,
+            fontSize = 36.sp,
+            fontWeight = FontWeight.Black,
+            textAlign = TextAlign.Center,
+            lineHeight = 44.sp,
+            color = EinkPalette.Ink,
+        )
+        Spacer(Modifier.height(18.dp))
+        Box(modifier = Modifier.width(32.dp).height(1.5.dp).background(EinkPalette.Ink))
+        Spacer(Modifier.height(14.dp))
+        Text("轻触屏幕或按音量下键显示答案", fontSize = 12.sp, color = EinkPalette.InkMuted)
+    }
+}
+
+@Composable
+private fun RecognitionBackView(
+    card: Card,
+    modifier: Modifier = Modifier,
+) {
+    val parsedEn = remember(card.id) { card.englishContent() }
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp, vertical = 20.dp),
+    ) {
+        Text(
+            text = RichText.plain(card.front),
+            fontFamily = FontFamily.Serif,
+            fontSize = 32.sp,
+            fontWeight = FontWeight.Black,
+            color = EinkPalette.Ink,
+        )
+        if (parsedEn != null) {
+            if (parsedEn.metadata.isNotBlank()) {
+                Text(parsedEn.metadata, fontSize = 14.sp, color = EinkPalette.InkSub, modifier = Modifier.padding(top = 4.dp))
+            }
+            Spacer(Modifier.height(12.dp))
+            HorizontalDivider(thickness = 1.dp, color = EinkPalette.Ink)
+            Spacer(Modifier.height(14.dp))
+            Text("释义", fontSize = 10.5.sp, fontWeight = FontWeight.ExtraBold, color = EinkPalette.InkMuted)
+            Spacer(Modifier.height(4.dp))
+            Text(parsedEn.meaning, fontFamily = FontFamily.Serif, fontSize = 17.5.sp, fontWeight = FontWeight.Bold, lineHeight = 27.sp, color = EinkPalette.Ink)
+            if (parsedEn.examples.isNotEmpty()) {
+                Spacer(Modifier.height(14.dp))
+                Text("例句", fontSize = 10.5.sp, fontWeight = FontWeight.ExtraBold, color = EinkPalette.InkMuted)
+                Spacer(Modifier.height(4.dp))
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    Box(modifier = Modifier.width(2.dp).background(EinkPalette.Ink))
+                    Text(
+                        text = parsedEn.examples.joinToString("\n\n"),
+                        fontFamily = FontFamily.Serif,
+                        fontSize = 14.sp,
+                        lineHeight = 22.sp,
+                        color = EinkPalette.Ink,
+                        modifier = Modifier.padding(start = 10.dp),
+                    )
+                }
+            }
+        } else {
+            Spacer(Modifier.height(12.dp))
+            HorizontalDivider(thickness = 1.dp, color = EinkPalette.Ink)
+            Spacer(Modifier.height(14.dp))
+            Text("释义与例句", fontSize = 10.5.sp, fontWeight = FontWeight.ExtraBold, color = EinkPalette.InkMuted)
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = RichText.plain(card.back),
+                fontFamily = FontFamily.Serif,
+                fontSize = 17.sp,
+                lineHeight = 27.sp,
+                color = EinkPalette.Ink,
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SpellingView(
+    meaning: String,
+    target: String,
+    isJapanese: Boolean,
+    isCorrecting: Boolean,
+    tiles: List<String>,
+    input: String,
+    feedback: String?,
+    modifier: Modifier = Modifier,
+    onInputChange: (String) -> Unit,
+    onHint: () -> Unit,
+    onSubmit: () -> Unit,
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 18.dp),
+    ) {
+        Text(
+            text = if (isCorrecting) "照答案重新拼写" else "默写 · 根据释义拼写",
+            fontSize = 10.5.sp,
+            fontWeight = FontWeight.ExtraBold,
+            color = EinkPalette.InkMuted,
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(meaning, fontFamily = FontFamily.Serif, fontSize = 18.sp, fontWeight = FontWeight.Bold, lineHeight = 26.sp, color = EinkPalette.Ink)
+        Spacer(Modifier.height(14.dp))
+
+        if (isJapanese) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val len = target.length.coerceAtLeast(input.length)
+                for (i in 0 until len) {
+                    val ch = input.getOrNull(i)?.toString().orEmpty()
+                    Box(
+                        modifier = Modifier
+                            .width(34.dp)
+                            .height(40.dp)
+                            .border(1.5.dp, EinkPalette.Ink),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(ch, fontFamily = FontFamily.Serif, fontSize = 19.sp, fontWeight = FontWeight.Bold, color = EinkPalette.Ink)
+                    }
+                }
+            }
+        } else {
+            BasicTextField(
+                value = input,
+                onValueChange = onInputChange,
+                singleLine = true,
+                textStyle = TextStyle(fontFamily = FontFamily.Serif, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = EinkPalette.Ink),
+                cursorBrush = SolidColor(EinkPalette.Ink),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(1.5.dp, EinkPalette.Ink)
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+            )
+        }
+
+        if (feedback != null) {
+            Spacer(Modifier.height(10.dp))
+            Text(
+                text = feedback,
+                fontSize = 12.5.sp,
+                color = EinkPalette.Ink,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(1.dp, EinkPalette.Ink)
+                    .padding(10.dp),
+            )
+        }
+
+        Spacer(Modifier.weight(1f))
+
+        if (isJapanese) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                tiles.forEach { ch ->
+                    Box(
+                        modifier = Modifier
+                            .border(1.5.dp, EinkPalette.Ink)
+                            .einkClickable { onInputChange(input + ch) }
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                    ) {
+                        Text(ch, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = EinkPalette.Ink)
+                    }
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                EinkBlockButton(text = "退格", modifier = Modifier.weight(1f), onClick = {
+                    if (input.isNotEmpty()) onInputChange(input.dropLast(1))
+                })
+                EinkBlockButton(text = "检查", solid = true, modifier = Modifier.weight(2f), onClick = onSubmit)
+            }
+        } else {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                EinkBlockButton(text = "提示", modifier = Modifier.weight(1f), onClick = onHint)
+                EinkBlockButton(text = "提交检查", solid = true, modifier = Modifier.weight(2f), onClick = onSubmit)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SectionSummaryView(
+    completed: Int,
+    summaryLine: String,
+    remaining: Int,
+    onContinue: () -> Unit,
+    onExit: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(24.dp),
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text("阶段小结", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = EinkPalette.InkMuted)
+        Spacer(Modifier.height(6.dp))
+        Text("已完成 $completed 项", fontFamily = FontFamily.Serif, fontSize = 26.sp, fontWeight = FontWeight.Black, color = EinkPalette.Ink)
+        Spacer(Modifier.height(6.dp))
+        Text("$summaryLine · 本轮队列还剩 $remaining 项", fontSize = 13.sp, color = EinkPalette.InkSub)
+        Spacer(Modifier.height(24.dp))
+        EinkBlockButton(text = "继续下一组", trailing = "→", solid = true, onClick = onContinue)
+        Spacer(Modifier.height(10.dp))
+        EinkBlockButton(text = "先歇一会，返回词库", onClick = onExit)
+    }
+}
+
+@Preview(showBackground = true, widthDp = 360, heightDp = 640, name = "学习页背面")
+@Composable
+private fun StudyBackPreview() {
+    Column(modifier = Modifier.fillMaxSize().background(EinkPalette.Paper)) {
+        EinkTopBar(title = "Kaishi 1.5k", bg = EinkPalette.Paper, left = { Text("← 词库", fontSize = 13.sp, fontWeight = FontWeight.Bold) }, right = { Text("12 / 41", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold) })
+        RecognitionBackView(
+            card = Card("1", "d1", "町民", "ちょうみん\n\n镇上的居民，城镇居民\n\n町民の協力で祭りが成功した。"),
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
