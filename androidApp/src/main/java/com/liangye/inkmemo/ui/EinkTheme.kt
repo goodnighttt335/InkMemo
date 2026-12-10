@@ -7,11 +7,15 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -141,6 +145,7 @@ fun EinkBottomNav(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .height(IntrinsicSize.Min)
             .background(bg),
     ) {
         MainTab.entries.forEachIndexed { index, tab ->
@@ -163,8 +168,9 @@ fun EinkBottomNav(
             if (index < MainTab.entries.lastIndex) {
                 Box(
                     modifier = Modifier
-                        .background(EinkPalette.Ink)
-                        .padding(horizontal = 0.5.dp, vertical = 20.dp),
+                        .width(1.dp)
+                        .fillMaxHeight()
+                        .background(EinkPalette.Ink),
                 )
             }
         }
@@ -177,7 +183,7 @@ fun RowScope.EinkStatCell(
     value: String,
     showRightBorder: Boolean = true,
 ) {
-    Row(modifier = Modifier.weight(1f)) {
+    Row(modifier = Modifier.weight(1f).height(IntrinsicSize.Min)) {
         androidx.compose.foundation.layout.Column(
             modifier = Modifier
                 .weight(1f)
@@ -189,8 +195,9 @@ fun RowScope.EinkStatCell(
         if (showRightBorder) {
             Box(
                 modifier = Modifier
-                    .background(EinkPalette.Ink)
-                    .padding(horizontal = 0.5.dp, vertical = 28.dp),
+                    .width(1.dp)
+                    .fillMaxHeight()
+                    .background(EinkPalette.Ink),
             )
         }
     }

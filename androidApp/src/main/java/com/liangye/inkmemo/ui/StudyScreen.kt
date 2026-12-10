@@ -7,8 +7,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -50,6 +52,7 @@ import app.kompakt.flashcards.core.cardsOf
 import app.kompakt.flashcards.core.englishContent
 import app.kompakt.flashcards.core.insertUnlockedTask
 import app.kompakt.flashcards.core.isSpellCorrect
+import app.kompakt.flashcards.core.japaneseReading
 import app.kompakt.flashcards.core.sessionNewLimit
 import app.kompakt.flashcards.core.spellPrompt
 import app.kompakt.flashcards.core.studyDay
@@ -251,31 +254,14 @@ fun StudyScreen(
                     modifier = Modifier.weight(1f),
                 )
                 HorizontalDivider(thickness = 2.dp, color = EinkPalette.Ink)
-                Row(modifier = Modifier.fillMaxWidth().background(bg)) {
-                    val ratings = listOf(
-                        Rating.AGAIN to "重来",
-                        Rating.HARD to "困难",
-                        Rating.GOOD to "记得",
-                        Rating.EASY to "很熟",
-                    )
-                    ratings.forEachIndexed { idx, (r, label) ->
+                RatingBar(
+                    intervals = listOf(Rating.AGAIN to "重来", Rating.HARD to "困难", Rating.GOOD to "记得", Rating.EASY to "很熟").map { (r, label) ->
                         val preview = fsrs.next(card.review, r, now)
-                        val interval = Fsrs.formatInterval((preview.due - now).coerceAtLeast(60_000L))
-                        Column(
-                            modifier = Modifier
-                                .weight(1f)
-                                .einkClickable { rateRecognition(r) }
-                                .padding(vertical = 12.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            Text(label, fontSize = 13.5.sp, fontWeight = FontWeight.ExtraBold, color = EinkPalette.Ink)
-                            Text(interval, fontSize = 10.5.sp, color = EinkPalette.InkMuted)
-                        }
-                        if (idx < ratings.lastIndex) {
-                            Box(modifier = Modifier.background(EinkPalette.Ink).padding(horizontal = 0.5.dp, vertical = 28.dp))
-                        }
-                    }
-                }
+                        Triple(r, label, Fsrs.formatInterval((preview.due - now).coerceAtLeast(60_000L)))
+                    },
+                    bg = bg,
+                    onRate = ::rateRecognition,
+                )
             }
         } else {
             val prompt = card.spellPrompt()
@@ -376,64 +362,108 @@ private fun RecognitionFrontView(
 }
 
 @Composable
+private fun RatingBar(
+    intervals: List<Triple<Rating, String, String>>,
+    bg: Color,
+    onRate: (Rating) -> Unit,
+) {
+    Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min).background(bg)) {
+        intervals.forEachIndexed { idx, (r, label, interval) ->
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .einkClickable { onRate(r) }
+                    .padding(vertical = 12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(label, fontSize = 13.5.sp, fontWeight = FontWeight.ExtraBold, color = EinkPalette.Ink)
+                Text(interval, fontSize = 10.5.sp, color = EinkPalette.InkMuted)
+            }
+            if (idx < intervals.lastIndex) {
+                Box(modifier = Modifier.width(1.dp).fillMaxHeight().background(EinkPalette.Ink))
+            }
+        }
+    }
+}
+
+@Composable
 private fun RecognitionBackView(
     card: Card,
     modifier: Modifier = Modifier,
 ) {
     val parsedEn = remember(card.id) { card.englishContent() }
+    val jpReading = remember(card.id) { if (parsedEn == null) card.japaneseReading() else null }
+    val backBlocks = remember(card.id) {
+        RichText.plain(card.back).trim().split(Regex("\n\\s*\n")).map { it.trim() }.filter { it.isNotEmpty() }
+    }
     Column(
         modifier = modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 20.dp),
     ) {
-        Text(
-            text = RichText.plain(card.front),
-            fontFamily = FontFamily.Serif,
-            fontSize = 32.sp,
-            fontWeight = FontWeight.Black,
-            color = EinkPalette.Ink,
-        )
-        if (parsedEn != null) {
-            if (parsedEn.metadata.isNotBlank()) {
-                Text(parsedEn.metadata, fontSize = 14.sp, color = EinkPalette.InkSub, modifier = Modifier.padding(top = 4.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.Top,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = RichText.plain(card.front),
+                    fontFamily = FontFamily.Serif,
+                    fontSize = 32.sp,
+                    fontWeight = FontWeight.Black,
+                    color = EinkPalette.Ink,
+                )
+                val sub = parsedEn?.metadata?.takeIf { it.isNotBlank() } ?: jpReading
+                if (!sub.isNullOrBlank()) {
+                    Text(sub, fontSize = 14.sp, color = EinkPalette.InkSub, modifier = Modifier.padding(top = 4.dp))
+                }
             }
-            Spacer(Modifier.height(12.dp))
-            HorizontalDivider(thickness = 1.dp, color = EinkPalette.Ink)
-            Spacer(Modifier.height(14.dp))
+        }
+        Spacer(Modifier.height(12.dp))
+        HorizontalDivider(thickness = 1.dp, color = EinkPalette.Ink)
+        Spacer(Modifier.height(14.dp))
+
+        if (parsedEn != null) {
             Text("释义", fontSize = 10.5.sp, fontWeight = FontWeight.ExtraBold, color = EinkPalette.InkMuted)
             Spacer(Modifier.height(4.dp))
             Text(parsedEn.meaning, fontFamily = FontFamily.Serif, fontSize = 17.5.sp, fontWeight = FontWeight.Bold, lineHeight = 27.sp, color = EinkPalette.Ink)
             if (parsedEn.examples.isNotEmpty()) {
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(16.dp))
                 Text("例句", fontSize = 10.5.sp, fontWeight = FontWeight.ExtraBold, color = EinkPalette.InkMuted)
-                Spacer(Modifier.height(4.dp))
-                Row(modifier = Modifier.fillMaxWidth()) {
-                    Box(modifier = Modifier.width(2.dp).background(EinkPalette.Ink))
-                    Text(
-                        text = parsedEn.examples.joinToString("\n\n"),
-                        fontFamily = FontFamily.Serif,
-                        fontSize = 14.sp,
-                        lineHeight = 22.sp,
-                        color = EinkPalette.Ink,
-                        modifier = Modifier.padding(start = 10.dp),
-                    )
-                }
+                Spacer(Modifier.height(6.dp))
+                QuoteBlock(parsedEn.examples.joinToString("\n\n"))
             }
         } else {
-            Spacer(Modifier.height(12.dp))
-            HorizontalDivider(thickness = 1.dp, color = EinkPalette.Ink)
-            Spacer(Modifier.height(14.dp))
-            Text("释义与例句", fontSize = 10.5.sp, fontWeight = FontWeight.ExtraBold, color = EinkPalette.InkMuted)
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = RichText.plain(card.back),
-                fontFamily = FontFamily.Serif,
-                fontSize = 17.sp,
-                lineHeight = 27.sp,
-                color = EinkPalette.Ink,
-            )
+            val contentBlocks = if (jpReading != null && backBlocks.firstOrNull() == jpReading) backBlocks.drop(1) else backBlocks
+            val meaning = contentBlocks.firstOrNull() ?: RichText.plain(card.back)
+            val examples = contentBlocks.drop(1).joinToString("\n\n")
+            Text("释义", fontSize = 10.5.sp, fontWeight = FontWeight.ExtraBold, color = EinkPalette.InkMuted)
+            Spacer(Modifier.height(4.dp))
+            Text(meaning, fontFamily = FontFamily.Serif, fontSize = 17.5.sp, fontWeight = FontWeight.Bold, lineHeight = 27.sp, color = EinkPalette.Ink)
+            if (examples.isNotBlank()) {
+                Spacer(Modifier.height(16.dp))
+                Text("例句", fontSize = 10.5.sp, fontWeight = FontWeight.ExtraBold, color = EinkPalette.InkMuted)
+                Spacer(Modifier.height(6.dp))
+                QuoteBlock(examples)
+            }
         }
+    }
+}
+
+@Composable
+private fun QuoteBlock(text: String) {
+    Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+        Box(modifier = Modifier.width(2.dp).fillMaxHeight().background(EinkPalette.Ink))
+        Text(
+            text = text,
+            fontFamily = FontFamily.Serif,
+            fontSize = 14.sp,
+            lineHeight = 22.sp,
+            color = EinkPalette.Ink,
+            modifier = Modifier.padding(start = 10.dp),
+        )
     }
 }
 
@@ -567,14 +597,61 @@ private fun SectionSummaryView(
     }
 }
 
-@Preview(showBackground = true, widthDp = 360, heightDp = 640, name = "学习页背面")
+@Preview(showBackground = true, widthDp = 360, heightDp = 640, name = "学习页背面（原型对齐）")
 @Composable
 private fun StudyBackPreview() {
     Column(modifier = Modifier.fillMaxSize().background(EinkPalette.Paper)) {
         EinkTopBar(title = "Kaishi 1.5k", bg = EinkPalette.Paper, left = { Text("← 词库", fontSize = 13.sp, fontWeight = FontWeight.Bold) }, right = { Text("12 / 41", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold) })
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text("复习旧词 · 队列剩 19", fontSize = 11.sp, color = EinkPalette.InkSub)
+            Text("☆ 收藏", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = EinkPalette.Ink)
+        }
+        HorizontalDivider(thickness = 1.dp, color = EinkPalette.Ink)
         RecognitionBackView(
-            card = Card("1", "d1", "町民", "ちょうみん\n\n镇上的居民，城镇居民\n\n町民の協力で祭りが成功した。"),
+            card = Card("1", "d1", "町民", "ちょうみん\n\n镇上的居民，城镇居民\n\n町民の協力で祭りが成功した。\n在镇上居民的协助下，祭典取得了成功。"),
             modifier = Modifier.weight(1f),
         )
+        HorizontalDivider(thickness = 2.dp, color = EinkPalette.Ink)
+        RatingBar(
+            intervals = listOf(
+                Triple(Rating.AGAIN, "重来", "10分钟"),
+                Triple(Rating.HARD, "困难", "1天"),
+                Triple(Rating.GOOD, "记得", "4天"),
+                Triple(Rating.EASY, "很熟", "9天"),
+            ),
+            bg = EinkPalette.Paper,
+            onRate = {},
+        )
+    }
+}
+
+@Preview(showBackground = true, widthDp = 360, heightDp = 640, name = "学习页正面")
+@Composable
+private fun StudyFrontPreview() {
+    Column(modifier = Modifier.fillMaxSize().background(EinkPalette.Paper)) {
+        EinkTopBar(title = "Kaishi 1.5k", bg = EinkPalette.Paper, left = { Text("← 词库", fontSize = 13.sp, fontWeight = FontWeight.Bold) }, right = { Text("12 / 41", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold) })
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text("复习旧词 · 队列剩 19", fontSize = 11.sp, color = EinkPalette.InkSub)
+            Text("☆ 收藏", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = EinkPalette.Ink)
+        }
+        HorizontalDivider(thickness = 1.dp, color = EinkPalette.Ink)
+        RecognitionFrontView(
+            card = Card("1", "d1", "町民", "ちょうみん"),
+            modifier = Modifier.weight(1f),
+            onReveal = {},
+        )
+        HorizontalDivider(thickness = 2.dp, color = EinkPalette.Ink)
+        Box(
+            modifier = Modifier.fillMaxWidth().background(EinkPalette.Ink).padding(vertical = 16.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text("显示答案", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp, color = EinkPalette.PureWhite)
+        }
     }
 }
