@@ -3,13 +3,13 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>墨记 InkMemo · S4 宣传展示图</title>
+<title>墨记 InkMemo · 阅星瞳 S4 宣传展示图</title>
 <style>
   :root {
     --ink: #000000;
     --ink-sub: #222222;
     --ink-muted: #333333;
-    --paper: #f6f5f0;
+    --paper: #f6f4ec;
     --pure: #ffffff;
     --sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Segoe UI", "Microsoft YaHei", sans-serif;
     --serif: "Noto Serif SC", "Songti SC", "SimSun", Georgia, serif;
@@ -26,7 +26,7 @@
     overflow: hidden;
     font-family: var(--sans);
     color: var(--ink);
-    background: radial-gradient(circle at 50% 22%, #f7f6f1 0%, #eae8e0 58%, #dddad0 100%);
+    background: radial-gradient(circle at 50% 24%, #f7f6f1 0%, #eae8e0 58%, #dcd9cf 100%);
   }
 
   .stage {
@@ -35,12 +35,12 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    padding: 46px 40px 28px;
+    padding: 44px 40px 24px;
     position: relative;
   }
 
   /* =========================================================
-     HERO HEADER (Matches Cards clean studio aesthetic)
+     HERO HEADER
      ========================================================= */
   .hero {
     display: flex;
@@ -78,122 +78,115 @@
   }
 
   /* =========================================================
-     S4 E-INK DEVICE FAN
+     REAL XTEINK S4 HARDWARE (112.1 x 69.7 mm => 1 : 1.61)
      ========================================================= */
   .devices-fan {
     position: relative;
     width: 1280px;
-    height: 620px;
-    margin-top: 26px;
+    height: 600px;
+    margin-top: 34px;
   }
 
   .s4-device {
     position: absolute;
-    width: 296px;
-    background: linear-gradient(155deg, #f3f2ed 0%, #e4e2db 100%);
-    border: 1.5px solid #c9c6bd;
-    border-radius: 26px;
-    padding: 16px 12px 24px;
+    width: 286px;
+    height: 460px;
+    background: linear-gradient(160deg, #f3f3f1 0%, #e1e2e4 55%, #d6d7da 100%);
+    border: 1.5px solid #c2c3c7;
+    border-radius: 16px;
+    padding: 14px 13px 10px;
+    display: flex;
+    flex-direction: column;
     box-shadow:
-      0 26px 48px rgba(25, 23, 18, 0.18),
+      0 26px 46px rgba(25, 23, 18, 0.18),
       0 6px 14px rgba(25, 23, 18, 0.10),
-      inset 0 1px 1px rgba(255, 255, 255, 0.85);
+      inset 0 1px 1.5px rgba(255, 255, 255, 0.9);
     transform-origin: center center;
   }
 
   .s4-device.dark-bezel {
-    background: linear-gradient(155deg, #2b2b2b 0%, #171717 100%);
-    border-color: #0d0d0d;
+    background: linear-gradient(160deg, #2d2e30 0%, #1c1d1e 55%, #121314 100%);
+    border-color: #0b0b0c;
     box-shadow:
-      0 28px 54px rgba(0, 0, 0, 0.28),
+      0 28px 54px rgba(0, 0, 0, 0.30),
       0 6px 16px rgba(0, 0, 0, 0.18),
-      inset 0 1px 1px rgba(255, 255, 255, 0.12);
+      inset 0 1px 1px rgba(255, 255, 255, 0.14);
   }
 
-  /* Side physical volume/page buttons on S4! */
-  .s4-device::before {
-    content: "";
-    position: absolute;
-    right: -3.5px;
-    top: 118px;
-    width: 3px;
-    height: 44px;
-    background: #b9b6ad;
-    border-radius: 0 3px 3px 0;
-  }
+  /* Signature long rocker button on right edge of Xteink S4 */
   .s4-device::after {
     content: "";
     position: absolute;
     right: -3.5px;
-    top: 172px;
+    top: 108px;
     width: 3px;
-    height: 44px;
-    background: #b9b6ad;
+    height: 76px;
+    background: linear-gradient(to bottom, #d2d3d6, #b4b6ba);
     border-radius: 0 3px 3px 0;
   }
-  .s4-device.dark-bezel::before,
   .s4-device.dark-bezel::after {
-    background: #383838;
-  }
-
-  .s4-top-slot {
-    width: 44px;
-    height: 4px;
-    border-radius: 99px;
-    background: rgba(0, 0, 0, 0.16);
-    margin: 0 auto 10px;
-  }
-  .s4-device.dark-bezel .s4-top-slot {
-    background: rgba(255, 255, 255, 0.16);
+    background: linear-gradient(to bottom, #434447, #2b2c2e);
   }
 
   .s4-screen {
     width: 100%;
-    height: 486px;
+    flex: 1;
+    min-height: 0;
     background: var(--paper);
-    border: 1.5px solid #181818;
-    border-radius: 6px;
+    border: 1.5px solid #2b2b2b;
+    border-radius: 3px;
     overflow: hidden;
     display: flex;
     flex-direction: column;
-    padding: 10px;
-    gap: 8px;
+    padding: 9px;
+    gap: 7px;
   }
 
-  .s4-screen.pure { background: #ffffff; }
+  .s4-screen.pure { background: #fbfaf6; }
 
-  .s4-brand-chin {
-    text-align: center;
-    margin-top: 8px;
-    font-size: 9.5px;
-    font-weight: 800;
-    letter-spacing: 2px;
-    color: rgba(0, 0, 0, 0.28);
-    font-family: var(--mono);
-  }
-  .s4-device.dark-bezel .s4-brand-chin {
-    color: rgba(255, 255, 255, 0.25);
+  /* Signature recessed circular Home button on lower chin */
+  .s4-chin {
+    height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
   }
 
-  /* Placement of 4 S4 devices */
-  .d1 { left: 48px;  top: 40px; transform: rotate(-6deg); z-index: 1; }
-  .d2 { left: 315px; top: 14px; transform: rotate(-2deg); z-index: 3; }
-  .d3 { left: 675px; top: 14px; transform: rotate(2deg); z-index: 4; }
-  .d4 { left: 942px; top: 40px; transform: rotate(6deg); z-index: 2; }
+  .s4-home-btn {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: linear-gradient(145deg, #dadbdd, #eff0f1);
+    border: 1px solid #c4c5c8;
+    box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.08);
+  }
+
+  .s4-device.dark-bezel .s4-home-btn {
+    background: linear-gradient(145deg, #1b1c1d, #2c2d2f);
+    border: 1px solid #101011;
+    box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.45);
+  }
+
+  /* Placement of 4 S4 devices (Compact 1:1.61 cards look great fanned!) */
+  .d1 { left: 66px;  top: 46px; transform: rotate(-5.5deg); z-index: 1; }
+  .d2 { left: 326px; top: 18px; transform: rotate(-1.8deg); z-index: 3; }
+  .d3 { left: 668px; top: 18px; transform: rotate(1.8deg); z-index: 4; }
+  .d4 { left: 928px; top: 46px; transform: rotate(5.5deg); z-index: 2; }
 
   /* =========================================================
-     REAL STYLE B x STYLE A UI PRIMITIVES (Scaled for S4)
+     REAL STYLE B x STYLE A UI PRIMITIVES (480x800 S4 density)
      ========================================================= */
   .topbar {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    min-height: 28px;
+    min-height: 24px;
     gap: 6px;
   }
 
   .topbar-title {
-    font-size: 14px;
+    font-size: 13.5px;
     font-weight: 900;
     display: flex;
     align-items: center;
@@ -201,8 +194,8 @@
   }
 
   .hole {
-    width: 8px;
-    height: 8px;
+    width: 7.5px;
+    height: 7.5px;
     border: 1.5px solid var(--ink);
     border-radius: 50%;
     display: inline-block;
@@ -214,8 +207,8 @@
     border-radius: 999px;
     background: var(--pure);
     color: var(--ink);
-    padding: 2px 9px;
-    font-size: 10.5px;
+    padding: 2px 8px;
+    font-size: 10px;
     font-weight: 800;
     white-space: nowrap;
   }
@@ -224,31 +217,31 @@
   .stats-row {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
-    gap: 6px;
+    gap: 5px;
   }
   .stat-card {
     border: 1.5px solid var(--ink);
-    border-radius: 9px;
+    border-radius: 8px;
     background: var(--pure);
-    padding: 6px 7px;
+    padding: 5px 6px;
   }
-  .stat-label { font-size: 9.5px; font-weight: 800; color: var(--ink-muted); }
-  .stat-val { font-size: 16px; font-weight: 900; line-height: 1.2; }
+  .stat-label { font-size: 9px; font-weight: 800; color: var(--ink-muted); }
+  .stat-val { font-size: 15px; font-weight: 900; line-height: 1.15; }
 
   .deck-card {
     border: 1.5px solid var(--ink);
-    border-radius: 11px;
+    border-radius: 10px;
     background: var(--pure);
-    padding: 9px 10px;
+    padding: 7px 9px;
   }
   .deck-card.featured { border-width: 2px; }
-  .deck-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
-  .deck-name { font-size: 12.5px; font-weight: 900; display: flex; align-items: center; gap: 5px; }
+  .deck-top { display: flex; justify-content: space-between; align-items: center; gap: 5px; }
+  .deck-name { font-size: 12px; font-weight: 900; display: flex; align-items: center; gap: 5px; }
   .deck-sub {
-    font-size: 10px;
+    font-size: 9.5px;
     color: var(--ink-sub);
-    margin-top: 6px;
-    padding-top: 6px;
+    margin-top: 5px;
+    padding-top: 5px;
     border-top: 1.5px dashed var(--ink);
   }
 
@@ -256,15 +249,15 @@
     margin-top: auto;
     display: grid;
     grid-template-columns: repeat(4, 1fr);
-    gap: 5px;
+    gap: 4px;
   }
   .nav-pill {
     border: 1.5px solid var(--ink);
-    border-radius: 8px;
+    border-radius: 7px;
     background: var(--pure);
     color: var(--ink);
-    padding: 7px 2px;
-    font-size: 11px;
+    padding: 6px 2px;
+    font-size: 10.5px;
     font-weight: 800;
     text-align: center;
   }
@@ -274,24 +267,24 @@
   .study-card {
     flex: 1;
     border: 2px solid var(--ink);
-    border-radius: 12px;
+    border-radius: 11px;
     background: var(--pure);
     display: flex;
     flex-direction: column;
     overflow: hidden;
   }
   .card-head {
-    padding: 6px 10px;
+    padding: 5px 9px;
     border-bottom: 1.5px dashed var(--ink);
     display: flex;
     justify-content: space-between;
     align-items: center;
-    font-size: 10px;
+    font-size: 9.5px;
     font-weight: 800;
   }
   .card-body {
     flex: 1;
-    padding: 12px;
+    padding: 10px 11px;
     display: flex;
     flex-direction: column;
   }
@@ -300,32 +293,32 @@
     display: flex;
     justify-content: space-between;
     align-items: flex-start;
-    gap: 8px;
+    gap: 6px;
     border-bottom: 1.5px solid var(--ink);
-    padding-bottom: 9px;
-    margin-bottom: 10px;
+    padding-bottom: 7px;
+    margin-bottom: 8px;
   }
-  .dict-word { font-family: var(--serif); font-size: 24px; font-weight: 900; line-height: 1.15; }
-  .dict-meta { display: flex; align-items: center; gap: 5px; margin-top: 4px; }
-  .dict-kana { font-size: 11.5px; color: var(--ink-sub); font-weight: 600; }
-  .dict-pos { font-size: 9.5px; font-weight: 800; border: 1.5px solid var(--ink); padding: 0 5px; }
+  .dict-word { font-family: var(--serif); font-size: 23px; font-weight: 900; line-height: 1.15; }
+  .dict-meta { display: flex; align-items: center; gap: 5px; margin-top: 3px; }
+  .dict-kana { font-size: 11px; color: var(--ink-sub); font-weight: 600; }
+  .dict-pos { font-size: 9px; font-weight: 800; border: 1.5px solid var(--ink); padding: 0 4px; }
 
-  .icon-row { display: flex; gap: 5px; }
+  .icon-row { display: flex; gap: 4px; }
   .icon-box {
-    width: 26px; height: 26px;
+    width: 24px; height: 24px;
     border: 1.5px solid var(--ink);
-    border-radius: 7px;
+    border-radius: 6px;
     background: var(--pure);
     display: flex; align-items: center; justify-content: center;
   }
   .icon-box.solid { background: var(--ink); color: var(--pure); }
-  .icon-box svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .icon-box svg { width: 13px; height: 13px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .icon-box.solid svg.star-svg { fill: currentColor; }
 
-  .sec-label { font-size: 9.5px; font-weight: 900; color: var(--ink-muted); margin-bottom: 3px; }
-  .dict-def { font-family: var(--serif); font-size: 14.5px; font-weight: 700; line-height: 1.45; margin-bottom: 10px; }
-  .dict-example { border-left: 2.5px solid var(--ink); padding-left: 8px; font-size: 11.5px; line-height: 1.5; }
-  .dict-example-zh { font-size: 10.5px; color: var(--ink-sub); margin-top: 2px; }
+  .sec-label { font-size: 9px; font-weight: 900; color: var(--ink-muted); margin-bottom: 2px; }
+  .dict-def { font-family: var(--serif); font-size: 14px; font-weight: 700; line-height: 1.45; margin-bottom: 9px; }
+  .dict-example { border-left: 2.5px solid var(--ink); padding-left: 8px; font-size: 11px; line-height: 1.45; }
+  .dict-example-zh { font-size: 10px; color: var(--ink-sub); margin-top: 2px; }
 
   .card-foot-4 {
     border-top: 2px solid var(--ink);
@@ -334,34 +327,34 @@
   }
   .rate-cell {
     border-right: 1.5px solid var(--ink);
-    padding: 8px 2px;
+    padding: 7px 2px;
     text-align: center;
     display: flex;
     flex-direction: column;
     gap: 1px;
   }
   .rate-cell:last-child { border-right: none; }
-  .rate-cell strong { font-size: 11.5px; font-weight: 900; }
-  .rate-cell span { font-size: 9px; color: var(--ink-muted); font-weight: 700; }
+  .rate-cell strong { font-size: 11px; font-weight: 900; }
+  .rate-cell span { font-size: 8.5px; color: var(--ink-muted); font-weight: 700; }
 
   /* Spelling */
-  .spell-box { border-left: 2.5px solid var(--ink); padding-left: 8px; margin-bottom: 10px; }
+  .spell-box { border-left: 2.5px solid var(--ink); padding-left: 8px; margin-bottom: 9px; }
   .picked-row {
     border: 1.5px solid var(--ink);
-    border-radius: 8px;
+    border-radius: 7px;
     background: var(--paper);
-    padding: 5px 7px;
+    padding: 4px 7px;
     display: flex;
     align-items: center;
     gap: 4px;
-    margin-bottom: 10px;
+    margin-bottom: 8px;
   }
   .chip {
     border: 1.5px solid var(--ink);
-    border-radius: 6px;
+    border-radius: 5px;
     background: var(--pure);
-    padding: 2px 7px;
-    font-size: 14px;
+    padding: 1px 6px;
+    font-size: 13px;
     font-weight: 900;
   }
   .tiles-grid {
@@ -374,9 +367,9 @@
     border: 1.5px solid var(--ink);
     border-radius: 7px;
     background: var(--pure);
-    padding: 7px 0;
+    padding: 6px 0;
     text-align: center;
-    font-size: 14px;
+    font-size: 13px;
     font-weight: 800;
   }
   .foot-2 {
@@ -385,9 +378,9 @@
     grid-template-columns: 1fr 1.35fr;
   }
   .foot-2 div {
-    padding: 9px 4px;
+    padding: 8px 4px;
     text-align: center;
-    font-size: 11.5px;
+    font-size: 11px;
     font-weight: 900;
   }
   .foot-2 .solid { background: var(--ink); color: var(--pure); }
@@ -395,22 +388,22 @@
   /* Flat Word Cards */
   .seg-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
   .seg-btn {
-    border: 1.5px solid var(--ink); border-radius: 8px; background: var(--pure);
-    padding: 6px; text-align: center; font-size: 11px; font-weight: 800;
+    border: 1.5px solid var(--ink); border-radius: 7px; background: var(--pure);
+    padding: 5px; text-align: center; font-size: 10.5px; font-weight: 800;
   }
   .seg-btn.active { background: var(--ink); color: var(--pure); }
   .word-card {
     border: 1.5px solid var(--ink);
-    border-radius: 10px;
+    border-radius: 9px;
     background: var(--pure);
-    padding: 8px 10px;
+    padding: 7px 9px;
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
   }
-  .word-card-front { font-family: var(--serif); font-size: 14px; font-weight: 900; }
-  .word-card-sub { font-size: 10px; color: var(--ink-sub); margin-top: 2px; }
+  .word-card-front { font-family: var(--serif); font-size: 13.5px; font-weight: 900; }
+  .word-card-sub { font-size: 9.5px; color: var(--ink-sub); margin-top: 1px; }
 </style>
 </head>
 <body>
@@ -427,7 +420,6 @@
 </svg>
 
 <div class="stage">
-  <!-- TOP HEADER -->
   <div class="hero">
     <div class="hero-brand">
       <svg class="hero-icon" viewBox="0 0 120 120">
@@ -438,21 +430,19 @@
       </svg>
       <div class="hero-title">墨记 InkMemo</div>
     </div>
-    <div class="hero-sub">原生为墨水屏而生 · FSRS-6 双轨默写 · 零动画高对比卡片本</div>
+    <div class="hero-sub">专为阅星瞳 S4 等墨水屏而生 · FSRS-6 双轨默写 · 零动画高对比卡片本</div>
   </div>
 
-  <!-- 4 S4 E-INK DEVICES FAN -->
   <div class="devices-fan">
     <!-- DEVICE 1: LIBRARY HOME -->
     <div class="s4-device d1">
-      <div class="s4-top-slot"></div>
       <div class="s4-screen">
         <div class="topbar">
           <span class="topbar-title"><span class="hole"></span>墨记</span>
           <span class="pill">同步词库</span>
         </div>
         <div class="stats-row">
-          <div class="stat-card"><div class="stat-label">今日新学</div><div class="stat-val">10<span style="font-size:10px;">/20</span></div></div>
+          <div class="stat-card"><div class="stat-label">今日新学</div><div class="stat-val">10<span style="font-size:9px;">/20</span></div></div>
           <div class="stat-card"><div class="stat-label">待复习</div><div class="stat-val">31</div></div>
           <div class="stat-card"><div class="stat-label">已学</div><div class="stat-val">412</div></div>
         </div>
@@ -470,13 +460,6 @@
           </div>
           <div class="deck-sub">今日已完成 ✓ · 明日复习 14</div>
         </div>
-        <div class="deck-card">
-          <div class="deck-top">
-            <div class="deck-name"><span class="hole"></span>JLPT N2 核心动词</div>
-            <span class="pill">开始 15</span>
-          </div>
-          <div class="deck-sub">新卡 15 · 默写已开</div>
-        </div>
         <div class="bottom-nav">
           <div class="nav-pill active">词库</div>
           <div class="nav-pill">今日</div>
@@ -484,16 +467,15 @@
           <div class="nav-pill">设置</div>
         </div>
       </div>
-      <div class="s4-brand-chin">S4 E-INK</div>
+      <div class="s4-chin"><div class="s4-home-btn"></div></div>
     </div>
 
-    <!-- DEVICE 2: STUDY BACK (Style B x Style A) -->
+    <!-- DEVICE 2: STUDY BACK (Matte Black S4) -->
     <div class="s4-device dark-bezel d2">
-      <div class="s4-top-slot"></div>
       <div class="s4-screen pure">
         <div class="topbar">
-          <span style="font-size:11px; font-weight:800;">← 词库</span>
-          <span style="font-size:12px; font-weight:900;">Kaishi 1.5k</span>
+          <span style="font-size:10.5px; font-weight:800;">← 词库</span>
+          <span style="font-size:11.5px; font-weight:900;">Kaishi 1.5k</span>
           <span class="pill">12 / 41</span>
         </div>
         <div class="study-card">
@@ -531,30 +513,29 @@
           </div>
         </div>
       </div>
-      <div class="s4-brand-chin">S4 E-INK</div>
+      <div class="s4-chin"><div class="s4-home-btn"></div></div>
     </div>
 
-    <!-- DEVICE 3: SPELLING (Tiles / Keyboard) -->
+    <!-- DEVICE 3: SPELLING -->
     <div class="s4-device d3">
-      <div class="s4-top-slot"></div>
       <div class="s4-screen">
         <div class="topbar">
-          <span style="font-size:11px; font-weight:800;">← 词库</span>
-          <span style="font-size:12px; font-weight:900;">Kaishi 1.5k</span>
+          <span style="font-size:10.5px; font-weight:800;">← 词库</span>
+          <span style="font-size:11.5px; font-weight:900;">Kaishi 1.5k</span>
           <span class="pill">13 / 41</span>
         </div>
         <div class="study-card">
           <div class="card-head">
             <span style="display:flex; align-items:center; gap:5px;"><span class="hole"></span>默写 · 日语</span>
             <div style="display:flex; align-items:center; gap:4px;">
-              <div class="icon-box" style="width:22px;height:22px;"><svg style="width:12px;height:12px;"><use href="#ic-speaker"/></svg></div>
-              <span class="pill" style="padding:1px 7px; font-size:9.5px;">改用键盘</span>
+              <div class="icon-box" style="width:20px;height:20px;"><svg style="width:11px;height:11px;"><use href="#ic-speaker"/></svg></div>
+              <span class="pill" style="padding:1px 6px; font-size:9px;">改用键盘</span>
             </div>
           </div>
           <div class="card-body">
             <div class="spell-box">
               <div class="sec-label">写出假名读音</div>
-              <div class="dict-def" style="margin-bottom:0; font-size:13.5px;">镇上的居民，城镇居民</div>
+              <div class="dict-def" style="margin-bottom:0; font-size:13px;">镇上的居民，城镇居民</div>
             </div>
             <div class="picked-row">
               <span class="chip">ち</span>
@@ -573,12 +554,11 @@
           </div>
         </div>
       </div>
-      <div class="s4-brand-chin">S4 E-INK</div>
+      <div class="s4-chin"><div class="s4-home-btn"></div></div>
     </div>
 
-    <!-- DEVICE 4: TODAY / STARRED -->
+    <!-- DEVICE 4: TODAY -->
     <div class="s4-device d4">
-      <div class="s4-top-slot"></div>
       <div class="s4-screen">
         <div class="topbar">
           <span class="topbar-title"><span class="hole"></span>今日已学</span>
@@ -609,13 +589,6 @@
           </div>
           <div class="icon-box"><svg><use href="#ic-speaker"/></svg></div>
         </div>
-        <div class="word-card">
-          <div>
-            <div class="word-card-front">habitat</div>
-            <div class="word-card-sub">/ˈhæbɪtæt/ 栖息地</div>
-          </div>
-          <div class="icon-box"><svg><use href="#ic-speaker"/></svg></div>
-        </div>
         <div class="bottom-nav">
           <div class="nav-pill">词库</div>
           <div class="nav-pill active">今日</div>
@@ -623,7 +596,7 @@
           <div class="nav-pill">设置</div>
         </div>
       </div>
-      <div class="s4-brand-chin">S4 E-INK</div>
+      <div class="s4-chin"><div class="s4-home-btn"></div></div>
     </div>
   </div>
 </div>
