@@ -18,10 +18,16 @@
 ### Requirement: 各端原生外壳职责划分
 
 - **Android 墨水屏端（S4 主力，一期重点）**：使用原生 Kotlin + Jetpack Compose，负责墨水屏零动画渲染、EPD 刷屏策略（后续可扩展厂商 SDK）、物理按键映射、本地录音播放与离线 TTS。
-- **Windows / macOS 桌面端（规划中）**：优先采用 Electron + React（通过 KMP JS 直接调用 `shared` 内核），提供词库工坊（拖拽导入、批量编辑）与键盘高速刷词，一套代码出双端安装包。
+- **桌面端（`desktopApp/`）**：Electron 主进程调用 KMP Node.js 包，负责本地文件、Anki 数据库、音频和 WebDAV。TypeScript 预加载脚本只暴露指定的 IPC 方法，React 18 界面通过该桥访问数据。Windows 提供 x64 便携和安装目标，macOS 预留 DMG 目标。
 - **iOS 端（规划中）**：共享 `shared` 编译出的 `XCFramework` 内核，外层使用原生 SwiftUI 保持 iOS 手感。
 
 ### Requirement: 包名与目录边界
 
 - 独立包名：`com.liangye.inkmemo`（核心模块迁移完成后逐步将原 `app.kompakt.flashcards.core` 包名重构为 `com.liangye.inkmemo.core`）。
 - `core` 包内代码 MUST NOT 引入 Android SDK（`android.*`、`androidx.*`）或 Compose UI 依赖，确保纯平台无关单测可在本地 JVM 秒级运行。
+
+### Requirement: 桌面端构建与校验
+
+- Kotlin/JS 复用 PATH 中的 Node.js 和 npm。Windows 本仓库可临时设置 `$env:JAVA_HOME = "D:\Program Files\Android\Android Studio\jbr"`。
+- 在 `desktopApp/` 执行 `npm ci` 和 `npm exec install-electron`，再执行 `npm start`。本地检查使用 `npm test`、`npm run build`、`npm run test:electron`。Electron 测试以独立临时词库和模拟 WebDAV 响应覆盖导入、编辑、评分、撤销、默写、同步、导出。
+- Windows 便携版用 `npm run dist:portable` 构建，安装版用 `npm run dist:installer`，产物位于 `desktopApp/release/`。便携版同目录的 `InkMemoData/` 存放数据。
