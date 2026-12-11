@@ -171,6 +171,15 @@ struct StudyView: View {
                 if state.revealed {
                     InkRule(width: 2)
                     DictionaryBody(card: card).id(card.id)
+                } else {
+                    Button {
+                        act("reveal")
+                    } label: {
+                        Text("轻触卡片显示答案").inkFont(12, .medium).foregroundStyle(Ink.muted)
+                            .frame(maxWidth: .infinity, minHeight: 118, alignment: .bottom)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
                 }
             }
             .frame(minHeight: state.revealed ? 170 : 205, alignment: .topLeading)

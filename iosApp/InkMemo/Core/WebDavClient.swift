@@ -85,6 +85,7 @@ struct WebDavClient {
         var request = file(name, method: "GET")
         request.setValue(etag, forHTTPHeaderField: "If-None-Match")
         let (stream, raw) = try await session.bytes(for: request)
+        defer { stream.task.cancel() }
         let response = try check(raw)
         switch response.statusCode {
         case 304 where etag != nil: return Download(body: nil, version: Version(response, fallback: etag))
@@ -93,10 +94,7 @@ struct WebDavClient {
             guard response.expectedContentLength <= Int64(limit) else { throw InkError("\(name) 超过下载大小限制。") }
             var data = Data()
             for try await byte in stream {
-                guard data.count < limit else {
-                    stream.task.cancel()
-                    throw InkError("\(name) 超过下载大小限制。")
-                }
+                guard data.count < limit else { throw InkError("\(name) 超过下载大小限制。") }
                 data.append(byte)
             }
             return Download(body: data, version: Version(response))

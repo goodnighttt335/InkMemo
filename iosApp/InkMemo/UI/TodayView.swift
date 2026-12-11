@@ -5,43 +5,23 @@ import SwiftUI
 struct TodayView: View {
     @EnvironmentObject private var store: AppStore
 
-    private var activity: [Int: Set<String>] {
-        let today = store.day()
-        var activity = (store.settings.history ?? [:]).mapValues { Set($0.keys) }
-        for card in store.library.cards {
-            if let first = card.firstDay, (today - 90...today).contains(first) {
-                activity[first, default: []].insert(card.id)
-            }
-            if let last = card.last, last > 0 {
-                let day = store.day(last)
-                if day >= today - 90 { activity[day, default: []].insert(card.id) }
-            }
-        }
-        return activity
-    }
-
     var body: some View {
         let today = store.day()
-        let activity = self.activity
+        let activity = store.activity(through: today)
         let learned = store.library.newStudyDay == today ? store.library.newCardsStudied ?? 0 : 0
         let ids = activity[today] ?? []
         VStack(spacing: 0) {
-            PageHeader(title: "今日") { EmptyView() }
+            PageHeader(title: "今日已学") {
+                Text(ids.isEmpty ? "待打卡" : "✓ 今日印章")
+                    .inkFont(12, .heavy).padding(.horizontal, 9).padding(.vertical, 5)
+                    .foregroundStyle(ids.isEmpty ? Ink.black : Ink.white)
+                    .background(ids.isEmpty ? Ink.white : Ink.black, in: Capsule())
+                    .overlay(Capsule().strokeBorder(.black, lineWidth: 1.5))
+            }
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 10) {
-                    HeatmapView(today: today, days: activity.mapValues(\.count))
-                    HStack {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("今日印章").inkFont(16, .black)
-                            Text("新学 \(learned) · 复习与练习 \(max(0, ids.count - learned))").inkFont(12, .semibold)
-                        }
-                        Spacer()
-                        Text(ids.isEmpty ? "待打卡" : "已打卡").inkFont(13, .black)
-                            .padding(7).background(Rectangle().strokeBorder(.black, lineWidth: 2))
-                            .rotationEffect(.degrees(-5))
-                    }
-                    .inkPadding().inkCard()
-                    Text("今日已学").inkFont(15, .black).accessibilityAddTraits(.isHeader)
+                    HeatmapView(today: today, days: activity.mapValues(\.count), streak: store.streak(through: today, activity: activity))
+                    Text("新学 \(learned) · 复习 \(max(0, ids.count - learned))").inkFont(12, .semibold)
                     if ids.isEmpty { Text("完成一次学习后，词卡会出现在这里。").inkFont(14) }
                     ForEach(store.library.cards.filter { ids.contains($0.id) }) { card in
                         WordRow(card: card, detail: store.description(card)?.meaning ?? "")
@@ -56,13 +36,17 @@ struct TodayView: View {
 private struct HeatmapView: View {
     let today: Int
     let days: [Int: Int]
+    let streak: Int
 
     private var monday: Int { today - ((today + 3) % 7 + 7) % 7 }
     private let columns = Array(repeating: GridItem(.flexible(minimum: 4), spacing: 5), count: 12)
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            BindingLabel(title: "近 12 周打卡")
+            HStack {
+                BindingLabel(title: "近 12 周打卡")
+                Text("连续 \(streak) 天").inkFont(11, .bold).fixedSize()
+            }
             InkRule(dashed: true)
             HStack(alignment: .top, spacing: 6) {
                 VStack(spacing: 4) {

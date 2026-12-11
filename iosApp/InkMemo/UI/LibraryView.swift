@@ -6,10 +6,13 @@ struct LibraryView: View {
     @EnvironmentObject private var store: AppStore
     @EnvironmentObject private var nav: AppNavigator
 
-    private var due: Int { store.library.cards.filter { $0.isDue(at: nowMillis()) }.count }
-    private var new: Int { store.library.cards.filter { ($0.reps ?? 0) == 0 }.count }
-
     var body: some View {
+        let now = nowMillis()
+        let today = store.day(now)
+        let learned = store.library.newStudyDay == today ? store.library.newCardsStudied ?? 0 : 0
+        let goal = store.settings.dailyLimit ?? 20
+        let due = store.library.cards.filter { $0.isDue(at: now) }.count
+        let streak = store.streak(through: today, activity: store.activity(through: today))
         VStack(spacing: 0) {
             PageHeader(title: "墨记") {
                 Chip(title: store.syncing ? "同步中" : "同步词库") {
@@ -29,19 +32,11 @@ struct LibraryView: View {
             }
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
-                    VStack(spacing: 0) {
-                        BindingLabel(title: "学习总览").inkPadding()
-                        InkRule(dashed: true)
-                        HStack(spacing: 0) {
-                            KPI(number: due, label: "到期复习")
-                            InkDivider()
-                            KPI(number: new, label: "未学新词")
-                            InkDivider()
-                            KPI(number: store.library.decks.count, label: "牌组")
-                        }
-                        .padding(.vertical, 10)
+                    HStack(spacing: 8) {
+                        KPI(number: learned, suffix: "/\(goal)", label: "今日新学")
+                        KPI(number: due, label: "待复习")
+                        KPI(number: streak, suffix: " 天", label: "连续打卡")
                     }
-                    .inkCard(width: 2)
                     HStack(spacing: 6) {
                         Chip(title: "搜索") { nav.screen = .search }
                         Chip(title: "全部卡片") { nav.screen = .search }
@@ -70,22 +65,22 @@ struct LibraryView: View {
 
 private struct KPI: View {
     let number: Int
+    var suffix = ""
     let label: String
 
     var body: some View {
         VStack(spacing: 2) {
-            Text("\(number)").inkFont(25, .black, .monospaced).lineLimit(1).minimumScaleFactor(0.7)
             Text(label).inkFont(11, .bold).lineLimit(1)
+            HStack(alignment: .firstTextBaseline, spacing: 1) {
+                Text("\(number)").inkFont(24, .black, .monospaced)
+                if !suffix.isEmpty { Text(suffix).inkFont(11, .bold, .monospaced) }
+            }
+            .lineLimit(1).minimumScaleFactor(0.7)
         }
         .frame(maxWidth: .infinity)
+        .padding(.vertical, 8)
+        .inkCard(radius: 9)
         .accessibilityElement(children: .combine)
-    }
-}
-
-struct InkDivider: View {
-    var body: some View {
-        Rectangle().fill(.black).frame(width: 1.5)
-            .frame(maxHeight: 40).accessibilityHidden(true)
     }
 }
 
@@ -164,32 +159,36 @@ private struct DeckRow: View {
 
     var body: some View {
         let cards = store.library.cards.filter { $0.deck == deck.id }
-        let due = cards.filter { $0.isDue(at: nowMillis()) }.count
+        let now = nowMillis()
+        let due = cards.filter { $0.isDue(at: now) }.count
         let new = cards.filter { ($0.reps ?? 0) == 0 }.count
-        Button {
-            nav.screen = .deck(deck.id)
-        } label: {
-            VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: 8) {
-                    Hole()
-                    Text(deck.name).inkFont(16, .heavy)
-                    Spacer()
-                    Image(systemName: "chevron.right").inkFont(12, .bold)
+        let learned = store.library.newStudyDay == store.day(now) ? store.library.newCardsStudiedByDeck?[deck.id] ?? 0 : 0
+        let goal = store.settings.limits?[deck.id] ?? store.settings.dailyLimit ?? 20
+        let count = due + min(new, max(0, goal - learned))
+        HStack(alignment: .top, spacing: 6) {
+            Button {
+                nav.screen = .deck(deck.id)
+            } label: {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 7) {
+                        Hole()
+                        Text(deck.name).inkFont(16, .heavy)
+                    }
+                    Text("新学 \(learned)/\(goal) · 复习 \(due)" + (deck.spell == true ? " · 默写已开" : ""))
+                        .inkFont(12, .semibold).foregroundStyle(Ink.muted)
                 }
-                .inkPadding()
-                InkRule(dashed: true)
-                HStack(spacing: 12) {
-                    Text("到期 \(due)").fontWeight(.heavy)
-                    Text("新词 \(new)")
-                    Spacer()
-                    Text("\(cards.count) 张")
-                }
-                .inkFont(12, .semibold).inkPadding()
+                .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
             }
-            .inkCard(width: due > 0 ? 2.5 : 1.5)
-            .contentShape(Rectangle())
+            .buttonStyle(.plain)
+            if count > 0 {
+                Chip(title: "\(learned > 0 ? "继续" : "开始") \(count)", solid: due > 0) {
+                    nav.presentStudy(StudyRequest(title: deck.name, decks: [deck.id]))
+                }.fixedSize()
+            } else {
+                Chip(title: "详情") { nav.screen = .deck(deck.id) }.fixedSize()
+            }
         }
-        .buttonStyle(.plain)
+        .inkPadding().inkCard(width: due > 0 ? 2.5 : 1.5)
     }
 }
 

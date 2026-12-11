@@ -64,6 +64,7 @@ struct Library: Decodable {
     var cards: [Card] = []
     var newStudyDay: Int?
     var newCardsStudied: Int?
+    var newCardsStudiedByDeck: [String: Int]?
 }
 
 struct CardDescription: Decodable {
@@ -243,6 +244,26 @@ final class AppStore: ObservableObject {
 
     func day(_ time: Double = nowMillis()) -> Int {
         (try? call("day", time: time)).flatMap { Int($0) } ?? 0
+    }
+
+    func activity(through today: Int) -> [Int: Set<String>] {
+        var days = (settings.history ?? [:]).mapValues { Set($0.keys) }
+        let cutoff = Double(today - 91) * 86_400_000
+        for card in library.cards {
+            if let first = card.firstDay, (today - 90...today).contains(first) {
+                days[first, default: []].insert(card.id)
+            }
+            if let last = card.last, last > cutoff {
+                let reviewed = day(last)
+                if reviewed <= today { days[reviewed, default: []].insert(card.id) }
+            }
+        }
+        return days
+    }
+
+    func streak(through today: Int, activity: [Int: Set<String>]) -> Int {
+        let start = activity[today]?.isEmpty == false ? today : today - 1
+        return (0...90).prefix { activity[start - $0]?.isEmpty == false }.count
     }
 
     func recordRating(_ id: String, at time: Double, delta: Int) {

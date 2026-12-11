@@ -177,8 +177,9 @@ struct PageHeader<Trailing: View>: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("返回")
-                } else if title == "墨记" {
-                    IndexMark()
+                } else {
+                    if title == "墨记" { IndexMark() }
+                    else { Hole() }
                 }
                 Text(title).inkFont(18, .black).lineLimit(1).accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 4)
