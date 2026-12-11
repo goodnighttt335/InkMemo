@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
@@ -41,7 +42,13 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 
 @Composable
-internal fun EinkDialog(title: String, bg: Color, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+internal fun EinkDialog(
+    title: String,
+    bg: Color,
+    onDismiss: () -> Unit,
+    headerTrailing: (@Composable RowScope.() -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         val window = (LocalView.current.parent as? DialogWindowProvider)?.window
         SideEffect {
@@ -85,7 +92,26 @@ internal fun EinkDialog(title: String, bg: Color, onDismiss: () -> Unit, content
                         .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Text(title, fontSize = EinkType.Title, fontWeight = FontWeight.ExtraBold, color = EinkPalette.Ink)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = title,
+                            fontSize = EinkType.Title,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = EinkPalette.Ink,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (headerTrailing != null) {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                content = headerTrailing,
+                            )
+                        }
+                    }
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()

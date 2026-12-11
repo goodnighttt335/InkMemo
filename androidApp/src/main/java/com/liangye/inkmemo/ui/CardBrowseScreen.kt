@@ -156,7 +156,7 @@ internal fun CardBrowseScreen(
                             fontSize = EinkType.Secondary, color = EinkPalette.InkSub, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Text(deckPaths[card.deckId].orEmpty(), fontSize = EinkType.Secondary, color = EinkPalette.InkSub)
                     }
-                    EinkActionChip("朗读") { playback?.play(card, reportUnavailable = true) }
+                    EinkSpeakerIconButton { playback?.play(card, reportUnavailable = true) }
                     if (mode == CardBrowseMode.SEARCH) {
                         EinkActionChip("编辑") {
                             editOnOpen = true
@@ -198,22 +198,30 @@ internal fun CardReviewDialog(
             if (editOnOpen) onDismiss() else editing = false
         }, onDeleted = { onDismiss() }, library = library)
     } else {
-        EinkDialog(RichText.plain(card.front).ifBlank { "卡片回顾" }, bg, onDismiss) {
-            RecognitionBackView(card, bg, Modifier.heightIn(max = 260.dp))
+        EinkDialog(
+            title = RichText.plain(card.front).ifBlank { "卡片回顾" },
+            bg = bg,
+            onDismiss = onDismiss,
+            headerTrailing = {
+                EinkSpeakerIconButton(size = 32.dp) { playback?.play(card, reportUnavailable = true) }
+                EinkStarIconButton(starred = card.starred, size = 32.dp) {
+                    onUpdateLibrary { it.toggleStar(card.id, System.currentTimeMillis()) }
+                }
+            },
+        ) {
+            RecognitionBackView(
+                card = card,
+                bg = bg,
+                modifier = Modifier.heightIn(max = 280.dp),
+                showHeader = false,
+            )
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                EinkActionChip("▶ 朗读") { playback?.play(card, reportUnavailable = true) }
-                EinkActionChip(
-                    label = if (card.starred) "★ 取消收藏" else "☆ 收藏",
-                    solid = card.starred,
-                ) {
-                    onUpdateLibrary { it.toggleStar(card.id, System.currentTimeMillis()) }
-                }
-                EinkActionChip("编辑") { editing = true }
+                EinkBlockButton("编辑", modifier = Modifier.weight(1f)) { editing = true }
+                EinkBlockButton("关闭", solid = true, modifier = Modifier.weight(1f), onClick = onDismiss)
             }
-            EinkBlockButton("关闭", onClick = onDismiss)
         }
     }
 }
