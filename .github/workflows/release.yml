@@ -103,7 +103,8 @@ jobs:
           path: desktopApp/release/*.dmg
 
   ios:
-    runs-on: macos-latest
+    # Use Intel capacity for branch verification when the hosted ARM64 queue is saturated.
+    runs-on: ${{ github.event_name == 'push' && github.ref == 'refs/heads/feat/ios-scaffold' && 'macos-26-intel' || 'macos-latest' }}
     steps:
       - uses: actions/checkout@v4
 
