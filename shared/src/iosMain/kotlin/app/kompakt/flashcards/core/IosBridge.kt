@@ -1,5 +1,5 @@
 
-@file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
+@file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class, kotlinx.cinterop.BetaInteropApi::class)
 
 package app.kompakt.flashcards.core
 
@@ -51,11 +51,29 @@ class IosBridge {
     @Throws(Exception::class)
     fun zip(entries: List<IosArchiveEntry>): NSData =
         platformBuildZip(entries.map { it.name to it.data.kotlinBytes() }).nativeData()
+
+    @Throws(Exception::class)
+    fun deckZip(text: String, id: String, folder: Boolean): NSData =
+        bridgeDeckZipExport(text, id, folder).nativeData()
 }
 
 class IosStudy internal constructor(private val study: BridgeStudy) {
+    private var restore: (() -> Unit)? = null
+
     @Throws(Exception::class)
-    fun action(text: String, command: String, input: String, time: Double): String = study.action(text, command, input, time)
+    fun action(text: String, command: String, input: String, time: Double): String {
+        restore = study.checkpoint()
+        return study.action(text, command, input, time)
+    }
+
+    fun commit() {
+        restore = null
+    }
+
+    fun rollback() {
+        restore?.invoke()
+        restore = null
+    }
 }
 
 class IosArchiveEntry(val name: String, val data: NSData)

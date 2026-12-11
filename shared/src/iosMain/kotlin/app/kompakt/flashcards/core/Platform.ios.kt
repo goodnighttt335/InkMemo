@@ -10,7 +10,7 @@ import platform.Foundation.NSUUID
 import platform.Foundation.NSDate
 import platform.Foundation.dateWithTimeIntervalSince1970
 import platform.Foundation.defaultTimeZone
-import platform.Foundation.secondsFromGMTForDate
+import platform.Foundation.timeZoneWithName
 import platform.zlib.*
 
 internal actual fun platformRandomUuid(): String = NSUUID().UUIDString.lowercase()
@@ -48,9 +48,9 @@ private fun transform(data: ByteArray, bits: Int, encode: Boolean = false, limit
         stream.avail_in = 0u
         stream.next_in = null
         val status = if (encode) {
-            deflateInit2_(stream.ptr, Z_DEFAULT_COMPRESSION, Z_DEFLATED, bits, 8, Z_DEFAULT_STRATEGY, zlibVersion(), sizeOf<z_stream>().toInt())
+            deflateInit2_(stream.ptr, Z_DEFAULT_COMPRESSION, Z_DEFLATED, bits, 8, Z_DEFAULT_STRATEGY, zlibVersion()?.toKString(), sizeOf<z_stream>().toInt())
         } else {
-            inflateInit2_(stream.ptr, bits, zlibVersion(), sizeOf<z_stream>().toInt())
+            inflateInit2_(stream.ptr, bits, zlibVersion()?.toKString(), sizeOf<z_stream>().toInt())
         }
         require(status == Z_OK) { "zlib 初始化失败：$status" }
         try {

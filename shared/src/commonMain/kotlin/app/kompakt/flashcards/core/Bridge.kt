@@ -183,6 +183,25 @@ internal class BridgeStudy(text: String, options: String, time: Double) {
     private var tileTarget: String? = null
     private var completed = 0
 
+    fun checkpoint(): () -> Unit {
+        val previousSession = session
+        val previousReveal = revealed
+        val previousCorrection = correcting
+        val previousUndo = undo
+        val previousTiles = tiles
+        val previousTarget = tileTarget
+        val previousCompleted = completed
+        return {
+            session = previousSession
+            revealed = previousReveal
+            correcting = previousCorrection
+            undo = previousUndo
+            tiles = previousTiles
+            tileTarget = previousTarget
+            completed = previousCompleted
+        }
+    }
+
     private fun queue(data: LibraryData): List<StudyTask> {
         val ids = settings.strings("decks").toSet().ifEmpty { data.decks.mapTo(hashSetOf()) { it.id } }
         val filters = settings.strings("filters").map { PracticeFilter.valueOf(it) }.toSet()
