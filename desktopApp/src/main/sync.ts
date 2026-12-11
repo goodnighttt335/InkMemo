@@ -24,6 +24,19 @@ function unpack(bytes: Buffer, fields: string[]): string {
 }
 const signature = (entries: string[]) => createHash('sha256').update([...entries].sort().join('\n')).digest('hex')
 
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`
+}
+
+function transferNote(downloaded: number, uploaded: number): string {
+  const parts: string[] = []
+  if (downloaded > 0) parts.push(`下载 ${formatBytes(downloaded)}`)
+  if (uploaded > 0) parts.push(`上传 ${formatBytes(uploaded)}`)
+  return parts.length ? parts.join(' · ') : '无传输（已最新）'
+}
+
 export async function syncLibrary(store: DesktopStore, dav: WebDav) {
   const original = store.library
   const local = fromJson<Split>(core.splitLibrary(original))
@@ -31,25 +44,38 @@ export async function syncLibrary(store: DesktopStore, dav: WebDav) {
   const catalog = await dav.read(CATALOG, JSON_LIMIT, checkpoint?.hash === local.hash ? checkpoint.etag : undefined)
   const progress = await dav.read(PROGRESS, JSON_LIMIT)
   const legacy = catalog ? null : await dav.read('library.json', JSON_LIMIT)
+  const downloaded = (catalog?.body?.length ?? 0) + (progress?.body?.length ?? 0) + (legacy?.body?.length ?? 0)
   const remoteCatalog = catalog?.body ? unpack(catalog.body, ['cards', 'decks', 'folders']) : catalog ? local.catalog : null
   const remoteProgress = progress?.body ? unpack(progress.body, ['entries']) : null
   const oldLibrary = legacy?.body ? utf8.decode(legacy.body) : null
   const next = fromJson<Merge>(core.mergeSplitLibrary(original, remoteCatalog, remoteProgress, oldLibrary))
   if (!catalog) await dav.ensureFolder()
-  if (next.writeProgress) await dav.write(PROGRESS, gzipSync(next.progress), progress)
-  const saved = next.writeCatalog ? await dav.write(CATALOG, gzipSync(next.catalog), catalog) : catalog
+  let uploaded = 0
+  if (next.writeProgress) {
+    const body = gzipSync(next.progress)
+    uploaded += body.length
+    await dav.write(PROGRESS, body, progress)
+  }
+  let saved: { etag: string | null } | null = catalog
+  if (next.writeCatalog) {
+    const body = gzipSync(next.catalog)
+    uploaded += body.length
+    saved = await dav.write(CATALOG, body, catalog)
+  }
   const applied = original === store.library ? next : fromJson<Merge>(
     core.mergeSplitLibrary(store.library, remoteCatalog, remoteProgress, oldLibrary),
   )
   store.setLibrary(applied.library)
   store.setSettings({ ...store.settings, catalog: saved?.etag ? { hash: next.hash, etag: saved.etag } : undefined })
-  return `词库同步完成 · 新增 ${applied.added} 张 · 更新 ${applied.updated} 张`
+  return `词库同步完成 · 新增 ${applied.added} 张 · 更新 ${applied.updated} 张 · ${transferNote(downloaded, uploaded)}`
 }
 
 export async function syncAudio(store: DesktopStore, audio: AudioPack, dav: WebDav) {
   const manifest = await dav.read(MANIFEST, JSON_LIMIT)
   let pulled = 0
   let pushed = 0
+  let downloaded = manifest?.body?.length ?? 0
+  let uploaded = 0
   if (manifest?.body) {
     const { packs } = fromJson<{ packs: Pack[] }>(unpack(manifest.body, ['packs']))
     const known = new Set(names(audio.open()))
@@ -69,6 +95,7 @@ export async function syncAudio(store: DesktopStore, audio: AudioPack, dav: WebD
       }
       const download = await dav.read(`${SUBFOLDER}/${pack.file}`, MAX_PACK)
       if (!download?.body) throw new Error(`远端分包 ${pack.file} 不存在。`)
+      downloaded += download.body.length
       const zip = parseAudioZip(download.body)
       const entries = new Set(names(zip))
       if (entries.size === 0 && pack.entries.length !== 0) throw new Error('音频分包和远端清单不匹配。')
@@ -87,9 +114,12 @@ export async function syncAudio(store: DesktopStore, audio: AudioPack, dav: WebD
       await dav.ensureFolder([SUBFOLDER])
       const file = `pack-${randomUUID()}.zip`
       const buffer = encodeAudioZip(delta)
+      uploaded += buffer.length
       await dav.write(`${SUBFOLDER}/${file}`, buffer, null)
       const entry = { file, size: buffer.length, entries: names(delta) }
-      await dav.write(MANIFEST, gzipSync(JSON.stringify({ version: 1, packs: [...packs, entry] })), manifest)
+      const manifestBody = gzipSync(JSON.stringify({ version: 1, packs: [...packs, entry] }))
+      uploaded += manifestBody.length
+      await dav.write(MANIFEST, manifestBody, manifest)
     }
     store.setSettings({ ...store.settings, observedAudioPacks: observed })
   } else {
@@ -97,13 +127,19 @@ export async function syncAudio(store: DesktopStore, audio: AudioPack, dav: WebD
     const unchanged = checkpoint?.hash === signature(names(audio.open()))
     const download = await dav.read(PACK, MAX_PACK, unchanged ? checkpoint?.etag : undefined)
     if (download?.body === null) return '离线录音已同步 · 远端音频包未变化'
+    downloaded += download?.body?.length ?? 0
     const remote = download?.body ? parseAudioZip(download.body) : newAudioZip()
     pulled = audio.merge(clips(remote, new Set(names(audio.open()))))
     pushed = mergeClips(remote, clips(audio.open(), new Set(names(remote))))
     if (pushed && !download) await dav.ensureFolder()
-    const saved = pushed ? await dav.write(PACK, encodeAudioZip(remote), download) : download
+    let saved: { etag: string | null } | null = download
+    if (pushed) {
+      const body = encodeAudioZip(remote)
+      uploaded += body.length
+      saved = await dav.write(PACK, body, download)
+    }
     store.setSettings({ ...store.settings, observedAudioPacks: undefined,
       audio: saved?.etag ? { etag: saved.etag, hash: signature(names(remote)) } : undefined })
   }
-  return `离线录音同步完成 · 下载 ${pulled} 条 · 上传 ${pushed} 条`
+  return `离线录音同步完成 · 下载 ${pulled} 条 · 上传 ${pushed} 条 · ${transferNote(downloaded, uploaded)}`
 }
