@@ -15,9 +15,9 @@ enum ImportExportService {
         name.range(of: #"^words/[a-f0-9]{64}\.mp3\z"#, options: .regularExpression) != nil
     }
 
-    private static func unpack(_ bytes: Data, core: IosBridge, limit: Int32 = Int32(archiveLimit)) throws -> [String: Data] {
+    private static func unpack(_ bytes: Data, core: IosBridge, limit: Int32? = nil) throws -> [String: Data] {
         guard bytes.count <= archiveLimit else { throw InkError("压缩包超过 512 MB。") }
-        return try core.unzip(data: bytes, maximumEntryBytes: limit).reduce(into: [:]) { entries, entry in
+        return try core.unzip(data: bytes, maximumEntryBytes: limit ?? Int32(archiveLimit)).reduce(into: [:]) { entries, entry in
             guard entries.updateValue(entry.data, forKey: entry.name) == nil else {
                 throw InkError("压缩包中有重复条目。")
             }
@@ -171,7 +171,7 @@ enum ImportExportService {
         guard sqlite3_exec(db, "PRAGMA trusted_schema=OFF", nil, nil, nil) == SQLITE_OK else {
             throw InkError("无法读取 Anki 数据库配置。")
         }
-        func query(_ sql: String, row: (OpaquePointer) throws -> Void) throws {
+        func query(_ sql: String, row: @MainActor (OpaquePointer) throws -> Void) throws {
             var statement: OpaquePointer?
             defer { sqlite3_finalize(statement) }
             guard sqlite3_prepare_v2(db, sql, -1, &statement, nil) == SQLITE_OK, let statement else {
@@ -214,8 +214,8 @@ enum ImportExportService {
             let raw = column(statement, 2).components(separatedBy: "\u{001F}")
             let names = models[column(statement, 1)]?.flds.map(\.name) ?? []
             let fields = Dictionary(Swift.zip(names, raw), uniquingKeysWith: { first, _ in first })
-            func value(_ field: String) throws -> String { try clean(fields[field] ?? "") }
-            func localized(_ primary: String, _ fallback: String) throws -> String {
+            @MainActor func value(_ field: String) throws -> String { try clean(fields[field] ?? "") }
+            @MainActor func localized(_ primary: String, _ fallback: String) throws -> String {
                 let first = try value(primary)
                 return first.isEmpty ? try value(fallback) : first
             }
@@ -227,7 +227,7 @@ enum ImportExportService {
                 let example = try [value("SentKanji1"), localized("SentDefSC1", "SentDefTC1")].filter { !$0.isEmpty }.joined(separator: "\n")
                 back = [meaning, example].filter { !$0.isEmpty }.joined(separator: "\n\n")
             } else {
-                let plain = try raw.map(clean).filter { !$0.isEmpty }
+                let plain = try raw.map { try clean($0) }.filter { !$0.isEmpty }
                 front = plain.first ?? ""
                 back = plain.dropFirst().joined(separator: "\n")
             }
