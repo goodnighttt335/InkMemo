@@ -51,7 +51,7 @@ export function Settings({ snapshot, settings, saveDav, sync, busy, importFiles,
           }}>
             {(['serverUrl', 'username', 'password', 'remoteFolder'] as const).map((key) => <label className="field" key={key}><span>{labels[key]}</span>
               <input className="ink-input" type={key === 'password' ? 'password' : key === 'serverUrl' ? 'url' : 'text'}
-                autoComplete="off" placeholder={key === 'password' && configured ? '已保存，留空沿用' : undefined}
+                autoComplete="off" spellCheck={false} placeholder={key === 'password' && configured ? '已保存，留空沿用' : undefined}
                 value={dav[key] ?? ''} onChange={(event) => setDav({ ...dav, [key]: event.target.value })} />
             </label>)}
             <button className="btn solid" disabled={saving || busy != null}>保存配置</button>

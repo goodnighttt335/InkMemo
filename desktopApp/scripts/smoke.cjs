@@ -112,7 +112,10 @@ async function checkSelection() {
   selectAll()
   await delay(60)
   assert.equal(await evaluate('getSelection().toString()'), '', 'Ctrl+A cannot select interface text')
+  assert.deepEqual(await evaluate('[...document.querySelectorAll(".panel-form input")].map(input => input.spellcheck)'),
+    [false, false, false, false], 'WebDAV fields disable Chromium spellcheck before the first focus')
   await evaluate('document.querySelector(".panel-form input[type=url]").focus()')
+  assert.equal(await evaluate('document.activeElement.spellcheck'), false, 'focusing the server URL keeps spellcheck disabled')
   selectAll()
   await waitFor(`(() => {
     const input = document.activeElement
