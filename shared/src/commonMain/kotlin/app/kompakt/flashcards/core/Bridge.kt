@@ -220,10 +220,15 @@ internal class BridgeStudy(text: String, options: String, time: Double) {
 
     private fun state(data: LibraryData, now: Long, notice: String? = null, spoken: String? = null, rated: Boolean = false): String {
         val byId = data.cards.associateBy { it.id }
-        session = session.copy(queue = session.queue.dropWhile { task ->
+        val queue = session.queue.dropWhile { task ->
             val card = byId[task.cardId]
             card == null || task.kind == StudyKind.SPELLING && card.spellPrompt() == null
-        })
+        }
+        if (queue.size != session.queue.size) {
+            session = session.copy(queue = queue)
+            revealed = false
+            correcting = false
+        }
         val task = session.queue.firstOrNull()
         val card = task?.let { byId[it.cardId] }
         val spell = if (task?.kind == StudyKind.SPELLING) card?.spellPrompt() else null

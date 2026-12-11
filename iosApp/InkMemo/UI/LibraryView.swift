@@ -33,7 +33,7 @@ struct LibraryView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     HStack(spacing: 8) {
-                        KPI(number: learned, suffix: "/\(goal)", label: "今日新学")
+                        KPI(number: learned, suffix: goal == 0 ? "" : "/\(goal)", label: "今日新学")
                         KPI(number: due, label: "待复习")
                         KPI(number: streak, suffix: " 天", label: "连续打卡")
                     }
@@ -164,7 +164,11 @@ private struct DeckRow: View {
         let new = cards.filter { ($0.reps ?? 0) == 0 }.count
         let learned = store.library.newStudyDay == store.day(now) ? store.library.newCardsStudiedByDeck?[deck.id] ?? 0 : 0
         let goal = store.settings.limits?[deck.id] ?? store.settings.dailyLimit ?? 20
-        let count = due + min(new, max(0, goal - learned))
+        let beyondGoal = goal > 0 && learned >= goal
+        let allowance = goal == 0 ? new : beyondGoal ? goal : goal - learned
+        let count = due + min(new, allowance)
+        let goalText = goal == 0 ? "\(learned)" : "\(learned)/\(goal)"
+        let action = beyondGoal && new > 0 ? "加学" : learned > 0 ? "继续" : "开始"
         HStack(alignment: .top, spacing: 6) {
             Button {
                 nav.screen = .deck(deck.id)
@@ -174,14 +178,14 @@ private struct DeckRow: View {
                         Hole()
                         Text(deck.name).inkFont(16, .heavy)
                     }
-                    Text("新学 \(learned)/\(goal) · 复习 \(due)" + (deck.spell == true ? " · 默写已开" : ""))
+                    Text("新学 \(goalText) · 复习 \(due)" + (deck.spell == true ? " · 默写已开" : ""))
                         .inkFont(12, .semibold).foregroundStyle(Ink.muted)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             if count > 0 {
-                Chip(title: "\(learned > 0 ? "继续" : "开始") \(count)", solid: due > 0) {
+                Chip(title: "\(action) \(count)", solid: due > 0) {
                     nav.presentStudy(StudyRequest(title: deck.name, decks: [deck.id]))
                 }.fixedSize()
             } else {

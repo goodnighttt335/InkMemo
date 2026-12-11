@@ -129,7 +129,7 @@ struct StudyView: View {
                 throw error
             }
             state = next
-            if next.kind != previous?.kind || next.card?.id != previous?.card?.id {
+            if next.kind != previous?.kind || next.card?.id != previous?.card?.id || next.spell?.tiles != previous?.spell?.tiles {
                 keyboardMode = next.spell?.isJapanese == false
                 clearInput()
             } else if command == "hint" || command == "check" {
@@ -139,6 +139,7 @@ struct StudyView: View {
             if let word = next.speak, store.settings.autoSpeak != false, let card = store.currentCard(word) {
                 store.play(card, manual: false)
             }
+            if command == "rate" { undoEvent = nil }
             if let id = previous?.card?.id, next.rated {
                 store.recordRating(id, at: now, delta: 1)
                 if command == "rate" { undoEvent = (id, now) }
