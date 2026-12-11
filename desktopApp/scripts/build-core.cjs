@@ -5,8 +5,8 @@ const { resolve, join } = require('node:path')
 const repo = resolve(__dirname, '../..')
 const task = ':shared:jsNodeProductionLibraryDistribution'
 const windows = process.platform === 'win32'
-const result = spawnSync(windows ? 'cmd.exe' : './gradlew',
-  windows ? ['/d', '/s', '/c', 'gradlew.bat', task, '--console=plain'] : [task, '--console=plain'],
+const result = spawnSync(windows ? 'cmd.exe' : 'sh',
+  windows ? ['/d', '/s', '/c', 'gradlew.bat', task, '--console=plain'] : ['gradlew', task, '--console=plain'],
   { cwd: repo, stdio: 'inherit' })
 if (result.error) throw result.error
 if (result.status !== 0) process.exit(result.status ?? 1)
