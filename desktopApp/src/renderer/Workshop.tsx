@@ -56,7 +56,7 @@ export function Workshop({ snapshot, deck, initialCard, speak, review, change, c
   const completed = snapshot.library.newStudyDay === snapshot.today ? snapshot.library.newCardsStudiedByDeck[deck.id] ?? 0 : 0
   const limit = snapshot.settings.dailyLimits[deck.id] ?? snapshot.settings.dailyLimit
 
-  return <section className={`workshop-layout ${inspectorOpen ? 'editing' : ''}`}>
+  return <section className="workshop-layout">
     <div className="workshop-main">
       <header className="deck-banner">
         <div><div className="deck-path">{folderPath(snapshot, deck.folder)}</div><h1 className="view-title"><Hole />{deck.name}</h1>
@@ -113,14 +113,16 @@ export function Workshop({ snapshot, deck, initialCard, speak, review, change, c
         </div>
       </div>
     </div>
-    {inspectorOpen && <Inspector key={current?.id ?? 'new'} card={current} deck={deck} snapshot={snapshot} speak={speak} close={closeEditor}
-      save={async (payload) => {
-        const id = await change('saveCard', payload)
-        if (id != null) select(id)
-        return id !== undefined
-      }} remove={() => current && confirm('删除卡片确认', `确定删除「${firstLine(current.front)}」及其学习进度？`, () => {
-        void change('deleteCards', { ids: [current.id] }).then((result) => { if (result !== undefined) closeEditor() })
-      })} />}
+    {inspectorOpen && <Modal title={current ? '词卡编辑器' : '新建词卡'} close={closeEditor} wide>
+      <Inspector key={current?.id ?? 'new'} card={current} deck={deck} snapshot={snapshot} speak={speak}
+        save={async (payload) => {
+          const id = await change('saveCard', payload)
+          if (id != null) closeEditor()
+          return id !== undefined
+        }} remove={() => current && confirm('删除卡片确认', `确定删除「${firstLine(current.front)}」及其学习进度？`, () => {
+          void change('deleteCards', { ids: [current.id] }).then((result) => { if (result !== undefined) closeEditor() })
+        })} />
+    </Modal>}
     {moving && <Modal title="批量移动" close={() => setMoving(false)}>
       <label className="field"><span>目标牌组</span><select className="ink-select" value={destination} onChange={(e) => setDestination(e.target.value)}>
         <option value="">选择牌组</option>{snapshot.library.decks.filter((item) => item.id !== deck.id).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
@@ -133,8 +135,8 @@ export function Workshop({ snapshot, deck, initialCard, speak, review, change, c
 const blankParts = { reading: '', pos: '', meaning: '', english: '', examples: '' }
 type Parts = typeof blankParts
 
-function Inspector({ card, deck, snapshot, speak, close, save, remove }: {
-  card: Card | null; deck: Deck; snapshot: Snapshot; speak: (card: StudyCard) => void; close: () => void;
+function Inspector({ card, deck, snapshot, speak, save, remove }: {
+  card: Card | null; deck: Deck; snapshot: Snapshot; speak: (card: StudyCard) => void;
   save: (payload: Record<string, unknown>) => Promise<boolean>; remove: () => void
 }) {
   const parsed = useDescription(card)
@@ -168,13 +170,15 @@ function Inspector({ card, deck, snapshot, speak, close, save, remove }: {
       : <input className="ink-input" value={value[key]} onChange={onChange} />}</label>
   }
 
-  return <aside className="inspector">
-    <header className="inspector-head"><span><Hole /> {card ? '词卡编辑器' : '新建词卡'}</span><div className="inline-actions">
-      <IconButton icon="speaker" label="朗读词卡" small onClick={() => speak(draft)} />
-      <IconButton icon="star" label={star ? '取消收藏此卡' : '收藏此卡'} pressed={star} small onClick={() => setStar(!star)} />
-      <IconButton icon="close" label="关闭词卡编辑器" small onClick={close} />
-    </div></header>
-    <form id="inspector-form" className="inspector-body" onSubmit={async (e) => {
+  return <div className="editor-modal-content">
+    <div className="editor-modal-tools">
+      <span className="sec-label">{card ? '编辑卡片内容（保留双轨进度）' : '填写新卡片内容'}</span>
+      <div className="inline-actions">
+        <IconButton icon="speaker" label="朗读词卡" small onClick={() => speak(draft)} />
+        <IconButton icon="star" label={star ? '取消收藏此卡' : '收藏此卡'} pressed={star} small onClick={() => setStar(!star)} />
+      </div>
+    </div>
+    <form id="inspector-form" className="dialog-form editor-modal-form" onSubmit={async (e) => {
       e.preventDefault()
       if (busy || !front.trim() || !back.trim()) return
       setBusy(true)
@@ -185,7 +189,7 @@ function Inspector({ card, deck, snapshot, speak, close, save, remove }: {
         }
       } finally { setBusy(false) }
     }}>
-      <label className="field"><span>正面词面（FRONT）</span><input className="ink-input" value={front} onChange={(e) => setFront(e.target.value)} required /></label>
+      <label className="field"><span>正面词面（FRONT）</span><input autoFocus className="ink-input" value={front} onChange={(e) => setFront(e.target.value)} required /></label>
       {rawMode ? <label className="field"><span>原始背面</span><textarea className="ink-textarea raw-editor" value={raw} onChange={(e) => setRaw(e.target.value)} /></label> : <>
         <div className="two-fields">{field('reading', '读音 / 音标')}{field('pos', '词性')}</div>
         {field('meaning', '中文释义', true)}{field('english', '英文释义（可选）')}{field('examples', '例句与译文', true)}
@@ -201,11 +205,11 @@ function Inspector({ card, deck, snapshot, speak, close, save, remove }: {
       <div className="fsrs-box"><ReviewTrack label="认词" review={card ?? undefined} /><ReviewTrack label="默写" review={card?.spellReview} /></div>
       {saved && <div role="status" className="view-sub">已保存</div>}
     </form>
-    <footer className="inspector-foot">
-      <button form="inspector-form" className="btn solid" disabled={busy || !front.trim() || !back.trim()}>{busy ? '保存中…' : '保存修改（保留进度）'}</button>
-      <button className="btn" disabled={!card} onClick={remove}>删除</button>
-    </footer>
-  </aside>
+    <div className="modal-actions">
+      <button type="button" className="btn sharp" disabled={!card} onClick={remove}>删除</button>
+      <button form="inspector-form" className="btn sharp solid" disabled={busy || !front.trim() || !back.trim()}>{busy ? '保存中…' : '保存修改（保留进度）'}</button>
+    </div>
+  </div>
 }
 
 function ReviewTrack({ label, review }: { label: string; review?: Review }) {

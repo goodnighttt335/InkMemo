@@ -262,10 +262,9 @@
   .dropzone-strip { border: 2px dashed var(--ink); border-radius: 14px; background: var(--pure); padding: 14px 18px; display: flex; justify-content: space-between; align-items: center; gap: 12px; cursor: pointer; }
   .dropzone-strip:hover { background: var(--surface); }
 
-  /* Workshop */
-  .workshop-layout { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr; overflow: hidden; }
-  .workshop-layout.editing { grid-template-columns: 1fr 350px; }
-  .workshop-main { display: flex; flex-direction: column; overflow: hidden; padding: 18px 20px; gap: 12px; }
+  /* Workshop (Full-width table, card editor opens in Modal) */
+  .workshop-layout { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+  .workshop-main { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; padding: 18px 20px; gap: 12px; }
   .deck-banner { border: 2px solid var(--ink); border-radius: 14px; background: var(--pure); padding: 14px 16px; display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap; }
   .workshop-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
   .filter-pills { display: flex; gap: 6px; flex-wrap: wrap; }
@@ -285,11 +284,10 @@
   .row-sub { font-size: 12px; color: var(--ink-sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .row-status { font-size: 11px; font-weight: 800; border: 1.5px solid var(--ink); border-radius: 999px; padding: 1px 8px; text-align: center; }
 
-  .inspector { border-left: 2px solid var(--ink); background: var(--pure); display: flex; flex-direction: column; overflow: hidden; }
-  .inspector-head { padding: 11px 16px; border-bottom: 1.5px dashed var(--ink); display: flex; justify-content: space-between; align-items: center; font-weight: 900; font-size: 13.5px; }
-  .inspector-body { flex: 1; overflow-y: auto; padding: 14px 16px; display: flex; flex-direction: column; gap: 11px; }
   .fsrs-box { border: 1.5px dashed var(--ink); border-radius: 10px; padding: 9px 11px; background: var(--surface); font-size: 12px; font-family: var(--mono); display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; }
-  .inspector-foot { padding: 12px 16px; border-top: 2px solid var(--ink); display: grid; grid-template-columns: 1fr auto; gap: 8px; background: var(--surface); }
+  .editor-modal-content { display: flex; flex-direction: column; gap: 12px; }
+  .editor-modal-tools { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .editor-modal-form { max-height: 54vh; overflow-y: auto; padding-right: 4px; }
 
   /* =========================================================
      STUDY & SPELLING (Style B Frame × Style A Body + Integrated Footer!)
@@ -545,7 +543,6 @@
   .import-drop-box { border: 2px dashed var(--ink); padding: 24px 16px; text-align: center; background: var(--surface); display: flex; flex-direction: column; align-items: center; gap: 8px; }
 
   @media (max-width: 1080px) {
-    .workshop-layout.editing { grid-template-columns: minmax(0, 1fr) 285px; }
     .kpi-grid { grid-template-columns: repeat(2, 1fr); }
     .deck-grid, .word-grid, .settings-grid { grid-template-columns: 1fr; }
   }

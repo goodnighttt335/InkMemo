@@ -324,10 +324,9 @@
   .dropzone-strip { border: 2px dashed var(--ink); border-radius: 14px; background: var(--pure); padding: 14px 18px; display: flex; justify-content: space-between; align-items: center; gap: 12px; cursor: pointer; }
   .dropzone-strip:hover { background: var(--surface); }
 
-  /* Workshop */
-  .workshop-layout { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr; overflow: hidden; }
-  .workshop-layout.editing { grid-template-columns: 1fr 350px; }
-  .workshop-main { display: flex; flex-direction: column; overflow: hidden; padding: 18px 20px; gap: 12px; }
+  /* Workshop (Full-width table, card editor opens in Modal!) */
+  .workshop-layout { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+  .workshop-main { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; padding: 18px 20px; gap: 12px; }
   .deck-banner { border: 2px solid var(--ink); border-radius: 14px; background: var(--pure); padding: 14px 16px; display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap; }
   .workshop-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
   .filter-pills { display: flex; gap: 6px; flex-wrap: wrap; }
@@ -347,11 +346,7 @@
   .row-sub { font-size: 12px; color: var(--ink-sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .row-status { font-size: 11px; font-weight: 800; border: 1.5px solid var(--ink); border-radius: 999px; padding: 1px 8px; text-align: center; }
 
-  .inspector { border-left: 2px solid var(--ink); background: var(--pure); display: flex; flex-direction: column; overflow: hidden; }
-  .inspector-head { padding: 11px 16px; border-bottom: 1.5px dashed var(--ink); display: flex; justify-content: space-between; align-items: center; font-weight: 900; font-size: 13.5px; }
-  .inspector-body { flex: 1; overflow-y: auto; padding: 14px 16px; display: flex; flex-direction: column; gap: 11px; }
   .fsrs-box { border: 1.5px dashed var(--ink); border-radius: 10px; padding: 9px 11px; background: var(--surface); font-size: 12px; font-family: var(--mono); display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; }
-  .inspector-foot { padding: 12px 16px; border-top: 2px solid var(--ink); display: grid; grid-template-columns: 1fr auto; gap: 8px; background: var(--surface); }
 
   /* =========================================================
      STUDY & SPELLING (Style B Frame × Style A Body + Integrated Footer!)
@@ -612,8 +607,6 @@
   .spec-cols ul { margin: 0; padding-left: 16px; font-size: 12.5px; color: var(--ink-sub); line-height: 1.65; }
 
   @media (max-width: 1080px) {
-    .workshop-layout { grid-template-columns: 1fr; }
-    .inspector { display: none; }
     .kpi-grid { grid-template-columns: repeat(2, 1fr); }
     .deck-grid, .word-grid, .settings-grid, .spec-cols { grid-template-columns: 1fr; }
   }
@@ -914,41 +907,6 @@
             <div id="wsCardRows"></div>
           </div>
         </div>
-
-        <aside class="inspector hidden" id="wsInspector">
-          <div class="inspector-head">
-            <span><span class="hole" style="margin-right:6px;"></span>词卡编辑器</span>
-            <div style="display:flex; gap:6px; align-items:center;">
-              <button class="icon-btn sm" title="朗读" onclick="playAudioDemo(this)"><svg><use href="#ic-speaker"/></svg></button>
-              <button class="icon-btn sm" id="inspStarBtn" title="收藏" onclick="toggleInspectorStar()"><svg class="star-svg"><use href="#ic-star"/></svg></button>
-              <button class="icon-btn sm" title="关闭编辑器" onclick="closeInspector()" style="font-size:13px; font-weight:900;">✕</button>
-            </div>
-          </div>
-          <div class="inspector-body">
-            <div><div class="sec-label">正面词面（FRONT）</div><input class="ink-input" id="inspFront" /></div>
-            <div style="display:grid; grid-template-columns:1fr 90px; gap:8px;">
-              <div><div class="sec-label">读音 / 音标</div><input class="ink-input" id="inspKana" /></div>
-              <div><div class="sec-label">词性</div><input class="ink-input" id="inspPos" /></div>
-            </div>
-            <div><div class="sec-label">中文释义</div><textarea class="ink-textarea" id="inspDef"></textarea></div>
-            <div><div class="sec-label">英文释义（可选）</div><input class="ink-input" id="inspEnDef" /></div>
-            <div><div class="sec-label">例句与译文</div><textarea class="ink-textarea" id="inspEx"></textarea></div>
-            <div>
-              <div class="sec-label">所属牌组（改投保留进度）</div>
-              <select class="ink-select" id="inspDeck">
-                <option value="kaishi">日语学习 / Kaishi 1.5k 中文版</option>
-                <option value="n2">日语学习 / JLPT N2 核心动词</option>
-                <option value="ielts">英语备考 / IELTS 核心词汇 3611</option>
-                <option value="geo">Ultimate Geography</option>
-              </select>
-            </div>
-            <div><div class="sec-label">FSRS-6 双轨调度快照</div><div class="fsrs-box" id="inspFsrs"></div></div>
-          </div>
-          <div class="inspector-foot">
-            <button class="btn solid" onclick="saveInspectorCard()">保存修改（保留进度）</button>
-            <button class="btn" onclick="openConfirm('删除卡片确认', '确定删除当前卡片？')">删除</button>
-          </div>
-        </aside>
       </section>
 
       <!-- ===================================================
@@ -1313,26 +1271,48 @@
 
     checkedCardIds.clear();
     updateBatchBar();
-    selectedCardId = editCardId;
-    if (editCardId != null) openInspector(editCardId);
-    else closeInspector();
+    selectedCardId = null;
     switchView('deck');
     renderWorkshopTable();
+    if (editCardId != null) openInspector(editCardId);
   }
 
   function openInspector(id) {
+    const c = CARDS.find(x => x.id === id);
+    if (!c) return;
     selectedCardId = id;
-    document.getElementById('view-deck').classList.add('editing');
-    document.getElementById('wsInspector').classList.remove('hidden');
-    loadInspector(id);
-    renderWorkshopTable();
-  }
-
-  function closeInspector() {
-    selectedCardId = null;
-    document.getElementById('view-deck').classList.remove('editing');
-    document.getElementById('wsInspector').classList.add('hidden');
-    renderWorkshopTable();
+    document.getElementById('modalBox').classList.add('wide');
+    document.getElementById('modalTitle').textContent = '词卡编辑器';
+    document.getElementById('modalHeadRight').innerHTML = `
+      <button class="icon-btn sm" title="朗读" onclick="playAudioDemo(this)"><svg><use href="#ic-speaker"/></svg></button>
+      <button class="icon-btn sm ${c.starred ? 'solid' : ''}" id="inspStarBtn" title="收藏" onclick="toggleInspectorStar()"><svg class="star-svg"><use href="#ic-star"/></svg></button>
+    `;
+    document.getElementById('modalBody').innerHTML = `
+      <div style="display:flex; flex-direction:column; gap:10px; max-height:60vh; overflow-y:auto; padding-right:2px;">
+        <div><div class="sec-label">正面词面（FRONT）</div><input class="ink-input" id="inspFront" value="${escapeHtml(c.front)}" /></div>
+        <div style="display:grid; grid-template-columns:1fr 90px; gap:8px;">
+          <div><div class="sec-label">读音 / 音标</div><input class="ink-input" id="inspKana" value="${escapeHtml(c.kana)}" /></div>
+          <div><div class="sec-label">词性</div><input class="ink-input" id="inspPos" value="${escapeHtml(c.pos)}" /></div>
+        </div>
+        <div><div class="sec-label">中文释义</div><textarea class="ink-textarea" id="inspDef">${escapeHtml(c.def)}</textarea></div>
+        <div><div class="sec-label">英文释义（可选）</div><input class="ink-input" id="inspEnDef" value="${escapeHtml(c.enDef || '')}" /></div>
+        <div><div class="sec-label">例句与译文</div><textarea class="ink-textarea" id="inspEx">${escapeHtml(c.ex + (c.exZh ? '\n' + c.exZh : ''))}</textarea></div>
+        <div>
+          <div class="sec-label">所属牌组（改投保留进度）</div>
+          <select class="ink-select" id="inspDeck">
+            ${Object.values(DECKS).map(d => `<option value="${d.id}" ${d.id === c.deck ? 'selected' : ''}>${d.path} / ${d.title}</option>`).join('')}
+          </select>
+        </div>
+        <div><div class="sec-label">FSRS-6 双轨调度快照</div>
+          <div class="fsrs-box"><span>稳定性 S: ${c.s}</span><span>难度 D: ${c.d}</span><span>复习次数: ${c.reps}</span><span>默写: ${c.reps > 0 ? '已解锁' : '未解锁'}</span></div>
+        </div>
+      </div>
+    `;
+    document.getElementById('modalActions').innerHTML = `
+      <button class="btn sharp" onclick="openConfirm('删除卡片确认', '确定删除当前卡片？')">删除</button>
+      <button class="btn sharp solid" onclick="saveInspectorCard(); closeModal();">保存修改（保留进度）</button>
+    `;
+    document.getElementById('modalOverlay').classList.remove('hidden');
   }
 
   function toggleDeckSpell(btn) {
@@ -1388,24 +1368,12 @@
     document.getElementById('batchCountText').textContent = `已选中 ${checkedCardIds.size} 张卡片`;
   }
 
-  function loadInspector(id) {
-    const c = CARDS.find(x => x.id === id);
-    if (!c) return;
-    document.getElementById('inspFront').value = c.front;
-    document.getElementById('inspKana').value = c.kana;
-    document.getElementById('inspPos').value = c.pos;
-    document.getElementById('inspDef').value = c.def;
-    document.getElementById('inspEnDef').value = c.enDef || '';
-    document.getElementById('inspEx').value = c.ex + (c.exZh ? '\n' + c.exZh : '');
-    document.getElementById('inspDeck').value = c.deck;
-    document.getElementById('inspStarBtn').classList.toggle('solid', c.starred);
-    document.getElementById('inspFsrs').innerHTML = `<span>稳定性 S: ${c.s}</span><span>难度 D: ${c.d}</span><span>复习次数: ${c.reps}</span><span>默写: ${c.reps > 0 ? '已解锁' : '未解锁'}</span>`;
-  }
-
   function toggleInspectorStar() {
     const c = CARDS.find(x => x.id === selectedCardId);
     if (!c) return;
-    c.starred = !c.starred; updateStarCount(); loadInspector(c.id); renderWorkshopTable();
+    c.starred = !c.starred; updateStarCount();
+    document.getElementById('inspStarBtn')?.classList.toggle('solid', c.starred);
+    renderWorkshopTable();
   }
 
   function saveInspectorCard() {
@@ -1425,8 +1393,9 @@
   function createNewCardInWorkshop() {
     const newId = Math.max(...CARDS.map(c => c.id)) + 1;
     CARDS.unshift({ id: newId, deck: currentDeckId, front: '新词条', kana: '', pos: '名词', def: '输入释义...', enDef: '', ex: '', exZh: '', status: 'new', starred: false, reps: 0, s: '—', d: '—', lang: 'jp' });
+    renderWorkshopTable();
     openInspector(newId);
-    document.getElementById('inspFront').focus(); document.getElementById('inspFront').select();
+    document.getElementById('inspFront')?.focus(); document.getElementById('inspFront')?.select();
   }
 
   /* =========================================================
