@@ -78,23 +78,24 @@
   }
 
   /* =========================================================
-     REAL XTEINK S4 HARDWARE (Matches official xteink.cn render)
+     REAL 阅星瞳 S4 HARDWARE (Matches user's S4 photos:
+     1:1.61 card body, centered circular Home button, left-side keys)
      ========================================================= */
   .devices-fan {
     position: relative;
     width: 1280px;
-    height: 615px;
-    margin-top: 26px;
+    height: 600px;
+    margin-top: 32px;
   }
 
   .s4-device {
     position: absolute;
-    width: 282px;
-    height: 492px;
-    background: linear-gradient(160deg, #f3f3f1 0%, #e4e4e2 60%, #d7d7d4 100%);
-    border: 1.5px solid #c5c5c2;
-    border-radius: 22px;
-    padding: 18px 16px 12px;
+    width: 286px;
+    height: 460px;
+    background: linear-gradient(160deg, #f4f4f2 0%, #e5e5e2 58%, #d9d9d5 100%);
+    border: 1.5px solid #c3c3bf;
+    border-radius: 18px;
+    padding: 15px 14px 8px;
     display: flex;
     flex-direction: column;
     box-shadow:
@@ -105,7 +106,7 @@
   }
 
   .s4-device.dark-bezel {
-    background: linear-gradient(160deg, #272829 0%, #151617 58%, #0d0e0f 100%);
+    background: linear-gradient(160deg, #252628 0%, #161718 55%, #0e0f10 100%);
     border-color: #080809;
     box-shadow:
       0 28px 54px rgba(0, 0, 0, 0.30),
@@ -113,34 +114,34 @@
       inset 0 1px 1px rgba(255, 255, 255, 0.14);
   }
 
-  /* Upper short power button on right edge */
+  /* Upper short power button on LEFT edge */
   .s4-device::before {
     content: "";
     position: absolute;
-    right: -3.5px;
-    top: 84px;
+    left: -3.5px;
+    top: 78px;
     width: 3px;
-    height: 28px;
+    height: 26px;
     background: linear-gradient(to bottom, #d2d3d6, #b4b6ba);
-    border-radius: 0 3px 3px 0;
+    border-radius: 3px 0 0 3px;
   }
   .s4-device.dark-bezel::before {
-    background: linear-gradient(to bottom, #3b3c3f, #222325);
+    background: linear-gradient(to bottom, #3a3b3e, #222325);
   }
 
-  /* Lower longer volume / page rocker on right edge */
+  /* Lower longer page / volume rocker on LEFT edge */
   .s4-device::after {
     content: "";
     position: absolute;
-    right: -3.5px;
-    top: 158px;
+    left: -3.5px;
+    top: 122px;
     width: 3px;
-    height: 70px;
+    height: 64px;
     background: linear-gradient(to bottom, #d2d3d6, #b4b6ba);
-    border-radius: 0 3px 3px 0;
+    border-radius: 3px 0 0 3px;
   }
   .s4-device.dark-bezel::after {
-    background: linear-gradient(to bottom, #3b3c3f, #222325);
+    background: linear-gradient(to bottom, #3a3b3e, #222325);
   }
 
   .s4-screen {
@@ -148,8 +149,8 @@
     flex: 1;
     min-height: 0;
     background: var(--paper);
-    border: 1.5px solid #2b2b2b;
-    border-radius: 5px;
+    border: 1.5px solid #222222;
+    border-radius: 3px;
     overflow: hidden;
     display: flex;
     flex-direction: column;
@@ -157,53 +158,37 @@
     gap: 7px;
   }
 
-  .s4-screen.pure { background: #fbfaf6; }
+  .s4-screen.pure { background: #f6f4ec; }
 
-  /* Signature dual horizontal pill buttons in recessed chin slot */
+  /* Signature centered circular Home button on lower chin */
   .s4-chin {
-    height: 46px;
+    height: 44px;
     display: flex;
-    align-items: flex-end;
+    align-items: center;
     justify-content: center;
-    padding-bottom: 2px;
     flex-shrink: 0;
   }
 
-  .s4-chin-slot {
-    width: 86%;
-    height: 16px;
-    border-radius: 999px;
-    background: #d5d5d2;
-    border: 1px solid #c2c2bf;
-    padding: 3px 6px;
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 6px;
-    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.08);
+  .s4-home-btn {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: linear-gradient(145deg, #dbdcd9, #efefec);
+    border: 1px solid #c3c4c0;
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.09);
   }
 
-  .s4-chin-pill {
-    border-radius: 999px;
-    background: linear-gradient(to bottom, #ececea, #dcdcd9);
-    border: 1px solid #c0c0bd;
-  }
-
-  .s4-device.dark-bezel .s4-chin-slot {
-    background: #0c0d0e;
-    border: 1px solid #1e1f21;
-    box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.7);
-  }
-
-  .s4-device.dark-bezel .s4-chin-pill {
-    background: linear-gradient(to bottom, #2c2d2f, #1e1f21);
-    border: 1px solid #353638;
+  .s4-device.dark-bezel .s4-home-btn {
+    background: linear-gradient(145deg, #121314, #242527);
+    border: 1px solid #0b0b0c;
+    box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.55);
   }
 
   /* Placement of 4 S4 devices */
-  .d1 { left: 68px;  top: 38px; transform: rotate(-5.5deg); z-index: 1; }
-  .d2 { left: 328px; top: 10px; transform: rotate(-1.8deg); z-index: 3; }
-  .d3 { left: 670px; top: 10px; transform: rotate(1.8deg); z-index: 4; }
-  .d4 { left: 930px; top: 38px; transform: rotate(5.5deg); z-index: 2; }
+  .d1 { left: 66px;  top: 46px; transform: rotate(-5.5deg); z-index: 1; }
+  .d2 { left: 326px; top: 18px; transform: rotate(-1.8deg); z-index: 3; }
+  .d3 { left: 668px; top: 18px; transform: rotate(1.8deg); z-index: 4; }
+  .d4 { left: 928px; top: 46px; transform: rotate(5.5deg); z-index: 2; }
 
   /* =========================================================
      REAL STYLE B x STYLE A UI PRIMITIVES (480x800 S4 density)
@@ -498,7 +483,7 @@
           <div class="nav-pill">设置</div>
         </div>
       </div>
-      <div class="s4-chin"><div class="s4-chin-slot"><div class="s4-chin-pill"></div><div class="s4-chin-pill"></div></div></div>
+      <div class="s4-chin"><div class="s4-home-btn"></div></div>
     </div>
 
     <!-- DEVICE 2: STUDY BACK (Matte Black S4) -->
@@ -544,11 +529,11 @@
           </div>
         </div>
       </div>
-      <div class="s4-chin"><div class="s4-chin-slot"><div class="s4-chin-pill"></div><div class="s4-chin-pill"></div></div></div>
+      <div class="s4-chin"><div class="s4-home-btn"></div></div>
     </div>
 
-    <!-- DEVICE 3: SPELLING -->
-    <div class="s4-device d3">
+    <!-- DEVICE 3: SPELLING (经典星穹黑) -->
+    <div class="s4-device dark-bezel d3">
       <div class="s4-screen">
         <div class="topbar">
           <span style="font-size:10.5px; font-weight:800;">← 词库</span>
@@ -585,7 +570,7 @@
           </div>
         </div>
       </div>
-      <div class="s4-chin"><div class="s4-chin-slot"><div class="s4-chin-pill"></div><div class="s4-chin-pill"></div></div></div>
+      <div class="s4-chin"><div class="s4-home-btn"></div></div>
     </div>
 
     <!-- DEVICE 4: TODAY -->
@@ -627,7 +612,7 @@
           <div class="nav-pill">设置</div>
         </div>
       </div>
-      <div class="s4-chin"><div class="s4-chin-slot"><div class="s4-chin-pill"></div><div class="s4-chin-pill"></div></div></div>
+      <div class="s4-chin"><div class="s4-home-btn"></div></div>
     </div>
   </div>
 </div>
