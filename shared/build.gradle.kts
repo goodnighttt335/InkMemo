@@ -1,3 +1,5 @@
+import org.jetbrains.kotlin.gradle.plugin.mpp.apple.XCFramework
+
 plugins {
     id("org.jetbrains.kotlin.multiplatform")
 }
@@ -5,6 +7,14 @@ plugins {
 kotlin {
     jvmToolchain(17)
     jvm()
+    val xcf = XCFramework("InkMemoCore")
+    listOf(iosArm64(), iosSimulatorArm64()).forEach { target ->
+        target.binaries.framework {
+            baseName = "InkMemoCore"
+            isStatic = true
+            xcf.add(this)
+        }
+    }
     js {
         nodejs()
         useCommonJs()
