@@ -1,5 +1,7 @@
 package app.kompakt.flashcards.core
 
+import kotlin.time.Clock
+
 /** A deck file sent from a computer (or read from a folder on the phone). */
 data class IncomingFile(val path: String, val content: String)
 
@@ -25,7 +27,7 @@ data class ImportReport(
         }.joinToString(" · ")
 }
 
-private val nameComparator: Comparator<String> = String.CASE_INSENSITIVE_ORDER
+private val nameComparator = Comparator<String> { a, b -> a.compareTo(b, ignoreCase = true) }
 
 fun LibraryData.childFolders(parentId: String?): List<Folder> =
     folders.filter { it.parentId == parentId }.sortedWith(compareBy(nameComparator) { it.name })
@@ -96,7 +98,7 @@ fun LibraryData.countsByDeck(now: Long): Map<String, DeckCounts> {
 }
 
 /** Earliest actionable review across both tracks; overdue/relearning means ready now. */
-fun LibraryData.nextDue(deckIds: Set<String>, now: Long = System.currentTimeMillis()): Long? {
+fun LibraryData.nextDue(deckIds: Set<String>, now: Long = Clock.System.now().toEpochMilliseconds()): Long? {
     val spellingDecks = decks.filter { it.id in deckIds && it.spellEnabled }.mapTo(hashSetOf()) { it.id }
     return cards.asSequence().filter { it.deckId in deckIds }.flatMap { card ->
         sequence {
@@ -417,7 +419,7 @@ private fun Card.resetProgress(now: Long): Card = copy(
 fun LibraryData.orderedFolders(parentId: String?, manual: Boolean): List<Folder> =
     if (manual) {
         folders.filter { it.parentId == parentId }
-            .sortedWith(compareBy<Folder> { it.position }.thenBy(String.CASE_INSENSITIVE_ORDER) { it.name })
+            .sortedWith(compareBy<Folder> { it.position }.thenBy(nameComparator) { it.name })
     } else {
         childFolders(parentId)
     }
@@ -426,7 +428,7 @@ fun LibraryData.orderedFolders(parentId: String?, manual: Boolean): List<Folder>
 fun LibraryData.orderedDecks(folderId: String?, manual: Boolean): List<Deck> =
     if (manual) {
         decks.filter { it.folderId == folderId }
-            .sortedWith(compareBy<Deck> { it.position }.thenBy(String.CASE_INSENSITIVE_ORDER) { it.name })
+            .sortedWith(compareBy<Deck> { it.position }.thenBy(nameComparator) { it.name })
     } else {
         decksIn(folderId)
     }

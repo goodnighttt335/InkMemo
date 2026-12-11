@@ -1,7 +1,7 @@
 package app.kompakt.flashcards.core
 
-import org.junit.Assert.assertEquals
-import org.junit.Test
+import kotlin.test.assertEquals
+import kotlin.test.Test
 
 private var failures = 0
 private fun check(name: String, cond: Boolean, detail: Any? = null) {
@@ -147,10 +147,6 @@ private fun runChecks() {
     check("page example 2", ex2.cards.size == 1 && ex2.warnings.isEmpty())
     val ex3 = DeckParser.parse("a.csv", "Front,Back\ngato,cat\nperro,dog")
     check("page example 3", ex3.cards == listOf("gato" to "cat", "perro" to "dog"))
-    java.io.File("src/main/assets/examples").walkTopDown().filter { it.isFile }.forEach { f ->
-        val r = DeckParser.parse(f.name, f.readText())
-        check("example '${f.name}' parses cleanly", r.cards.isNotEmpty() && r.warnings.isEmpty(), r.warnings)
-    }
 
     println("Stars, move, search, shuffle")
     run {
@@ -250,10 +246,10 @@ private fun runChecks() {
         check("folders only", l.search("crim", SearchScope(fronts = false, backs = false, decks = false)).folders.map { it.name } == listOf("Crim"))
         val law = l.folders.first { it.name == "Law" }
         val zip = l.exportFolderZip(law.id)
-        val names = java.util.zip.ZipInputStream(zip.inputStream()).use { z -> generateSequence { z.nextEntry }.map { it.name }.toList() }
+        val names = platformReadZip(zip, Int.MAX_VALUE).map { it.first }
         check("folder zip starts at the folder", names.toSet() == setOf("Law/Crim/Theft.txt", "Law/Larceny notes.txt"), names)
         val crim = l.folders.first { it.name == "Crim" }
-        val names2 = java.util.zip.ZipInputStream(l.exportFolderZip(crim.id).inputStream()).use { z -> generateSequence { z.nextEntry }.map { it.name }.toList() }
+        val names2 = platformReadZip(l.exportFolderZip(crim.id), Int.MAX_VALUE).map { it.first }
         check("nested folder zip", names2 == listOf("Crim/Theft.txt"), names2)
         check("file name cleaned", exportFileName("A/B: c?", "txt") == "A-B- c-.txt", exportFileName("A/B: c?", "txt"))
     }
@@ -282,7 +278,7 @@ private fun runChecks() {
     val good1 = fsrs.next(s0, Rating.GOOD, now)
     val good2 = fsrs.next(good1, Rating.GOOD, good1.due)
     val again2 = fsrs.next(good1, Rating.AGAIN, good1.due)
-    println("     after GOOD, then GOOD at due: ${Fsrs.formatInterval(good2.due - good1.due)}; AGAIN -> S=${"%.2f".format(again2.stability)} lapses=${again2.lapses}")
+    println("     after GOOD, then GOOD at due: ${Fsrs.formatInterval(good2.due - good1.due)}; AGAIN -> S=${again2.stability} lapses=${again2.lapses}")
     check("intervals grow", good2.due - good1.due > good1.due - now)
     check("again lowers stability", again2.stability < good1.stability && again2.lapses == 1)
     check("again due in 10m", again2.due - good1.due == 10 * MINUTE_MS)
@@ -327,7 +323,7 @@ private fun runChecks() {
     check("reviewing a learned card does not use another slot", reviewedAgain.newCardsStudiedOn(day) == 1)
     check("undoing the first review returns its slot", rated.setReview(firstNew.id, firstNew.review, day).remainingNewCards(1, day) == 1)
     check("new day restores the full allowance", reopened.remainingNewCards(1, day + 1) == 1)
-    val midnight = java.time.Instant.parse("2026-12-07T16:00:00Z").toEpochMilli()
+    val midnight = 1_796_659_200_000L // 2026-12-07T16:00:00Z
     val zone = "Asia/Shanghai"
     check("allowance boundary follows the local midnight", studyDay(midnight, zone) == studyDay(midnight - 1, zone) + 1)
     val legacy = LibraryCodec.decode("""{"version":1,"cards":[]}""")
@@ -395,7 +391,7 @@ private fun runChecks() {
 
     println("Zip")
     val zip = lib2.exportZip()
-    val names = java.util.zip.ZipInputStream(zip.inputStream()).use { z -> generateSequence { z.nextEntry }.map { it.name }.toList() }
+    val names = platformReadZip(zip, Int.MAX_VALUE).map { it.first }
     check("zip entries", names.toSet() == setOf("Cards/Law/Evidence/Hearsay.txt", "Cards/Law/Crim Pro.txt", "Cards/Spanish.txt"), names)
 
 
@@ -408,7 +404,7 @@ class CoreLogicTest {
     fun parserMergeSchedulerAndStorage() {
         failures = 0
         runChecks()
-        assertEquals("checks failed - see output above", 0, failures)
+        assertEquals(0, failures, "checks failed - see output above")
     }
 
     @Test

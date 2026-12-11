@@ -52,7 +52,7 @@ object Json {
                 '\b' -> sb.append("\\b")
                 '\u000C' -> sb.append("\\f")
                 else -> if (c < ' ' || c == ' ' || c == ' ') {
-                    sb.append("\\u").append(String.format("%04x", c.code))
+                    sb.append("\\u").append(c.code.toString(16).padStart(4, '0'))
                 } else sb.append(c)
             }
         }

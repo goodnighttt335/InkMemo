@@ -1,7 +1,7 @@
 package app.kompakt.flashcards.core
 
-import org.junit.Assert.*
-import org.junit.Test
+import kotlin.test.*
+import kotlin.test.Test
 
 class CardContentTest {
     @Test fun spellingExcludesPhoneticsDefinitionsAndExamples() {

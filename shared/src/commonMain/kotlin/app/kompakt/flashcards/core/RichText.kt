@@ -15,8 +15,8 @@ object RichText {
 
     data class Styled(val text: String, val spans: List<Span>)
 
-    private val BOLD = Regex("\\*\\*(?=\\S)(.+?)(?<=\\S)\\*\\*(?!\\*)", RegexOption.DOT_MATCHES_ALL)
-    private val ITALIC = Regex("(?<![\\w*])\\*(?=[^\\s*])(.+?)(?<=[^\\s*])\\*(?![\\w*])", RegexOption.DOT_MATCHES_ALL)
+    private val BOLD = Regex("""\*\*(?=\S)([\s\S]+?)(?<=\S)\*\*(?!\*)""")
+    private val ITALIC = Regex("""(?<![\w*])\*(?=[^\s*])([\s\S]+?)(?<=[^\s*])\*(?![\w*])""")
 
     /** The text without markers, plus where bold and italic runs fall in it. */
     fun parse(source: String): Styled {
