@@ -2,6 +2,9 @@ package com.liangye.inkmemo.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,13 +17,18 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -34,9 +42,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -350,44 +361,83 @@ fun StudyScreen(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
+                .imePadding()
                 .padding(horizontal = 12.dp, vertical = 6.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            var useSpellTiles by remember(card.id, task.kind, spellingPrompt?.isJapanese) {
+                mutableStateOf(spellingPrompt?.isJapanese == true)
+            }
+            val onPlayCard = { playback?.play(card, reportUnavailable = true); Unit }
+            val onToggleStarCard = { onUpdateLibrary { it.toggleStar(card.id, System.currentTimeMillis()) } }
+
             EinkIndexCard(
                 modifier = Modifier.weight(1f),
                 headerLeft = {
                     EinkHole()
                     Text("$phaseLabel · 剩 ${session.queue.size}", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = EinkPalette.Ink)
                 },
+                headerRight = if (task.kind == StudyKind.SPELLING && spellingPrompt != null) {
+                    {
+                        EinkSpeakerIconButton(size = 28.dp, onClick = onPlayCard)
+                        EinkStarIconButton(starred = card.starred, size = 28.dp, onClick = onToggleStarCard)
+                        EinkActionChip(
+                            label = if (useSpellTiles) "改用键盘" else "改用拼块",
+                            onClick = {
+                                useSpellTiles = !useSpellTiles
+                                spellInput = ""
+                                spellFeedback = null
+                            },
+                        )
+                    }
+                } else null,
             ) {
                 if (task.kind == StudyKind.RECOGNITION) {
                     if (!revealed) {
                         RecognitionFrontView(
                             card = card,
                             modifier = Modifier.weight(1f),
+                            onPlay = onPlayCard,
+                            onToggleStar = onToggleStarCard,
                             onReveal = ::revealRecognition,
+                        )
+                        CardFooterRevealButton(
+                            text = "显示答案",
+                            onClick = ::revealRecognition,
                         )
                     } else {
                         RecognitionBackView(
                             card = card,
                             bg = bg,
                             modifier = Modifier.weight(1f),
+                            onPlay = onPlayCard,
+                            onToggleStar = onToggleStarCard,
+                        )
+                        val now = System.currentTimeMillis()
+                        RatingBar(
+                            intervals = listOf(Rating.AGAIN to "重来", Rating.HARD to "困难", Rating.GOOD to "记得", Rating.EASY to "很熟").map { (r, label) ->
+                                val interval = if (scheduled) {
+                                    val preview = fsrs.next(card.review, r, now)
+                                    Fsrs.formatInterval((preview.due - now).coerceAtLeast(60_000L))
+                                } else ""
+                                Triple(r, label, interval)
+                            },
+                            onRate = ::rateRecognition,
                         )
                     }
                 } else {
                     val prompt = spellingPrompt
                     if (prompt != null) {
                         val target = prompt.target
-                        val tiles = remember(card.id, isCorrecting) {
-                            if (prompt.isJapanese) {
-                                val pool = library.cardsOf(card.deckId).mapNotNull { it.spellPrompt()?.target }.filter { it != target }
-                                buildSpellTiles(target, pool)
-                            } else emptyList()
+                        val tiles = remember(card.id, isCorrecting, target) {
+                            val pool = library.cardsOf(card.deckId).mapNotNull { it.spellPrompt()?.target }.filter { it != target }
+                            buildSpellTiles(target, pool)
                         }
                         SpellingView(
                             meaning = prompt.meaning,
                             target = target,
                             isJapanese = prompt.isJapanese,
+                            useTiles = useSpellTiles,
                             isCorrecting = isCorrecting,
                             tiles = tiles,
                             input = spellInput,
@@ -441,46 +491,6 @@ fun StudyScreen(
                     }
                 }
             }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                EinkBlockButton(
-                    text = "▶ 朗读",
-                    solid = false,
-                    modifier = Modifier.weight(1f),
-                    onClick = { playback?.play(card, reportUnavailable = true) },
-                )
-                EinkBlockButton(
-                    text = if (card.starred) "★ 已收藏" else "☆ 收藏",
-                    solid = card.starred,
-                    modifier = Modifier.weight(1f),
-                    onClick = { onUpdateLibrary { it.toggleStar(card.id, System.currentTimeMillis()) } },
-                )
-            }
-
-            if (task.kind == StudyKind.RECOGNITION) {
-                if (!revealed) {
-                    EinkBlockButton(
-                        text = "翻看背面",
-                        solid = true,
-                        onClick = ::revealRecognition,
-                    )
-                } else {
-                    val now = System.currentTimeMillis()
-                    RatingBar(
-                        intervals = listOf(Rating.AGAIN to "重来", Rating.HARD to "困难", Rating.GOOD to "记得", Rating.EASY to "很熟").map { (r, label) ->
-                            val interval = if (scheduled) {
-                                val preview = fsrs.next(card.review, r, now)
-                                Fsrs.formatInterval((preview.due - now).coerceAtLeast(60_000L))
-                            } else ""
-                            Triple(r, label, interval)
-                        },
-                        onRate = ::rateRecognition,
-                    )
-                }
-            }
         }
     }
 }
@@ -489,29 +499,71 @@ fun StudyScreen(
 private fun RecognitionFrontView(
     card: Card,
     modifier: Modifier = Modifier,
+    onPlay: () -> Unit,
+    onToggleStar: () -> Unit,
     onReveal: () -> Unit,
 ) {
     Column(
         modifier = modifier
             .fillMaxWidth()
             .einkClickable(onClick = onReveal)
-            .padding(horizontal = 24.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
+            .padding(horizontal = 16.dp, vertical = 18.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.Top,
+        ) {
+            Text(
+                text = RichText.plain(card.front),
+                fontFamily = FontFamily.Serif,
+                fontSize = 32.sp,
+                fontWeight = FontWeight.Black,
+                lineHeight = 40.sp,
+                color = EinkPalette.Ink,
+                modifier = Modifier.weight(1f),
+            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                EinkSpeakerIconButton(onClick = onPlay)
+                EinkStarIconButton(starred = card.starred, onClick = onToggleStar)
+            }
+        }
+        Spacer(Modifier.weight(1f))
+        Text(
+            text = "轻触卡片或按音量下键显示答案",
+            fontSize = EinkType.Secondary,
+            color = EinkPalette.InkMuted,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
+        )
+    }
+}
+
+@Composable
+private fun CardFooterRevealButton(
+    text: String,
+    onClick: () -> Unit,
+) {
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    HorizontalDivider(thickness = 2.dp, color = EinkPalette.Ink)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(if (pressed) EinkPalette.PureWhite else EinkPalette.Ink)
+            .clickable(interactionSource = source, indication = null, onClick = onClick)
+            .padding(vertical = 14.dp),
+        contentAlignment = Alignment.Center,
     ) {
         Text(
-            text = RichText.plain(card.front),
-            fontFamily = FontFamily.Serif,
-            fontSize = 36.sp,
-            fontWeight = FontWeight.Black,
-            textAlign = TextAlign.Center,
-            lineHeight = 44.sp,
-            color = EinkPalette.Ink,
+            text = text,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.ExtraBold,
+            color = if (pressed) EinkPalette.Ink else EinkPalette.PureWhite,
         )
-        Spacer(Modifier.height(18.dp))
-        Box(modifier = Modifier.width(32.dp).height(1.5.dp).background(EinkPalette.Ink))
-        Spacer(Modifier.height(14.dp))
-        Text("轻触屏幕或按音量下键显示答案", fontSize = EinkType.Secondary, color = EinkPalette.InkMuted)
     }
 }
 
@@ -520,23 +572,40 @@ private fun RatingBar(
     intervals: List<Triple<Rating, String, String>>,
     onRate: (Rating) -> Unit,
 ) {
+    HorizontalDivider(thickness = 2.dp, color = EinkPalette.Ink)
     Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(IntrinsicSize.Min),
     ) {
-        intervals.forEach { (r, label, interval) ->
+        intervals.forEachIndexed { idx, (r, label, interval) ->
+            val source = remember { MutableInteractionSource() }
+            val pressed by source.collectIsPressedAsState()
+            if (idx > 0) {
+                VerticalDivider(thickness = 1.5.dp, color = EinkPalette.Ink, modifier = Modifier.fillMaxHeight())
+            }
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .clip(EinkShapes.Button)
-                    .border(1.5.dp, EinkPalette.Ink, EinkShapes.Button)
-                    .background(EinkPalette.PureWhite)
-                    .einkClickable { onRate(r) }
-                    .padding(vertical = 10.dp),
+                    .background(if (pressed) EinkPalette.Ink else EinkPalette.PureWhite)
+                    .clickable(interactionSource = source, indication = null) { onRate(r) }
+                    .padding(vertical = 12.dp, horizontal = 2.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Text(label, fontSize = EinkType.Action, fontWeight = FontWeight.ExtraBold, color = EinkPalette.Ink)
-                if (interval.isNotEmpty()) Text(interval, fontSize = 11.5.sp, color = EinkPalette.InkMuted)
+                Text(
+                    text = label,
+                    fontSize = EinkType.Action,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = if (pressed) EinkPalette.PureWhite else EinkPalette.Ink,
+                )
+                if (interval.isNotEmpty()) {
+                    Text(
+                        text = interval,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (pressed) EinkPalette.PureWhite else EinkPalette.InkMuted,
+                    )
+                }
             }
         }
     }
@@ -547,6 +616,9 @@ internal fun RecognitionBackView(
     card: Card,
     bg: Color = EinkPalette.Paper,
     modifier: Modifier = Modifier,
+    showHeader: Boolean = true,
+    onPlay: (() -> Unit)? = null,
+    onToggleStar: (() -> Unit)? = null,
 ) {
     val parsedEn = remember(card.front, card.back) { card.englishContent() }
     val jpReading = remember(card.front, card.back, parsedEn) { if (parsedEn == null) card.japaneseReading() else null }
@@ -554,82 +626,140 @@ internal fun RecognitionBackView(
         RichText.plain(card.back).trim().split(Regex("\n\\s*\n")).map { it.trim() }.filter { it.isNotEmpty() }
     }
     var showDefinitions by rememberSaveable(card.id, card.back) { mutableStateOf(false) }
+    val sub = parsedEn?.metadata?.takeIf { it.isNotBlank() } ?: jpReading
+
     Column(
         modifier = modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 16.dp),
+            .padding(horizontal = 16.dp, vertical = if (showHeader) 16.dp else 4.dp),
     ) {
-        Text(
-            text = RichText.plain(card.front),
-            fontSize = 30.sp,
-            fontWeight = FontWeight.ExtraBold,
-            textAlign = TextAlign.Center,
-            color = EinkPalette.Ink,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        val sub = parsedEn?.metadata?.takeIf { it.isNotBlank() } ?: jpReading
-        if (!sub.isNullOrBlank()) {
+        if (showHeader) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.Top,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = RichText.plain(card.front),
+                        fontFamily = FontFamily.Serif,
+                        fontSize = 30.sp,
+                        fontWeight = FontWeight.Black,
+                        lineHeight = 36.sp,
+                        color = EinkPalette.Ink,
+                    )
+                    if (!sub.isNullOrBlank()) {
+                        Text(
+                            text = sub,
+                            fontSize = EinkType.Secondary,
+                            fontWeight = FontWeight.SemiBold,
+                            color = EinkPalette.InkSub,
+                            modifier = Modifier.padding(top = 4.dp),
+                        )
+                    }
+                }
+                if (onPlay != null || onToggleStar != null) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (onPlay != null) EinkSpeakerIconButton(onClick = onPlay)
+                        if (onToggleStar != null) EinkStarIconButton(starred = card.starred, onClick = onToggleStar)
+                    }
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            HorizontalDivider(thickness = 1.5.dp, color = EinkPalette.Ink)
+            Spacer(Modifier.height(14.dp))
+        } else if (!sub.isNullOrBlank()) {
             Text(
                 text = sub,
-                fontSize = EinkType.Body,
-                textAlign = TextAlign.Center,
+                fontSize = EinkType.Secondary,
+                fontWeight = FontWeight.SemiBold,
                 color = EinkPalette.InkSub,
-                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                modifier = Modifier.padding(bottom = 10.dp),
             )
         }
-        Spacer(Modifier.height(14.dp))
-        EinkDashedDivider()
-        Spacer(Modifier.height(14.dp))
 
         if (parsedEn != null) {
-            Text("释义", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = EinkPalette.InkMuted)
-            Spacer(Modifier.height(4.dp))
-            Text(parsedEn.meaning, fontSize = 17.sp, fontWeight = FontWeight.Bold, lineHeight = 26.sp, color = EinkPalette.Ink)
+            Text("释义", fontSize = 11.5.sp, fontWeight = FontWeight.Black, color = EinkPalette.InkMuted)
+            Spacer(Modifier.height(5.dp))
+            Text(
+                text = parsedEn.meaning,
+                fontFamily = FontFamily.Serif,
+                fontSize = 17.5.sp,
+                fontWeight = FontWeight.Bold,
+                lineHeight = 26.sp,
+                color = EinkPalette.Ink,
+            )
             if (parsedEn.definitions.isNotEmpty()) {
                 Spacer(Modifier.height(12.dp))
-                EinkBlockButton(
-                    text = if (showDefinitions) "收起英文释义" else "展开英文释义",
-                    trailing = if (showDefinitions) "−" else "+",
-                ) { showDefinitions = !showDefinitions }
+                Text(
+                    text = if (showDefinitions) "▾ 英文释义 · ${parsedEn.definitions.size} 条" else "▸ 英文释义 · ${parsedEn.definitions.size} 条",
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = EinkPalette.InkMuted,
+                    modifier = Modifier.einkClickable { showDefinitions = !showDefinitions }.padding(vertical = 2.dp),
+                )
                 if (showDefinitions) {
-                    Spacer(Modifier.height(8.dp))
-                    QuoteBlock(parsedEn.definitions.joinToString("\n\n", transform = RichText::plain), bg)
+                    Spacer(Modifier.height(6.dp))
+                    StyleAExampleBlock(parsedEn.definitions.joinToString("\n\n", transform = RichText::plain))
                 }
             }
             if (parsedEn.examples.isNotEmpty()) {
                 Spacer(Modifier.height(14.dp))
-                QuoteBlock(parsedEn.examples.joinToString("\n\n"), bg)
+                Text("例句", fontSize = 11.5.sp, fontWeight = FontWeight.Black, color = EinkPalette.InkMuted)
+                Spacer(Modifier.height(5.dp))
+                StyleAExampleBlock(parsedEn.examples.joinToString("\n\n"))
             }
         } else {
             val contentBlocks = if (jpReading != null && backBlocks.firstOrNull() == jpReading) backBlocks.drop(1) else backBlocks
             val meaning = contentBlocks.firstOrNull() ?: RichText.plain(card.back)
             val examples = contentBlocks.drop(1).joinToString("\n\n")
-            Text("释义", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = EinkPalette.InkMuted)
-            Spacer(Modifier.height(4.dp))
-            Text(meaning, fontSize = 17.sp, fontWeight = FontWeight.Bold, lineHeight = 26.sp, color = EinkPalette.Ink)
+            Text("释义", fontSize = 11.5.sp, fontWeight = FontWeight.Black, color = EinkPalette.InkMuted)
+            Spacer(Modifier.height(5.dp))
+            Text(
+                text = meaning,
+                fontFamily = FontFamily.Serif,
+                fontSize = 17.5.sp,
+                fontWeight = FontWeight.Bold,
+                lineHeight = 26.sp,
+                color = EinkPalette.Ink,
+            )
             if (examples.isNotBlank()) {
                 Spacer(Modifier.height(14.dp))
-                QuoteBlock(examples, bg)
+                Text("例句", fontSize = 11.5.sp, fontWeight = FontWeight.Black, color = EinkPalette.InkMuted)
+                Spacer(Modifier.height(5.dp))
+                StyleAExampleBlock(examples)
             }
         }
     }
 }
 
 @Composable
-private fun QuoteBlock(text: String, bg: Color) {
-    Text(
-        text = text,
-        fontSize = EinkType.Secondary,
-        lineHeight = 21.sp,
-        color = EinkPalette.Ink,
+private fun StyleAExampleBlock(text: String) {
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(EinkShapes.Button)
-            .border(1.5.dp, EinkPalette.Ink, EinkShapes.Button)
-            .background(bg)
-            .padding(11.dp),
-    )
+            .height(IntrinsicSize.Min),
+    ) {
+        Box(
+            modifier = Modifier
+                .width(2.5.dp)
+                .fillMaxHeight()
+                .background(EinkPalette.Ink),
+        )
+        Text(
+            text = text,
+            fontSize = EinkType.Secondary,
+            lineHeight = 21.sp,
+            color = EinkPalette.Ink,
+            modifier = Modifier
+                .weight(1f)
+                .padding(start = 10.dp),
+        )
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -638,6 +768,7 @@ private fun SpellingView(
     meaning: String,
     target: String,
     isJapanese: Boolean,
+    useTiles: Boolean,
     isCorrecting: Boolean,
     tiles: List<String>,
     input: String,
@@ -647,114 +778,225 @@ private fun SpellingView(
     onHint: () -> Unit,
     onSubmit: () -> Unit,
 ) {
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 18.dp),
-    ) {
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-            Text(
-                text = if (isCorrecting) "照答案重新拼写" else "默写 · 根据释义拼写",
-                fontSize = EinkType.Secondary,
-                fontWeight = FontWeight.ExtraBold,
-                color = EinkPalette.InkMuted,
-            )
-            Spacer(Modifier.height(6.dp))
-            Text(meaning, fontFamily = FontFamily.Serif, fontSize = 18.sp, fontWeight = FontWeight.Bold, lineHeight = 26.sp, color = EinkPalette.Ink)
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
+    var pickedIndices by remember(target, isCorrecting, useTiles, tiles) { mutableStateOf(emptyList<Int>()) }
+
+    LaunchedEffect(input) {
+        if (input.isEmpty() && pickedIndices.isNotEmpty()) {
+            pickedIndices = emptyList()
+        }
+    }
+
+    Column(modifier = modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+        ) {
+            Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+                Box(modifier = Modifier.width(2.5.dp).fillMaxHeight().background(EinkPalette.Ink))
+                Column(modifier = Modifier.weight(1f).padding(start = 10.dp)) {
+                    Text(
+                        text = when {
+                            isCorrecting -> "照答案重新拼写"
+                            isJapanese -> "写出假名读音"
+                            else -> "拼出英文单词"
+                        },
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Black,
+                        color = EinkPalette.InkMuted,
+                    )
+                    Spacer(Modifier.height(3.dp))
+                    Text(
+                        text = meaning,
+                        fontFamily = FontFamily.Serif,
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold,
+                        lineHeight = 25.sp,
+                        color = EinkPalette.Ink,
+                    )
+                }
+            }
+
             Spacer(Modifier.height(14.dp))
 
-            if (isJapanese) {
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally),
-                    verticalArrangement = Arrangement.spacedBy(7.dp),
+            if (useTiles) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 46.dp)
+                        .clip(EinkShapes.Button)
+                        .background(EinkPalette.Paper)
+                        .border(1.5.dp, EinkPalette.Ink, EinkShapes.Button)
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    val len = target.length.coerceAtLeast(input.length)
-                    for (i in 0 until len) {
-                        val ch = input.getOrNull(i)?.toString().orEmpty()
-                        val isCursor = i == input.length
-                        Box(
-                            modifier = Modifier
-                                .width(36.dp)
-                                .height(40.dp)
-                                .clip(EinkShapes.Button)
-                                .border(if (isCursor) 2.5.dp else 1.5.dp, EinkPalette.Ink, EinkShapes.Button)
-                                .background(EinkPalette.PureWhite),
-                            contentAlignment = Alignment.Center,
+                    if (pickedIndices.isEmpty()) {
+                        Text(
+                            text = "点击下方拼块作答",
+                            fontSize = EinkType.Secondary,
+                            color = EinkPalette.InkMuted,
+                            modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
+                        )
+                    } else {
+                        FlowRow(
+                            modifier = Modifier.weight(1f),
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            verticalArrangement = Arrangement.spacedBy(5.dp),
                         ) {
-                            Text(ch, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, color = EinkPalette.Ink)
+                            pickedIndices.forEachIndexed { pos, tileIdx ->
+                                val ch = tiles.getOrNull(tileIdx).orEmpty()
+                                Text(
+                                    text = ch,
+                                    fontSize = 17.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = EinkPalette.Ink,
+                                    modifier = Modifier
+                                        .clip(EinkShapes.Button)
+                                        .background(EinkPalette.PureWhite)
+                                        .border(1.5.dp, EinkPalette.Ink, EinkShapes.Button)
+                                        .einkClickable {
+                                            val next = pickedIndices.toMutableList().apply { removeAt(pos) }
+                                            pickedIndices = next
+                                            onInputChange(next.joinToString("") { tiles.getOrNull(it).orEmpty() })
+                                        }
+                                        .padding(horizontal = 9.dp, vertical = 3.dp),
+                                )
+                            }
+                        }
+                    }
+                    EinkBackspaceIconButton {
+                        if (pickedIndices.isNotEmpty()) {
+                            val next = pickedIndices.dropLast(1)
+                            pickedIndices = next
+                            onInputChange(next.joinToString("") { tiles.getOrNull(it).orEmpty() })
+                        } else if (input.isNotEmpty()) {
+                            onInputChange(input.dropLast(1))
                         }
                     }
                 }
-            } else {
-                BasicTextField(
-                    value = input,
-                    onValueChange = onInputChange,
-                    singleLine = true,
-                    textStyle = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.Bold, color = EinkPalette.Ink),
-                    cursorBrush = SolidColor(EinkPalette.Ink),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(EinkShapes.Button)
-                        .border(1.5.dp, EinkPalette.Ink, EinkShapes.Button)
-                        .background(EinkPalette.PureWhite)
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                )
-            }
 
-            if (feedback != null) {
-                Spacer(Modifier.height(12.dp))
-                Text(
-                    text = feedback,
-                    fontSize = EinkType.Secondary,
-                    color = EinkPalette.Ink,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(EinkShapes.Button)
-                        .border(1.5.dp, EinkPalette.Ink, EinkShapes.Button)
-                        .padding(10.dp),
-                )
-            }
+                if (feedback != null) {
+                    Spacer(Modifier.height(10.dp))
+                    StyleAExampleBlock(feedback)
+                }
 
-            if (isJapanese) {
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(14.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    tiles.chunked(4).forEach { rowTiles ->
+                    val remaining = tiles.indices.filter { it !in pickedIndices }
+                    remaining.chunked(4).forEach { rowIndices ->
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                            rowTiles.forEach { ch ->
+                            rowIndices.forEach { tileIdx ->
+                                val ch = tiles[tileIdx]
                                 Box(
                                     modifier = Modifier
                                         .weight(1f)
                                         .clip(EinkShapes.Button)
                                         .border(1.5.dp, EinkPalette.Ink, EinkShapes.Button)
                                         .background(EinkPalette.PureWhite)
-                                        .einkClickable { onInputChange(input + ch) }
+                                        .einkClickable {
+                                            val next = pickedIndices + tileIdx
+                                            pickedIndices = next
+                                            onInputChange(next.joinToString("") { tiles.getOrNull(it).orEmpty() })
+                                        }
                                         .padding(vertical = 10.dp),
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Text(ch, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = EinkPalette.Ink)
                                 }
                             }
-                            repeat(4 - rowTiles.size) {
+                            repeat(4 - rowIndices.size) {
                                 Spacer(Modifier.weight(1f))
                             }
                         }
                     }
                 }
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    BasicTextField(
+                        value = input,
+                        onValueChange = onInputChange,
+                        singleLine = true,
+                        textStyle = TextStyle(fontSize = 20.sp, fontWeight = FontWeight.Bold, color = EinkPalette.Ink),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = {
+                            keyboardController?.hide()
+                            focusManager.clearFocus()
+                            onSubmit()
+                        }),
+                        cursorBrush = SolidColor(EinkPalette.Ink),
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(EinkShapes.Button)
+                            .border(1.5.dp, EinkPalette.Ink, EinkShapes.Button)
+                            .background(EinkPalette.PureWhite)
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                    )
+                    EinkHideKeyboardIconButton(size = 44.dp) {
+                        keyboardController?.hide()
+                        focusManager.clearFocus()
+                    }
+                }
+
+                if (feedback != null) {
+                    Spacer(Modifier.height(12.dp))
+                    StyleAExampleBlock(feedback)
+                }
             }
         }
-        Spacer(Modifier.height(8.dp))
-        if (isJapanese) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                EinkBlockButton(text = "退格", modifier = Modifier.weight(1f), onClick = {
-                    if (input.isNotEmpty()) onInputChange(input.dropLast(1))
-                })
-                EinkBlockButton(text = "检查", solid = true, modifier = Modifier.weight(2f), onClick = onSubmit)
+
+        HorizontalDivider(thickness = 2.dp, color = EinkPalette.Ink)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Min),
+        ) {
+            val hintSource = remember { MutableInteractionSource() }
+            val hintPressed by hintSource.collectIsPressedAsState()
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .background(if (hintPressed) EinkPalette.Ink else EinkPalette.PureWhite)
+                    .clickable(interactionSource = hintSource, indication = null, onClick = onHint)
+                    .padding(vertical = 13.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = "看提示",
+                    fontSize = EinkType.Action,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = if (hintPressed) EinkPalette.PureWhite else EinkPalette.Ink,
+                )
             }
-        } else {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                EinkBlockButton(text = "提示", modifier = Modifier.weight(1f), onClick = onHint)
-                EinkBlockButton(text = "提交检查", solid = true, modifier = Modifier.weight(2f), onClick = onSubmit)
+            VerticalDivider(thickness = 1.5.dp, color = EinkPalette.Ink, modifier = Modifier.fillMaxHeight())
+            val submitSource = remember { MutableInteractionSource() }
+            val submitPressed by submitSource.collectIsPressedAsState()
+            Box(
+                modifier = Modifier
+                    .weight(1.35f)
+                    .background(if (submitPressed) EinkPalette.PureWhite else EinkPalette.Ink)
+                    .clickable(interactionSource = submitSource, indication = null) {
+                        keyboardController?.hide()
+                        focusManager.clearFocus()
+                        onSubmit()
+                    }
+                    .padding(vertical = 13.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = "检查",
+                    fontSize = EinkType.Action,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = if (submitPressed) EinkPalette.Ink else EinkPalette.PureWhite,
+                )
             }
         }
     }
@@ -812,54 +1054,56 @@ private fun SectionSummaryView(
     }
 }
 
-@Preview(showBackground = true, widthDp = 360, heightDp = 640, name = "学习页背面 Style B")
+@Preview(showBackground = true, widthDp = 360, heightDp = 640, name = "学习页背面 Style B×A")
 @Composable
 private fun StudyBackPreview() {
     Column(modifier = Modifier.fillMaxSize().background(EinkPalette.Paper)) {
         EinkTopBar(title = "Kaishi 1.5k", bg = EinkPalette.Paper, left = { Text("← 词库", fontSize = EinkType.Secondary, fontWeight = FontWeight.Bold) }, right = { Text("12 / 41", fontSize = EinkType.Secondary, fontWeight = FontWeight.ExtraBold) })
-        Column(modifier = Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(modifier = Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 6.dp)) {
             EinkIndexCard(
                 modifier = Modifier.weight(1f),
                 headerLeft = { EinkHole(); Text("复习 · 剩 19", fontSize = 12.sp, fontWeight = FontWeight.Bold) },
-                headerRight = { Text("★  🔊", fontSize = 14.sp) },
             ) {
                 RecognitionBackView(
-                    card = Card("1", "d1", "町民", "ちょうみん\n\n镇上的居民，城镇居民\n\n町民の協力で祭りが成功した。\n在镇上居民的协助下，祭典取得了成功。"),
+                    card = Card("1", "d1", "町民", "ちょうみん\n\n镇上的居民，城镇居民\n\n町民の協力で祭りが成功した。\n在镇上居民的协助下，祭典取得了成功。", starred = true),
                     bg = EinkPalette.Paper,
                     modifier = Modifier.weight(1f),
+                    onPlay = {},
+                    onToggleStar = {},
+                )
+                RatingBar(
+                    intervals = listOf(
+                        Triple(Rating.AGAIN, "重来", "10分钟"),
+                        Triple(Rating.HARD, "困难", "1天"),
+                        Triple(Rating.GOOD, "记得", "4天"),
+                        Triple(Rating.EASY, "很熟", "9天"),
+                    ),
+                    onRate = {},
                 )
             }
-            RatingBar(
-                intervals = listOf(
-                    Triple(Rating.AGAIN, "重来", "10分钟"),
-                    Triple(Rating.HARD, "困难", "1天"),
-                    Triple(Rating.GOOD, "记得", "4天"),
-                    Triple(Rating.EASY, "很熟", "9天"),
-                ),
-                onRate = {},
-            )
         }
     }
 }
 
-@Preview(showBackground = true, widthDp = 360, heightDp = 640, name = "学习页正面 Style B")
+@Preview(showBackground = true, widthDp = 360, heightDp = 640, name = "学习页正面 Style B×A")
 @Composable
 private fun StudyFrontPreview() {
     Column(modifier = Modifier.fillMaxSize().background(EinkPalette.Paper)) {
         EinkTopBar(title = "Kaishi 1.5k", bg = EinkPalette.Paper, left = { Text("← 词库", fontSize = EinkType.Secondary, fontWeight = FontWeight.Bold) }, right = { Text("12 / 41", fontSize = EinkType.Secondary, fontWeight = FontWeight.ExtraBold) })
-        Column(modifier = Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(modifier = Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 6.dp)) {
             EinkIndexCard(
                 modifier = Modifier.weight(1f),
                 headerLeft = { EinkHole(); Text("复习 · 剩 19", fontSize = 12.sp, fontWeight = FontWeight.Bold) },
-                headerRight = { Text("☆  🔊", fontSize = 14.sp) },
             ) {
                 RecognitionFrontView(
                     card = Card("1", "d1", "町民", "ちょうみん"),
                     modifier = Modifier.weight(1f),
+                    onPlay = {},
+                    onToggleStar = {},
                     onReveal = {},
                 )
+                CardFooterRevealButton(text = "显示答案", onClick = {})
             }
-            EinkBlockButton(text = "翻看背面", solid = true, onClick = {})
         }
     }
 }

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>墨记 InkMemo · S4 墨水屏交互原型 v2（Style B）</title>
+<title>墨记 InkMemo · S4 墨水屏交互原型 v3（Style B 外框 × Style A 辞典正文）</title>
 <style>
   :root {
     --page-bg: #e8e6e0;
@@ -13,12 +13,14 @@
     --screen-bg: #f6f5f0;
     --pure: #ffffff;
     --sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Segoe UI", "Microsoft YaHei", sans-serif;
+    --serif: "Noto Serif SC", "Songti SC", "SimSun", Georgia, serif;
+    --mono: ui-monospace, SFMono-Regular, Consolas, monospace;
   }
 
   body.pure-white { --screen-bg: #ffffff; }
-  body.large-text .b-word { font-size: 36px !important; }
-  body.large-text .b-def { font-size: 18.5px !important; }
-  body.large-text .b-ex-box { font-size: 14.5px !important; }
+  body.large-text .dict-word { font-size: 34px !important; }
+  body.large-text .dict-def { font-size: 18px !important; }
+  body.large-text .dict-example { font-size: 14.5px !important; }
 
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 
@@ -32,7 +34,7 @@
   }
 
   .layout {
-    max-width: 1140px;
+    max-width: 1160px;
     margin: 0 auto;
     display: grid;
     grid-template-columns: 380px 1fr;
@@ -69,7 +71,7 @@
     color: #9e9e9e;
     font-size: 10.5px;
     padding: 0 4px 8px;
-    font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+    font-family: var(--mono);
   }
 
   .screen {
@@ -90,32 +92,35 @@
     flex-direction: column;
     gap: 10px;
     height: 100%;
+    min-height: 0;
   }
 
   .hidden { display: none !important; }
 
   /* =========================================================
-     STYLE B PRIMITIVES
+     STYLE B SHELL PRIMITIVES + PURE ICON BUTTONS
      ========================================================= */
   .topbar {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    min-height: 36px;
+    min-height: 34px;
     gap: 8px;
+    flex-shrink: 0;
   }
 
   .topbar-title {
-    font-size: 17px;
+    font-size: 16.5px;
     font-weight: 800;
     display: flex;
     align-items: center;
     gap: 7px;
+    min-width: 0;
   }
 
   .hole {
-    width: 10px;
-    height: 10px;
+    width: 9px;
+    height: 9px;
     border: 1.5px solid var(--ink);
     border-radius: 50%;
     display: inline-block;
@@ -127,16 +132,63 @@
     border-radius: 999px;
     background: var(--pure);
     color: var(--ink);
-    padding: 4px 12px;
-    font-size: 12.5px;
+    padding: 3px 11px;
+    font-size: 12px;
     font-weight: 800;
     cursor: pointer;
     font-family: inherit;
     white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
   }
 
   .pill.solid { background: var(--ink); color: var(--pure); }
   .pill:active, .pill.pressed { background: var(--ink); color: var(--pure); }
+
+  /* Clean crisp icon button (Speaker / Star / Close / Collapse Keyboard) */
+  .icon-btn {
+    width: 34px;
+    height: 34px;
+    border: 1.5px solid var(--ink);
+    border-radius: 9px;
+    background: var(--pure);
+    color: var(--ink);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    padding: 0;
+    flex-shrink: 0;
+  }
+
+  .icon-btn.ghost {
+    border-color: transparent;
+    background: transparent;
+  }
+
+  .icon-btn.ghost:active,
+  .icon-btn:active,
+  .icon-btn.pressed,
+  .icon-btn.solid {
+    background: var(--ink);
+    color: var(--pure);
+    border-color: var(--ink);
+  }
+
+  .icon-btn svg {
+    width: 18px;
+    height: 18px;
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .icon-btn.solid svg.star-svg {
+    fill: currentColor;
+  }
 
   .plain-btn {
     border: none;
@@ -151,6 +203,7 @@
 
   .scroll-area {
     flex: 1;
+    min-height: 0;
     overflow-y: auto;
     display: flex;
     flex-direction: column;
@@ -162,6 +215,7 @@
     grid-template-columns: repeat(4, 1fr);
     gap: 6px;
     padding-top: 2px;
+    flex-shrink: 0;
   }
 
   .nav-pill {
@@ -206,7 +260,7 @@
   }
   .deck-card.featured { border-width: 2px; }
   .deck-card-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-  .deck-name { font-size: 16px; font-weight: 800; display: flex; align-items: center; gap: 7px; }
+  .deck-name { font-size: 15.5px; font-weight: 800; display: flex; align-items: center; gap: 7px; }
   .deck-sub {
     font-size: 12.5px;
     color: var(--ink-sub);
@@ -215,7 +269,6 @@
     border-top: 1.5px dashed var(--ink);
   }
 
-  /* Floating bottom toast (does NOT push layout!) */
   .toast-bar {
     position: absolute;
     left: 12px;
@@ -235,7 +288,7 @@
   }
 
   /* =========================================================
-     INDEX CARD & OPTIONS
+     INDEX CARD + STYLE A DICTIONARY BODY
      ========================================================= */
   .index-card {
     border: 2px solid var(--ink);
@@ -247,15 +300,371 @@
   }
 
   .index-card-head {
-    padding: 9px 14px;
+    padding: 8px 12px;
     border-bottom: 1.5px dashed var(--ink);
     display: flex;
     justify-content: space-between;
     align-items: center;
     font-size: 12px;
     font-weight: 800;
+    gap: 8px;
+    flex-shrink: 0;
   }
 
+  .study-card {
+    flex: 1;
+    min-height: 0;
+    border: 2px solid var(--ink);
+    border-radius: 14px;
+    background: var(--pure);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .study-card-body {
+    flex: 1;
+    min-height: 0;
+    padding: 16px 15px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* Style A Dictionary Interior (Left-aligned word + top-right icons + clean vertical bar examples!) */
+  .dict-word-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 10px;
+    border-bottom: 1.5px solid var(--ink);
+    padding-bottom: 12px;
+    margin-bottom: 14px;
+  }
+
+  .dict-word-row.front-only {
+    border-bottom: none;
+    padding-bottom: 0;
+    margin-bottom: 0;
+  }
+
+  .dict-word {
+    font-family: var(--serif);
+    font-size: 30px;
+    font-weight: 900;
+    line-height: 1.18;
+    letter-spacing: -0.2px;
+  }
+
+  .dict-meta {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 6px;
+  }
+
+  .dict-kana {
+    font-size: 14px;
+    color: var(--ink-sub);
+    font-weight: 600;
+  }
+
+  .dict-pos {
+    font-size: 11px;
+    font-weight: 800;
+    border: 1.5px solid var(--ink);
+    padding: 0 6px;
+    line-height: 1.5;
+  }
+
+  .dict-icons {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+    padding-top: 2px;
+  }
+
+  .dict-sec-label {
+    font-size: 11px;
+    font-weight: 900;
+    letter-spacing: 0.08em;
+    color: var(--ink-muted);
+    margin-bottom: 5px;
+  }
+
+  .dict-def {
+    font-family: var(--serif);
+    font-size: 17px;
+    font-weight: 700;
+    line-height: 1.55;
+    margin-bottom: 14px;
+  }
+
+  .dict-en-toggle {
+    border: none;
+    background: transparent;
+    padding: 0;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 800;
+    color: var(--ink-muted);
+    cursor: pointer;
+    margin-bottom: 6px;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .dict-en-body {
+    font-size: 13px;
+    color: var(--ink-sub);
+    line-height: 1.55;
+    margin-bottom: 14px;
+    padding-left: 8px;
+    border-left: 1.5px dashed var(--ink);
+  }
+
+  /* Style A Example: Crisp 2.5px left vertical bar, NO nested rounded box! */
+  .dict-example {
+    border-left: 2.5px solid var(--ink);
+    padding-left: 10px;
+    font-size: 13.5px;
+    line-height: 1.6;
+    margin-bottom: 8px;
+  }
+
+  .dict-example-zh {
+    color: var(--ink-sub);
+    font-size: 12.5px;
+    margin-top: 3px;
+  }
+
+  /* Card-integrated bottom action footer (NO floating buttons outside the card!) */
+  .card-foot-reveal {
+    border: none;
+    border-top: 2px solid var(--ink);
+    background: var(--ink);
+    color: var(--pure);
+    padding: 14px;
+    font-size: 15px;
+    font-weight: 800;
+    cursor: pointer;
+    font-family: inherit;
+    flex-shrink: 0;
+  }
+
+  .card-foot-reveal:active { background: var(--pure); color: var(--ink); }
+
+  .card-foot-actions {
+    border-top: 2px solid var(--ink);
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    flex-shrink: 0;
+  }
+
+  .card-rate-btn {
+    border: none;
+    border-right: 1.5px solid var(--ink);
+    background: var(--pure);
+    color: var(--ink);
+    padding: 11px 2px;
+    cursor: pointer;
+    font-family: inherit;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1px;
+  }
+
+  .card-rate-btn:last-child { border-right: none; }
+  .card-rate-btn strong { font-size: 14px; font-weight: 800; }
+  .card-rate-btn span { font-size: 11px; color: var(--ink-muted); font-weight: 700; }
+  .card-rate-btn:active, .card-rate-btn.pressed { background: var(--ink); color: var(--pure); }
+  .card-rate-btn:active span, .card-rate-btn.pressed span { color: var(--pure); }
+
+  /* =========================================================
+     SPELLING (Dual Mode for BOTH JP & EN + Soft Keyboard Dismiss!)
+     ========================================================= */
+  .spell-meaning-box {
+    border-left: 2.5px solid var(--ink);
+    padding-left: 10px;
+    margin-bottom: 12px;
+  }
+
+  .spell-mode-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 10px;
+  }
+
+  .spell-picked-row {
+    min-height: 44px;
+    border: 1.5px solid var(--ink);
+    border-radius: 10px;
+    background: var(--screen-bg);
+    padding: 6px 8px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    margin-bottom: 12px;
+  }
+
+  .spell-picked-chars {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    align-items: center;
+    flex: 1;
+  }
+
+  .picked-chip {
+    border: 1.5px solid var(--ink);
+    border-radius: 7px;
+    background: var(--pure);
+    padding: 3px 9px;
+    font-size: 17px;
+    font-weight: 800;
+    cursor: pointer;
+    font-family: inherit;
+  }
+
+  .spell-tiles {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 7px;
+    margin-top: auto;
+  }
+
+  .spell-tile {
+    border: 1.5px solid var(--ink);
+    border-radius: 9px;
+    background: var(--pure);
+    color: var(--ink);
+    padding: 10px 0;
+    font-size: 17px;
+    font-weight: 800;
+    cursor: pointer;
+    font-family: inherit;
+  }
+
+  .spell-tile:active { background: var(--ink); color: var(--pure); }
+
+  .spell-input-wrap {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    margin: 6px 0 10px;
+  }
+
+  .b-input {
+    width: 100%;
+    border: 1.5px solid var(--ink);
+    border-radius: 10px;
+    background: var(--pure);
+    font-size: 19px;
+    font-weight: 800;
+    padding: 9px 12px;
+    outline: none;
+    color: var(--ink);
+    font-family: inherit;
+  }
+
+  .spell-foot-2 {
+    border-top: 2px solid var(--ink);
+    display: grid;
+    grid-template-columns: 1fr 1.35fr;
+    flex-shrink: 0;
+  }
+
+  .spell-foot-btn {
+    border: none;
+    border-right: 1.5px solid var(--ink);
+    background: var(--pure);
+    color: var(--ink);
+    padding: 13px 8px;
+    font-size: 14px;
+    font-weight: 800;
+    cursor: pointer;
+    font-family: inherit;
+  }
+
+  .spell-foot-btn:last-child { border-right: none; }
+  .spell-foot-btn.solid { background: var(--ink); color: var(--pure); }
+
+  /* Simulated Android Soft Keyboard with explicit "⌄ 收起键盘" Bar! */
+  .ime-panel {
+    border-top: 2px solid var(--ink);
+    background: var(--screen-bg);
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .ime-toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 5px 10px;
+    border-bottom: 1.5px dashed var(--ink);
+    background: var(--pure);
+    font-size: 12px;
+    font-weight: 800;
+  }
+
+  .ime-dismiss-btn {
+    border: 1.5px solid var(--ink);
+    border-radius: 999px;
+    background: var(--pure);
+    color: var(--ink);
+    padding: 2px 10px;
+    font-size: 12px;
+    font-weight: 900;
+    cursor: pointer;
+    font-family: inherit;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .ime-dismiss-btn:active { background: var(--ink); color: var(--pure); }
+
+  .ime-keys {
+    padding: 8px 6px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .ime-row {
+    display: flex;
+    justify-content: center;
+    gap: 4px;
+  }
+
+  .ime-key {
+    flex: 1;
+    max-width: 32px;
+    height: 31px;
+    border: 1.5px solid var(--ink);
+    border-radius: 6px;
+    background: var(--pure);
+    font-size: 13px;
+    font-weight: 800;
+    cursor: pointer;
+    font-family: var(--mono);
+  }
+
+  .ime-key.wide { max-width: 68px; font-family: var(--sans); font-size: 12px; }
+  .ime-key:active { background: var(--ink); color: var(--pure); }
+
+  /* =========================================================
+     BUTTONS & OPTIONS
+     ========================================================= */
   .b-block-btn {
     width: 100%;
     border: 2px solid var(--ink);
@@ -274,127 +683,23 @@
   .b-block-btn.solid { background: var(--ink); color: var(--pure); }
 
   .opt-row {
-    padding: 13px 14px;
+    padding: 12px 14px;
     border-bottom: 1.5px dashed var(--ink);
     display: flex;
     justify-content: space-between;
     align-items: center;
-    font-size: 14.5px;
+    font-size: 14px;
     cursor: pointer;
   }
   .opt-row:last-child { border-bottom: none; }
 
   /* =========================================================
-     STUDY SCREEN (Big clean Audio & Star buttons!)
+     TODAY & STARRED (Flat independent cards + pure speaker icon!)
      ========================================================= */
-  .study-card {
-    flex: 1;
-    border: 2px solid var(--ink);
-    border-radius: 14px;
-    background: var(--pure);
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-  }
-
-  .study-thumb-bar {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 8px;
-  }
-
-  .study-tool-btn {
-    border: 1.5px solid var(--ink);
-    border-radius: 10px;
-    background: var(--pure);
-    color: var(--ink);
-    padding: 8px 10px;
-    font-size: 13.5px;
-    font-weight: 800;
-    cursor: pointer;
-    font-family: inherit;
-    text-align: center;
-  }
-  .study-tool-btn.solid { background: var(--ink); color: var(--pure); }
-
-  .study-card-body {
-    flex: 1;
-    padding: 18px 16px;
-    overflow-y: auto;
-    display: flex;
-    flex-direction: column;
-  }
-
-  .b-word { font-size: 32px; font-weight: 900; text-align: center; margin: 6px 0 4px; line-height: 1.2; }
-  .b-kana { text-align: center; font-size: 15px; color: var(--ink-sub); margin-bottom: 14px; }
-  .b-divider { border-top: 1.5px dashed var(--ink); margin: 4px 0 14px; }
-  .b-sec-label { font-size: 12px; font-weight: 800; color: var(--ink-muted); margin-bottom: 4px; }
-  .b-def { font-size: 17.5px; font-weight: 700; line-height: 1.6; margin-bottom: 14px; }
-  .b-ex-box {
-    border: 1.5px solid var(--ink);
-    border-radius: 10px;
-    padding: 10px 12px;
-    background: var(--screen-bg);
-    font-size: 14px;
-    line-height: 1.6;
-  }
-  .b-ex-zh { color: var(--ink-sub); font-size: 13px; margin-top: 4px; }
-
-  .b-reveal {
-    border: 2px solid var(--ink);
-    border-radius: 12px;
-    background: var(--ink);
-    color: var(--pure);
-    padding: 14px;
-    font-size: 15px;
-    font-weight: 800;
-    cursor: pointer;
-    font-family: inherit;
-  }
-
-  .b-actions { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
-  .b-rate-btn {
-    border: 1.5px solid var(--ink);
-    border-radius: 10px;
-    background: var(--pure);
-    color: var(--ink);
-    padding: 10px 2px;
-    cursor: pointer;
-    font-family: inherit;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 1px;
-  }
-  .b-rate-btn strong { font-size: 14px; font-weight: 800; }
-  .b-rate-btn span { font-size: 11px; color: var(--ink-muted); }
-  .b-rate-btn:active, .b-rate-btn.pressed { background: var(--ink); color: var(--pure); }
-
-  /* Spelling */
-  .b-slots { display: flex; justify-content: center; flex-wrap: wrap; gap: 7px; margin: 14px 0 18px; }
-  .b-slot {
-    width: 36px; height: 40px; border: 1.5px solid var(--ink); border-radius: 9px;
-    background: var(--pure); display: flex; align-items: center; justify-content: center;
-    font-size: 19px; font-weight: 800;
-  }
-  .b-slot.cursor { border-width: 2.5px; }
-  .b-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; margin-top: auto; }
-  .b-tile {
-    border: 1.5px solid var(--ink); border-radius: 10px; background: var(--pure); color: var(--ink);
-    padding: 10px 0; font-size: 17px; font-weight: 700; cursor: pointer; font-family: inherit;
-  }
-  .b-input {
-    width: 100%; border: 1.5px solid var(--ink); border-radius: 10px; background: var(--pure);
-    font-size: 20px; font-weight: 800; padding: 10px 12px; outline: none; color: var(--ink); margin: 10px 0 12px;
-  }
-
-  /* =========================================================
-     TODAY & STARRED (Flat independent item cards, NO outer wrapper box!)
-     ========================================================= */
-  .seg-pills { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .seg-pills { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; flex-shrink: 0; }
   .seg-pill {
     border: 1.5px solid var(--ink); border-radius: 10px; background: var(--pure); color: var(--ink);
-    padding: 9px; font-size: 13.5px; font-weight: 800; cursor: pointer; font-family: inherit;
+    padding: 8px; font-size: 13.5px; font-weight: 800; cursor: pointer; font-family: inherit;
   }
   .seg-pill.active { background: var(--ink); color: var(--pure); }
 
@@ -402,7 +707,7 @@
     border: 1.5px solid var(--ink);
     border-radius: 12px;
     background: var(--pure);
-    padding: 12px 14px;
+    padding: 11px 12px;
     display: flex;
     justify-content: space-between;
     align-items: center;
@@ -410,44 +715,20 @@
     cursor: pointer;
   }
   .word-card-main { flex: 1; min-width: 0; }
-  .word-card-front { font-size: 16.5px; font-weight: 800; }
-  .word-card-sub { font-size: 13px; color: var(--ink-sub); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .word-card-front { font-family: var(--serif); font-size: 17px; font-weight: 900; }
+  .word-card-sub { font-size: 12.5px; color: var(--ink-sub); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
   /* =========================================================
-     FILE PICKER (Clean E-Ink Style)
-     ========================================================= */
-  .file-row {
-    border: 1.5px solid var(--ink);
-    border-radius: 12px;
-    background: var(--pure);
-    padding: 11px 12px;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    cursor: pointer;
-  }
-  .file-badge {
-    border: 1.5px solid var(--ink);
-    border-radius: 6px;
-    padding: 2px 6px;
-    font-size: 11px;
-    font-weight: 900;
-    font-family: ui-monospace, monospace;
-    flex-shrink: 0;
-  }
-  .file-badge.dir { background: var(--ink); color: var(--pure); }
-
-  /* =========================================================
-     MODAL OVERLAY (Clean white veil, 0px sharp + 3px border + 6px hard shadow, NO dither pattern!)
+     MODAL OVERLAY (0px sharp + 3px border + 6px hard shadow)
      ========================================================= */
   .modal-backdrop {
     position: absolute;
     inset: 0;
-    background: rgba(255, 255, 255, 0.82);
+    background: rgba(255, 255, 255, 0.84);
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 16px;
+    padding: 14px;
     z-index: 30;
   }
 
@@ -456,7 +737,7 @@
     background: var(--pure);
     border: 3px solid var(--ink);
     box-shadow: 6px 6px 0 var(--ink);
-    padding: 16px;
+    padding: 15px;
     display: flex;
     flex-direction: column;
     gap: 12px;
@@ -471,22 +752,17 @@
     padding-bottom: 8px;
   }
 
-  .modal-title {
-    font-size: 17px;
-    font-weight: 900;
-  }
-
+  .modal-title { font-family: var(--serif); font-size: 19px; font-weight: 900; }
   .modal-body { font-size: 14px; color: var(--ink-sub); line-height: 1.6; }
-
   .modal-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 
   /* =========================================================
-     RIGHT PANEL
+     RIGHT REVIEW PANEL
      ========================================================= */
   .side { display: flex; flex-direction: column; gap: 16px; }
   .panel { background: var(--pure); border: 1.5px solid var(--ink); padding: 16px 18px; }
   .panel h1 { margin: 0 0 6px; font-size: 20px; font-weight: 800; }
-  .panel h3 { margin: 0 0 10px; font-size: 13px; font-weight: 800; border-bottom: 1.5px solid var(--ink); padding-bottom: 6px; }
+  .panel h3 { margin: 0 0 10px; font-size: 13.5px; font-weight: 800; border-bottom: 1.5px solid var(--ink); padding-bottom: 6px; }
   .panel p { margin: 0 0 10px; font-size: 13px; color: var(--ink-sub); }
   .btn-wrap { display: flex; flex-wrap: wrap; gap: 8px; }
   .ctrl-btn {
@@ -495,10 +771,36 @@
   }
   .ctrl-btn.active { background: var(--ink); color: var(--pure); }
   .spec-list { margin: 0; padding-left: 18px; font-size: 13px; color: var(--ink-sub); }
-  .spec-list li { margin-bottom: 7px; }
+  .spec-list li { margin-bottom: 8px; }
 </style>
 </head>
 <body>
+
+<!-- Reusable SVG Icons -->
+<svg style="display:none;">
+  <symbol id="ic-speaker" viewBox="0 0 24 24">
+    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+    <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+    <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+  </symbol>
+  <symbol id="ic-star" viewBox="0 0 24 24">
+    <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+  </symbol>
+  <symbol id="ic-kbd-down" viewBox="0 0 24 24">
+    <rect x="2" y="4" width="20" height="12" rx="2"></rect>
+    <line x1="6" y1="8" x2="6.01" y2="8"></line>
+    <line x1="10" y1="8" x2="10.01" y2="8"></line>
+    <line x1="14" y1="8" x2="14.01" y2="8"></line>
+    <line x1="18" y1="8" x2="18.01" y2="8"></line>
+    <line x1="7" y1="12" x2="17" y2="12"></line>
+    <polyline points="8 19 12 22 16 19"></polyline>
+  </symbol>
+  <symbol id="ic-backspace" viewBox="0 0 24 24">
+    <path d="M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z"></path>
+    <line x1="18" y1="9" x2="12" y2="15"></line>
+    <line x1="12" y1="9" x2="18" y2="15"></line>
+  </symbol>
+</svg>
 
 <div class="layout">
   <!-- LEFT: S4 INTERACTIVE DEVICE -->
@@ -506,7 +808,7 @@
     <div class="device">
       <div class="device-bar">
         <span>S4 · E-INK (360×640)</span>
-        <span>23:59 · 84%</span>
+        <span>v3 · 84%</span>
       </div>
 
       <div class="screen">
@@ -527,7 +829,7 @@
             <div class="deck-card featured" onclick="openDeck('Kaishi 1.5k 中文版')">
               <div class="deck-card-top">
                 <div class="deck-name"><span class="hole"></span>Kaishi 1.5k 中文版</div>
-                <button class="pill solid" onclick="event.stopPropagation(); startStudy(0)">继续 41</button>
+                <button class="pill solid" onclick="event.stopPropagation(); jumpTo('study-front')">继续 41</button>
               </div>
               <div class="deck-sub">今日新学 10/20 · 复习 31 · 默写已开</div>
             </div>
@@ -535,7 +837,7 @@
             <div class="deck-card" onclick="openDeck('IELTS 核心词汇 3611')">
               <div class="deck-card-top">
                 <div class="deck-name"><span class="hole"></span>IELTS 核心词汇 3611</div>
-                <button class="pill" onclick="event.stopPropagation(); startStudy(1)">加学</button>
+                <button class="pill" onclick="event.stopPropagation(); jumpTo('study-back-en')">加学</button>
               </div>
               <div class="deck-sub">今日已完成 ✓ · 明日复习 14</div>
             </div>
@@ -543,13 +845,12 @@
             <div class="deck-card" onclick="openDeck('Ultimate Geography')">
               <div class="deck-card-top">
                 <div class="deck-name"><span class="hole"></span>Ultimate Geography</div>
-                <button class="pill" onclick="event.stopPropagation(); startStudy(0)">开始 20</button>
+                <button class="pill" onclick="event.stopPropagation(); jumpTo('study-front')">开始 20</button>
               </div>
               <div class="deck-sub">新卡 20 · 可以开始复习</div>
             </div>
           </div>
 
-          <!-- Floating bottom Toast (does not shift layout!) -->
           <div id="libToast" class="toast-bar hidden">
             <span id="libToastText">词库已同步 · 新增 0 张，更新 12 张</span>
             <span style="cursor:pointer; padding-left:10px;" onclick="hideToast()">✕</span>
@@ -573,7 +874,7 @@
 
           <div class="scroll-area">
             <div class="index-card">
-              <div class="index-card-head"><span><span class="hole"></span>DECK INDEX</span><span>1,500 词</span></div>
+              <div class="index-card-head"><span><span class="hole" style="margin-right:5px;"></span>DECK INDEX</span><span>1,500 词</span></div>
               <div style="padding:14px;">
                 <div style="font-size:19px; font-weight:800; margin-bottom:6px;" id="deckHeroTitle">Kaishi 1.5k 中文版</div>
                 <div style="font-size:13px; color:var(--ink-sub); line-height:1.7;">
@@ -582,8 +883,8 @@
               </div>
             </div>
 
-            <button class="b-block-btn solid" onclick="startStudy(0)"><span>继续学习</span><span>41 项 →</span></button>
-            <button class="b-block-btn" onclick="startStudy(2)"><span>拼写自测</span><span>默写练习 →</span></button>
+            <button class="b-block-btn solid" onclick="jumpTo('study-front')"><span>继续学习</span><span>41 项 →</span></button>
+            <button class="b-block-btn" onclick="jumpTo('study-spell-jp')"><span>拼写自测（支持拼块 / 键盘）</span><span>→</span></button>
 
             <div class="index-card" style="border-width:1.5px;">
               <div class="index-card-head"><span>牌组选项</span><span>OPTIONS</span></div>
@@ -594,74 +895,160 @@
           </div>
         </div>
 
-        <!-- ========== 3. STUDY SCREEN ========== -->
+        <!-- ========== 3. STUDY SCREEN (Style B Frame × Style A Body + Integrated Footer!) ========== -->
         <div id="scr-study" class="screen-pad hidden">
           <div class="topbar">
             <button class="plain-btn" onclick="goScreen('library')">← 词库</button>
-            <span style="font-size:15px; font-weight:800;">Kaishi 1.5k</span>
-            <span class="pill" id="studyProgress">12 / 41</span>
+            <span style="font-size:14.5px; font-weight:800;" id="studyDeckName">Kaishi 1.5k</span>
+            <div style="display:flex; align-items:center; gap:6px;">
+              <button class="plain-btn" style="font-size:12.5px;" onclick="flashBtn(this)">撤销</button>
+              <span class="pill" id="studyProgress">12 / 41</span>
+            </div>
           </div>
 
+          <!-- 3A. RECOGNITION FRONT (All actions inside card! Word left-aligned + icons top-right + footer reveal) -->
           <div id="study-front" class="study-card">
             <div class="index-card-head">
-              <span><span class="hole"></span>复习 · 剩 19</span>
+              <span><span class="hole" style="margin-right:5px;"></span>复习 · 剩 19</span>
               <span style="font-size:12px;">⋯</span>
             </div>
-            <div class="study-card-body" style="justify-content:center; align-items:center;" onclick="revealCard()">
-              <span class="pill" style="margin-bottom:10px;">名词</span>
-              <div class="b-word" id="frontWord">町民</div>
-              <div class="b-kana" style="margin-top:8px; margin-bottom:0;">轻触卡片或按音量下键翻面</div>
+            <div class="study-card-body" onclick="revealCard()">
+              <div class="dict-word-row front-only">
+                <div>
+                  <div class="dict-word" id="frontWord">町民</div>
+                  <div class="dict-meta">
+                    <span class="dict-pos" id="frontPos">名词</span>
+                  </div>
+                </div>
+                <div class="dict-icons" onclick="event.stopPropagation()">
+                  <button class="icon-btn" title="朗读" onclick="flashBtn(this)"><svg><use href="#ic-speaker"/></svg></button>
+                  <button class="icon-btn" id="starFrontBtn" title="收藏" onclick="toggleStar()"><svg class="star-svg"><use href="#ic-star"/></svg></button>
+                </div>
+              </div>
+              <div style="margin-top:auto; font-size:12.5px; color:var(--ink-muted); text-align:center; padding-bottom:6px;">
+                轻触卡片或按音量下键显示答案
+              </div>
             </div>
+            <button class="card-foot-reveal" onclick="revealCard()">显示答案</button>
           </div>
-          <div id="study-front-tools" class="study-thumb-bar">
-            <button class="study-tool-btn" onclick="flashBtn(this)">▶ 朗读</button>
-            <button class="study-tool-btn" id="starFrontBtn" onclick="toggleStar()">☆ 收藏</button>
-          </div>
-          <button id="study-reveal-btn" class="b-reveal" onclick="revealCard()">翻看背面</button>
 
+          <!-- 3B. RECOGNITION BACK (Style A Dictionary Layout + Integrated 4-Button Rating Bar) -->
           <div id="study-back" class="study-card hidden">
             <div class="index-card-head">
-              <span><span class="hole"></span>复习 · 剩 19</span>
+              <span><span class="hole" style="margin-right:5px;"></span>复习 · 剩 19</span>
               <span style="font-size:12px;">⋯</span>
             </div>
             <div class="study-card-body">
-              <div class="b-word" id="backWord">町民</div>
-              <div class="b-kana" id="backKana">ちょうみん · 名词</div>
-              <div class="b-divider"></div>
-              <div class="b-sec-label">释义</div>
-              <div class="b-def" id="backDef">镇上的居民，城镇居民</div>
-              <div class="b-ex-box">
-                <span id="backEx">町民の協力で祭りが成功した。</span>
-                <div class="b-ex-zh" id="backExZh">在镇上居民的协助下，祭典取得了成功。</div>
+              <div class="dict-word-row">
+                <div>
+                  <div class="dict-word" id="backWord">町民</div>
+                  <div class="dict-meta">
+                    <span class="dict-kana" id="backKana">ちょうみん</span>
+                    <span class="dict-pos" id="backPos">名词</span>
+                  </div>
+                </div>
+                <div class="dict-icons">
+                  <button class="icon-btn" title="朗读" onclick="flashBtn(this)"><svg><use href="#ic-speaker"/></svg></button>
+                  <button class="icon-btn solid" id="starBackBtn" title="收藏" onclick="toggleStar()"><svg class="star-svg"><use href="#ic-star"/></svg></button>
+                </div>
+              </div>
+
+              <div class="dict-sec-label">释义</div>
+              <div class="dict-def" id="backDef">镇上的居民，城镇居民</div>
+
+              <div id="enDefBlock" class="hidden">
+                <button class="dict-en-toggle" onclick="toggleEnDef()">▾ 英文释义 · 1 条</button>
+                <div class="dict-en-body" id="enDefBody">able to withstand or recover quickly from difficult conditions.</div>
+              </div>
+
+              <div class="dict-sec-label">例句</div>
+              <div class="dict-example">
+                <div id="backEx">町民の協力で祭りが成功した。</div>
+                <div class="dict-example-zh" id="backExZh">在镇上居民的协助下，祭典取得了成功。</div>
+              </div>
+            </div>
+            <div class="card-foot-actions">
+              <button class="card-rate-btn" onclick="rateCard(this)"><strong>重来</strong><span>10分</span></button>
+              <button class="card-rate-btn" onclick="rateCard(this)"><strong>困难</strong><span>1天</span></button>
+              <button class="card-rate-btn" onclick="rateCard(this)"><strong>记得</strong><span>4天</span></button>
+              <button class="card-rate-btn" onclick="rateCard(this)"><strong>很熟</strong><span>9天</span></button>
+            </div>
+          </div>
+
+          <!-- 3C. SPELLING CARD (BOTH JP & EN support Tiles + Keyboard, AND explicit Soft Keyboard Dismiss!) -->
+          <div id="study-spell" class="study-card hidden">
+            <div class="index-card-head">
+              <span><span class="hole" style="margin-right:5px;"></span><span id="spellHeadLabel">默写 · 日语</span></span>
+              <div style="display:flex; align-items:center; gap:5px;">
+                <button class="icon-btn" style="width:28px; height:28px;" title="朗读提示" onclick="flashBtn(this)"><svg style="width:15px;height:15px;"><use href="#ic-speaker"/></svg></button>
+                <button class="icon-btn" style="width:28px; height:28px;" id="starSpellBtn" title="收藏" onclick="toggleStar()"><svg class="star-svg" style="width:15px;height:15px;"><use href="#ic-star"/></svg></button>
+                <button class="pill" style="padding:2px 8px; font-size:11px;" id="spellModeSwitchBtn" onclick="toggleSpellMode()">改用键盘</button>
+              </div>
+            </div>
+
+            <div class="study-card-body" style="padding-bottom:10px;">
+              <div class="spell-meaning-box">
+                <div class="dict-sec-label" id="spellPromptSub">写出假名读音</div>
+                <div class="dict-def" style="margin-bottom:0; font-size:16px;" id="spellMeaning">镇上的居民，城镇居民</div>
+              </div>
+
+              <!-- Mode 1: TILES (works for BOTH JP kana and EN letters!) -->
+              <div id="spell-mode-tiles" style="display:flex; flex-direction:column; flex:1;">
+                <div class="spell-picked-row">
+                  <div class="spell-picked-chars" id="spellPickedChars"></div>
+                  <button class="icon-btn ghost" style="width:30px; height:30px;" title="退格" onclick="spellBackspace()">
+                    <svg><use href="#ic-backspace"/></svg>
+                  </button>
+                </div>
+                <div class="spell-tiles" id="spellTilesGrid"></div>
+              </div>
+
+              <!-- Mode 2: KEYBOARD (with explicit "⌄ 收起键盘" button!) -->
+              <div id="spell-mode-kbd" class="hidden" style="display:flex; flex-direction:column; gap:8px;">
+                <div class="spell-input-wrap">
+                  <input class="b-input" id="spellKbdInput" placeholder="输入拼写..." onfocus="openIme()" />
+                  <button class="icon-btn" id="inlineImeToggle" title="收起/展开键盘" onclick="toggleIme()">
+                    <svg><use href="#ic-kbd-down"/></svg>
+                  </button>
+                </div>
+                <div style="display:flex; justify-content:space-between; align-items:center; font-size:12px; color:var(--ink-muted);">
+                  <span>提示：可随时点右上角切换拼块模式</span>
+                  <button class="pill" style="padding:2px 8px; font-size:11px;" onclick="showSpellHint()">看提示</button>
+                </div>
+                <div id="spellHintLine" class="hidden" style="border-left:2.5px solid var(--ink); padding-left:8px; font-size:13px; font-weight:700;"></div>
+              </div>
+            </div>
+
+            <!-- Integrated 2-button bottom footer -->
+            <div class="spell-foot-2">
+              <button class="spell-foot-btn" onclick="showSpellHint()">不会，看答案</button>
+              <button class="spell-foot-btn solid" onclick="checkMobileSpell()">检查</button>
+            </div>
+
+            <!-- Simulated Android Soft Keyboard with explicit "⌄ 收起键盘" toolbar! -->
+            <div id="mobileIme" class="ime-panel hidden">
+              <div class="ime-toolbar">
+                <span style="color:var(--ink-muted);">系统键盘（已防遮挡）</span>
+                <button class="ime-dismiss-btn" onclick="closeIme()">⌄ 收起键盘</button>
+              </div>
+              <div class="ime-keys">
+                <div class="ime-row">
+                  <button class="ime-key" onclick="imeType('q')">q</button><button class="ime-key" onclick="imeType('w')">w</button><button class="ime-key" onclick="imeType('e')">e</button><button class="ime-key" onclick="imeType('r')">r</button><button class="ime-key" onclick="imeType('t')">t</button><button class="ime-key" onclick="imeType('y')">y</button><button class="ime-key" onclick="imeType('u')">u</button><button class="ime-key" onclick="imeType('i')">i</button><button class="ime-key" onclick="imeType('o')">o</button><button class="ime-key" onclick="imeType('p')">p</button>
+                </div>
+                <div class="ime-row">
+                  <button class="ime-key" onclick="imeType('a')">a</button><button class="ime-key" onclick="imeType('s')">s</button><button class="ime-key" onclick="imeType('d')">d</button><button class="ime-key" onclick="imeType('f')">f</button><button class="ime-key" onclick="imeType('g')">g</button><button class="ime-key" onclick="imeType('h')">h</button><button class="ime-key" onclick="imeType('j')">j</button><button class="ime-key" onclick="imeType('k')">k</button><button class="ime-key" onclick="imeType('l')">l</button>
+                </div>
+                <div class="ime-row">
+                  <button class="ime-key" onclick="imeType('z')">z</button><button class="ime-key" onclick="imeType('x')">x</button><button class="ime-key" onclick="imeType('c')">c</button><button class="ime-key" onclick="imeType('v')">v</button><button class="ime-key" onclick="imeType('b')">b</button><button class="ime-key" onclick="imeType('n')">n</button><button class="ime-key" onclick="imeType('m')">m</button>
+                  <button class="ime-key wide" onclick="imeBackspace()">⌫</button>
+                </div>
               </div>
             </div>
           </div>
-          <div id="study-back-tools" class="study-thumb-bar hidden">
-            <button class="study-tool-btn" onclick="flashBtn(this)">▶ 朗读</button>
-            <button class="study-tool-btn solid" id="starBackBtn" onclick="toggleStar()">★ 已收藏</button>
-          </div>
-          <div id="study-actions" class="b-actions hidden">
-            <button class="b-rate-btn" onclick="rateCard(this)"><strong>重来</strong><span>10分</span></button>
-            <button class="b-rate-btn" onclick="rateCard(this)"><strong>困难</strong><span>1天</span></button>
-            <button class="b-rate-btn" onclick="rateCard(this)"><strong>记得</strong><span>4天</span></button>
-            <button class="b-rate-btn" onclick="rateCard(this)"><strong>很熟</strong><span>9天</span></button>
-          </div>
 
-          <div id="study-spell-jp" class="study-card hidden">
-            <div class="index-card-head"><span><span class="hole"></span>默写 · 日语拼块</span><span>提示</span></div>
-            <div class="study-card-body">
-              <div class="b-sec-label" style="text-align:center;">根据释义拼写读音</div>
-              <div class="b-def" style="text-align:center; margin-bottom:6px;">镇上的居民，城镇居民</div>
-              <div class="b-slots"><div class="b-slot">ち</div><div class="b-slot">ょ</div><div class="b-slot">う</div><div class="b-slot cursor"></div><div class="b-slot"></div></div>
-              <div class="b-tiles">
-                <button class="b-tile" onclick="flashBtn(this)">み</button><button class="b-tile" onclick="flashBtn(this)">ん</button><button class="b-tile" onclick="flashBtn(this)">ま</button><button class="b-tile" onclick="flashBtn(this)">し</button>
-                <button class="b-tile" onclick="flashBtn(this)">た</button><button class="b-tile" onclick="flashBtn(this)">め</button><button class="b-tile" onclick="flashBtn(this)">退格</button><button class="b-tile" onclick="nextCard()">检查</button>
-              </div>
-            </div>
-          </div>
-
+          <!-- 3D. CHECKPOINT SUMMARY -->
           <div id="study-summary" class="study-card hidden">
-            <div class="index-card-head"><span><span class="hole"></span>CHECKPOINT</span><span>阶段小结</span></div>
+            <div class="index-card-head"><span><span class="hole" style="margin-right:5px;"></span>CHECKPOINT</span><span>阶段小结</span></div>
             <div class="study-card-body" style="justify-content:center; align-items:center;">
               <span class="pill" style="border-width:2px; margin-bottom:12px;">✓ 阶段印章 · 完成 10 项</span>
               <div style="font-size:13px; color:var(--ink-sub); margin-bottom:16px;">本轮队列还剩 31 项</div>
@@ -671,12 +1058,12 @@
                 <div class="stat-card"><div class="stat-label">待巩固</div><div class="stat-val">0</div></div>
                 <div class="stat-card"><div class="stat-label">剩余队列</div><div class="stat-val">31</div></div>
               </div>
-              <button class="b-block-btn solid" style="justify-content:center;" onclick="nextCard()">继续下一组 →</button>
             </div>
+            <button class="card-foot-reveal" onclick="jumpTo('study-front')">继续下一组 →</button>
           </div>
         </div>
 
-        <!-- ========== 4. TODAY SCREEN (Flat independent cards!) ========== -->
+        <!-- ========== 4. TODAY SCREEN (Pure Speaker Icon, Style A Review Modal!) ========== -->
         <div id="scr-today" class="screen-pad hidden">
           <div class="topbar">
             <span class="topbar-title"><span class="hole"></span>今日已学</span>
@@ -687,33 +1074,26 @@
             <button class="seg-pill" onclick="switchTodayTab(this)">复习 (12)</button>
           </div>
           <div class="scroll-area">
-            <div class="word-card" onclick="openCardReview('町民', 'ちょうみん · 镇上的居民，城镇居民')">
+            <div class="word-card" onclick="openCardReview('町民', 'ちょうみん', '名词', '镇上的居民，城镇居民', '町民の協力で祭りが成功した。', '在镇上居民的协助下，祭典取得了成功。', true)">
               <div class="word-card-main">
                 <div class="word-card-front">町民</div>
                 <div class="word-card-sub">ちょうみん · 镇上的居民，城镇居民</div>
               </div>
-              <button class="pill" onclick="event.stopPropagation(); flashBtn(this)">▶ 读</button>
+              <button class="icon-btn" title="朗读" onclick="event.stopPropagation(); flashBtn(this)"><svg><use href="#ic-speaker"/></svg></button>
             </div>
-            <div class="word-card" onclick="openCardReview('準備', 'じゅんび · 准备，预备')">
+            <div class="word-card" onclick="openCardReview('準備', 'じゅんび', '名·サ变', '准备，预备', '旅行の準備はもう終わりましたか。', '旅行的准备已经完成了吗？', false)">
               <div class="word-card-main">
                 <div class="word-card-front">準備</div>
                 <div class="word-card-sub">じゅんび · 准备，预备</div>
               </div>
-              <button class="pill" onclick="event.stopPropagation(); flashBtn(this)">▶ 读</button>
+              <button class="icon-btn" title="朗读" onclick="event.stopPropagation(); flashBtn(this)"><svg><use href="#ic-speaker"/></svg></button>
             </div>
-            <div class="word-card" onclick="openCardReview('resilient', '/rɪˈzɪliənt/ 有韧性的；能迅速恢复的')">
+            <div class="word-card" onclick="openCardReview('resilient', '/rɪˈzɪliənt/', 'adj.', '有韧性的；能迅速恢复的', 'Local ecosystems are remarkably resilient.', '当地生态系统展现出惊人的恢复力。', true)">
               <div class="word-card-main">
                 <div class="word-card-front">resilient</div>
                 <div class="word-card-sub">/rɪˈzɪliənt/ 有韧性的；能迅速恢复的</div>
               </div>
-              <button class="pill" onclick="event.stopPropagation(); flashBtn(this)">▶ 读</button>
-            </div>
-            <div class="word-card" onclick="openCardReview('habitat', '/ˈhæbɪtæt/ n. 栖息地，自然环境')">
-              <div class="word-card-main">
-                <div class="word-card-front">habitat</div>
-                <div class="word-card-sub">/ˈhæbɪtæt/ n. 栖息地，自然环境</div>
-              </div>
-              <button class="pill" onclick="event.stopPropagation(); flashBtn(this)">▶ 读</button>
+              <button class="icon-btn" title="朗读" onclick="event.stopPropagation(); flashBtn(this)"><svg><use href="#ic-speaker"/></svg></button>
             </div>
           </div>
           <div class="bottom-nav">
@@ -724,26 +1104,26 @@
           </div>
         </div>
 
-        <!-- ========== 5. STARRED SCREEN (Flat independent cards!) ========== -->
+        <!-- ========== 5. STARRED SCREEN (Pure Speaker Icon + Style A Review Modal!) ========== -->
         <div id="scr-starred" class="screen-pad hidden">
           <div class="topbar">
             <span class="topbar-title"><span class="hole"></span>收藏夹</span>
-            <button class="pill solid" onclick="startStudy(0)">练习 8 词</button>
+            <button class="pill solid" onclick="jumpTo('study-front')">练习 8 词</button>
           </div>
           <div class="scroll-area">
-            <div class="word-card" onclick="openCardReview('町民', 'ちょうみん · 镇上的居民，城镇居民')">
+            <div class="word-card" onclick="openCardReview('町民', 'ちょうみん', '名词', '镇上的居民，城镇居民', '町民の協力で祭りが成功した。', '在镇上居民的协助下，祭典取得了成功。', true)">
               <div class="word-card-main">
-                <div class="word-card-front">★ 町民</div>
+                <div class="word-card-front">町民</div>
                 <div class="word-card-sub">Kaishi 1.5k · ちょうみん · 镇上的居民</div>
               </div>
-              <button class="pill" onclick="event.stopPropagation(); flashBtn(this)">▶ 读</button>
+              <button class="icon-btn" title="朗读" onclick="event.stopPropagation(); flashBtn(this)"><svg><use href="#ic-speaker"/></svg></button>
             </div>
-            <div class="word-card" onclick="openCardReview('resilient', '/rɪˈzɪliənt/ 有韧性的；能迅速恢复的')">
+            <div class="word-card" onclick="openCardReview('resilient', '/rɪˈzɪliənt/', 'adj.', '有韧性的；能迅速恢复的', 'Local ecosystems are remarkably resilient.', '当地生态系统展现出惊人的恢复力。', true)">
               <div class="word-card-main">
-                <div class="word-card-front">★ resilient</div>
+                <div class="word-card-front">resilient</div>
                 <div class="word-card-sub">IELTS 3611 · 有韧性的；能迅速恢复的</div>
               </div>
-              <button class="pill" onclick="event.stopPropagation(); flashBtn(this)">▶ 读</button>
+              <button class="icon-btn" title="朗读" onclick="event.stopPropagation(); flashBtn(this)"><svg><use href="#ic-speaker"/></svg></button>
             </div>
           </div>
           <div class="bottom-nav">
@@ -765,21 +1145,14 @@
               <div class="index-card-head"><span>墨水屏显示与交互</span><span>DISPLAY</span></div>
               <div class="opt-row" onclick="toggleBg()"><strong>纯白高对比底色</strong><span class="pill" id="einkSwitch">纸感</span></div>
               <div class="opt-row"><strong>音量键翻面 / 评分</strong><span class="pill solid">已开启</span></div>
-              <div class="opt-row"><strong>字号大小</strong><span>标准 →</span></div>
+              <div class="opt-row" onclick="toggleSize()"><strong>字号大小</strong><span id="sizeValText">标准 →</span></div>
             </div>
 
             <div class="index-card" style="border-width:1.5px;">
               <div class="index-card-head"><span>学习与同步</span><span>STUDY & SYNC</span></div>
               <div class="opt-row"><strong>翻面/拼对后自动朗读</strong><span class="pill solid">已开启</span></div>
               <div class="opt-row"><strong>打乱学习顺序</strong><span class="pill solid">已开启</span></div>
-              <div class="opt-row"><strong>默认每日新卡目标</strong><span>20 张 →</span></div>
-              <div class="opt-row" onclick="goScreen('webdav')"><strong>WebDAV 云同步</strong><span>CardsSync →</span></div>
-            </div>
-
-            <div class="index-card" style="border-width:1.5px;">
-              <div class="index-card-head"><span>文件与备份</span><span>FILES</span></div>
-              <div class="opt-row" onclick="goScreen('files')"><strong>导入词库 / 音频包</strong><span>选择文件 →</span></div>
-              <div class="opt-row" onclick="openConfirm('导出完整备份确认', '将把全部词库进度（library.json）与离线音频包（word-audio.zip）打包导出至 Download/InkMemo-backup.zip，是否继续？')"><strong>导出完整备份</strong><span>ZIP →</span></div>
+              <div class="opt-row"><strong>WebDAV 云同步</strong><span>CardsSync →</span></div>
             </div>
           </div>
           <div class="bottom-nav">
@@ -790,106 +1163,17 @@
           </div>
         </div>
 
-        <!-- ========== 7. WEBDAV SUB-PAGE (Full screen, NOT overlapping modal! Library & Audio separated!) ========== -->
-        <div id="scr-webdav" class="screen-pad hidden">
-          <div class="topbar">
-            <button class="plain-btn" onclick="goScreen('settings')">← 设置</button>
-            <span class="topbar-title">WebDAV 云同步</span>
-            <span style="width:40px;"></span>
-          </div>
-
-          <div class="scroll-area">
-            <div class="index-card" style="border-width:1.5px;">
-              <div class="index-card-head"><span>坚果云账号配置</span><span>CONFIG</span></div>
-              <div style="padding:12px 14px; display:flex; flex-direction:column; gap:10px;">
-                <div><div class="b-sec-label">服务器地址</div><input class="b-input" style="margin:2px 0 0; font-size:14px; padding:8px 10px;" value="https://dav.jianguoyun.com/dav/" /></div>
-                <div><div class="b-sec-label">账号</div><input class="b-input" style="margin:2px 0 0; font-size:14px; padding:8px 10px;" value="goodnighttt335@qq.com" /></div>
-                <div><div class="b-sec-label">第三方应用密码</div><input class="b-input" type="password" style="margin:2px 0 0; font-size:14px; padding:8px 10px;" value="••••••••••••" /></div>
-                <div><div class="b-sec-label">远端目录</div><input class="b-input" style="margin:2px 0 0; font-size:14px; padding:8px 10px;" value="CardsSync" /></div>
-                <button class="b-block-btn solid" style="justify-content:center;" onclick="flashBtn(this)">保存配置</button>
-              </div>
-            </div>
-
-            <div class="index-card" style="border-width:1.5px;">
-              <div class="index-card-head"><span>独立同步操作（互不阻塞）</span><span>ACTIONS</span></div>
-              <div style="padding:12px 14px; display:flex; flex-direction:column; gap:8px;">
-                <button class="b-block-btn solid" onclick="flashBtn(this)"><span>1. 同步词库与进度</span><span>约 1 秒 →</span></button>
-                <button class="b-block-btn" onclick="openConfirm('同步离线音频包确认', '将与云端对比并增量合并 word-audio.zip（已保留本地同键录音，耗时取决于音频体积），确定开始？')"><span>2. 同步离线音频包</span><span>增量合并 →</span></button>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- ========== 8. BUILT-IN FILE PICKER (Redesigned!) ========== -->
-        <div id="scr-files" class="screen-pad hidden">
-          <div class="topbar">
-            <button class="plain-btn" onclick="goScreen('settings')">← 返回</button>
-            <span class="topbar-title">选择导入文件</span>
-            <button class="pill" onclick="flashBtn(this)">↑ 上一级</button>
-          </div>
-
-          <div style="display:flex; gap:6px; overflow-x:auto; padding-bottom:2px;">
-            <span class="pill solid">Download</span>
-            <span class="pill">Documents</span>
-            <span class="pill">Cards</span>
-            <span class="pill">根目录</span>
-          </div>
-
-          <div style="font-size:12px; font-weight:700; color:var(--ink-muted); font-family:ui-monospace, monospace;">
-            /storage/emulated/0/Download
-          </div>
-
-          <div class="scroll-area">
-            <div class="file-row" onclick="flashBtn(this)">
-              <span class="file-badge dir">DIR</span>
-              <div style="flex:1; min-width:0;">
-                <div style="font-size:14.5px; font-weight:800;">AnkiDecks</div>
-                <div style="font-size:12px; color:var(--ink-sub);">文件夹 · 4 项</div>
-              </div>
-              <span style="font-weight:800;">→</span>
-            </div>
-
-            <div class="file-row" onclick="openConfirm('导入 .apkg 确认', '准备导入「Kaishi_1.5k_zh.apkg」（约 1,500 张卡片与离线发音）。已有同名牌组将跳过进度覆盖，已有录音自动保留。确认导入？')">
-              <span class="file-badge">APKG</span>
-              <div style="flex:1; min-width:0;">
-                <div style="font-size:14.5px; font-weight:800;">Kaishi_1.5k_zh.apkg</div>
-                <div style="font-size:12px; color:var(--ink-sub);">18.4 MB · 2026-12-08</div>
-              </div>
-            </div>
-
-            <div class="file-row" onclick="openConfirm('导入离线音频包确认', '准备合并「word-audio.zip」（3,609 条发音）。仅补全本地缺失条目，不会覆盖已有录音。确认导入？')">
-              <span class="file-badge">ZIP</span>
-              <div style="flex:1; min-width:0;">
-                <div style="font-size:14.5px; font-weight:800;">word-audio.zip</div>
-                <div style="font-size:12px; color:var(--ink-sub);">42.1 MB · 2026-12-09</div>
-              </div>
-            </div>
-
-            <div class="file-row" onclick="openConfirm('导入旧版词库确认', '准备从「library.json」恢复全部牌组与双轨学习进度（将替换当前示例库）。确认导入？')">
-              <span class="file-badge">JSON</span>
-              <div style="flex:1; min-width:0;">
-                <div style="font-size:14.5px; font-weight:800;">library.json</div>
-                <div style="font-size:12px; color:var(--ink-sub);">1.2 MB · 2026-12-10</div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- ========== STRONG LAYERED CONFIRM / REVIEW MODAL ========== -->
+        <!-- ========== STRONG LAYERED CONFIRM / STYLE-A REVIEW MODAL ========== -->
         <div id="modalOverlay" class="modal-backdrop hidden" onclick="closeModal()">
           <div class="modal-box" onclick="event.stopPropagation()">
             <div class="modal-head">
-              <div class="modal-title" style="border-bottom:none; padding-bottom:0;" id="modalTitle">确认操作</div>
-              <button class="pill hidden" id="modalStarBtn" onclick="toggleModalStar()">★ 已收藏</button>
+              <div class="modal-title" id="modalTitle">确认操作</div>
+              <div id="modalHeadIcons" style="display:flex; gap:6px;"></div>
             </div>
             <div class="modal-body" id="modalBody">确定执行此操作吗？</div>
-            <div class="modal-actions" id="modalActions">
-              <button class="b-block-btn" style="border-radius:0; justify-content:center;" onclick="closeModal()">取消</button>
-              <button class="b-block-btn solid" style="border-radius:0; justify-content:center;" onclick="closeModal()">确认执行</button>
-            </div>
+            <div class="modal-actions" id="modalActions"></div>
           </div>
         </div>
-
       </div>
     </div>
   </div>
@@ -897,49 +1181,49 @@
   <!-- RIGHT: REVIEW PANEL -->
   <div class="side">
     <div class="panel">
-      <h1>墨记 InkMemo · 交互原型 v2（针对 7 项实机反馈重设计）</h1>
-      <p>完全针对你在 S4 上发现的 7 个痛点重新设计，请先点下面按钮逐一审查每个页面和弹窗层次：</p>
+      <h1>墨记 InkMemo · S4 手机端原型 v3（重设计版）</h1>
+      <p>完全按照你的实机体验反馈重构了学习页、拼写页、图标化按钮与 Style A 辞典正文排版，点击下面按钮逐页检查：</p>
 
-      <div style="margin-bottom:8px; font-size:12px; font-weight:800;">全部页面直达：</div>
+      <div style="margin-bottom:8px; font-size:12px; font-weight:800;">全部核心场景直达：</div>
       <div class="btn-wrap" style="margin-bottom:14px;">
         <button class="ctrl-btn active" data-jump="library" onclick="jumpTo('library')">1. 词库首页</button>
-        <button class="ctrl-btn" data-jump="deck" onclick="jumpTo('deck')">2. 牌组详情</button>
-        <button class="ctrl-btn" data-jump="study-front" onclick="jumpTo('study-front')">3. 学习正面(大按钮)</button>
-        <button class="ctrl-btn" data-jump="study-back" onclick="jumpTo('study-back')">4. 学习背面</button>
-        <button class="ctrl-btn" data-jump="study-jp" onclick="jumpTo('study-jp')">5. 日语默写</button>
-        <button class="ctrl-btn" data-jump="study-summary" onclick="jumpTo('study-summary')">6. 阶段小结</button>
-        <button class="ctrl-btn" data-jump="today" onclick="jumpTo('today')">7. 今日已学(扁平)</button>
-        <button class="ctrl-btn" data-jump="starred" onclick="jumpTo('starred')">8. 收藏夹(扁平)</button>
-        <button class="ctrl-btn" data-jump="settings" onclick="jumpTo('settings')">9. 设置首页</button>
-        <button class="ctrl-btn" data-jump="webdav" onclick="jumpTo('webdav')">10. WebDAV 二级页</button>
-        <button class="ctrl-btn" data-jump="files" onclick="jumpTo('files')">11. 文件选择器</button>
-        <button class="ctrl-btn" onclick="openConfirm('导入 .apkg 确认', '准备导入「Kaishi_1.5k_zh.apkg」（约 1,500 张卡片与离线发音）。已有同名牌组将跳过进度覆盖，已有录音自动保留。确认导入？')">12. 强层级确认弹窗</button>
+        <button class="ctrl-btn" data-jump="study-front" onclick="jumpTo('study-front')">2. 认词正面(卡内布局)</button>
+        <button class="ctrl-btn" data-jump="study-back" onclick="jumpTo('study-back')">3. 认词背面(日语·Style A)</button>
+        <button class="ctrl-btn" data-jump="study-back-en" onclick="jumpTo('study-back-en')">4. 认词背面(英语·Style A)</button>
+        <button class="ctrl-btn" data-jump="study-spell-jp" onclick="jumpTo('study-spell-jp')">5. 日语默写(拼块/键盘)</button>
+        <button class="ctrl-btn" data-jump="study-spell-en-kbd" onclick="jumpTo('study-spell-en-kbd')">6. 英语默写(键盘+收起键)</button>
+        <button class="ctrl-btn" data-jump="study-spell-en-tiles" onclick="jumpTo('study-spell-en-tiles')">7. 英语默写(字母拼块)</button>
+        <button class="ctrl-btn" data-jump="today" onclick="jumpTo('today')">8. 今日已学(纯喇叭图标)</button>
+        <button class="ctrl-btn" data-jump="starred" onclick="jumpTo('starred')">9. 收藏夹(Style A 回顾)</button>
       </div>
 
       <div class="btn-wrap">
         <button class="ctrl-btn" id="bgBtn" onclick="toggleBg()">底色：墨水屏纸感</button>
         <button class="ctrl-btn" id="sizeBtn" onclick="toggleSize()">字号：标准</button>
-        <button class="ctrl-btn" onclick="triggerLibrarySync()">演示底部同步 Toast</button>
+        <button class="ctrl-btn" onclick="jumpTo('study-summary')">阶段小结</button>
       </div>
     </div>
 
     <div class="panel">
-      <h3>本次原型逐条解决的 7 个问题</h3>
+      <h3>v3 逐条解决的 5 大核心痛点</h3>
       <ul class="spec-list">
-        <li><strong>1. 学习页按钮放大且去复杂图标</strong>：把音频和收藏做成独立大号胶囊按钮，去掉在墨水屏发糊的 <code>🔊</code>，改用极简 <code>▶ 朗读</code> 与 <code>☆ 收藏</code> / <code>★ 已收藏</code>。</li>
-        <li><strong>2. 今日已学 & 收藏夹去嵌套</strong>：去掉外层套娃大框，改为直接排列的独立圆角词条卡，每行带 <code>▶ 读</code>，点击词条弹出详情回顾弹窗。</li>
-        <li><strong>3. 弹窗与设置页前后层彻底分离</strong>：WebDAV 同步改用<strong>独立全屏二级页</strong>（不再叠在设置圆角卡上打架）；确认弹窗改为<strong>0px 直角 + 3dp 粗黑框 + 硬黑投影 + 斜线遮罩背景</strong>，一眼分清前后层。</li>
-        <li><strong>4. 同步提示不再顶出额外单元</strong>：改用底部浮动黑底白字 Toast，不挤压/跳动页面布局。</li>
-        <li><strong>5. 词库同步与音频同步分离</strong>：首页「同步词库」秒级同步词库与进度；「同步离线音频包」独立成按需操作并带确认弹窗。</li>
-        <li><strong>6. 文件与关键操作全部二次确认</strong>：导入 `.apkg`/`.zip`/`.json`、导出备份、音频同步、删除牌组均弹出强层级确认框。</li>
-        <li><strong>7. 文件选择器重新设计</strong>：顶部路径 + 快捷目录胶囊 + <code>[DIR] / [APKG] / [ZIP] / [JSON]</code> 清晰格式徽章。</li>
+        <li><strong>1. 彻底移除卡片外的朗读/收藏/翻面按钮</strong>：不再在卡外堆出 6 个同级按钮！「显示答案」与 4 档评分直接贴合在索引卡底边，<strong>喇叭图标与星标图标</strong>回归卡片内部词头右上角（沿用 Cards 的自然逻辑，词面左对齐不再强行居中占满空间）。</li>
+        <li><strong>2. 全站纯图标化，告别 <code>▶ 读</code></strong>：用极简高对比纯黑 SVG 喇叭图标与星标图标替代所有 <code>▶ 读</code>、<code>▶ 朗读</code>、<code>☆ 收藏</code>，墨水屏锐利不发糊，零心智负担。</li>
+        <li><strong>3. 卡片正文与收藏回顾切换为 Style A 纸质辞典排版</strong>：保留 Style B 实体索引卡外框，内部采用衬线大主词 + 右上角图标 + 横线分隔 + 简洁释义 + <code>2.5px</code> 左竖线例句（去掉套娃圆角例句框）。</li>
+        <li><strong>4. 日语 & 英语默写均支持「拼块 / 键盘」双模式</strong>：点击卡片右上角胶囊即可在拼块与键盘间一键切换，英语也能用字母拼块在 S4 上单手刷词。</li>
+        <li><strong>5. 键盘模式新增「⌄ 收起键盘」按钮</strong>：唤起系统软键盘时，输入框旁和键盘上方工具条均提供一键收起键盘按钮，无需再按系统返回键退出！</li>
       </ul>
     </div>
   </div>
 </div>
 
 <script>
-  const allScreens = ['library', 'deck', 'study', 'today', 'starred', 'settings', 'webdav', 'files'];
+  const allScreens = ['library', 'deck', 'study', 'today', 'starred', 'settings'];
+  let isStarred = true;
+  let spellLang = 'jp'; // 'jp' | 'en'
+  let spellMode = 'tiles'; // 'tiles' | 'kbd'
+  let spellPicked = [];
+  let spellPool = [];
 
   function updateJumpActive(key) {
     document.querySelectorAll('[data-jump]').forEach(b => b.classList.toggle('active', b.dataset.jump === key));
@@ -956,71 +1240,207 @@
     goScreen('deck');
   }
 
-  let cardIdx = 0;
-  function startStudy(idx) {
-    cardIdx = idx;
-    goScreen('study');
-    jumpTo('study-front');
+  function loadBackCard(lang) {
+    if (lang === 'en') {
+      document.getElementById('studyDeckName').textContent = 'IELTS 3611';
+      document.getElementById('frontWord').textContent = 'resilient';
+      document.getElementById('frontPos').textContent = 'adj.';
+      document.getElementById('backWord').textContent = 'resilient';
+      document.getElementById('backKana').textContent = '/rɪˈzɪliənt/';
+      document.getElementById('backPos').textContent = 'adj.';
+      document.getElementById('backDef').textContent = '有韧性的；能迅速恢复的';
+      document.getElementById('enDefBlock').classList.remove('hidden');
+      document.getElementById('backEx').textContent = 'Local ecosystems are remarkably resilient after mild droughts.';
+      document.getElementById('backExZh').textContent = '当地生态系统在轻度干旱后展现出惊人的恢复力。';
+    } else {
+      document.getElementById('studyDeckName').textContent = 'Kaishi 1.5k';
+      document.getElementById('frontWord').textContent = '町民';
+      document.getElementById('frontPos').textContent = '名词';
+      document.getElementById('backWord').textContent = '町民';
+      document.getElementById('backKana').textContent = 'ちょうみん';
+      document.getElementById('backPos').textContent = '名词';
+      document.getElementById('backDef').textContent = '镇上的居民，城镇居民';
+      document.getElementById('enDefBlock').classList.add('hidden');
+      document.getElementById('backEx').textContent = '町民の協力で祭りが成功した。';
+      document.getElementById('backExZh').textContent = '在镇上居民的协助下，祭典取得了成功。';
+    }
   }
 
   function revealCard() {
     document.getElementById('study-front').classList.add('hidden');
-    document.getElementById('study-front-tools').classList.add('hidden');
-    document.getElementById('study-reveal-btn').classList.add('hidden');
     document.getElementById('study-back').classList.remove('hidden');
-    document.getElementById('study-back-tools').classList.remove('hidden');
-    document.getElementById('study-actions').classList.remove('hidden');
     updateJumpActive('study-back');
   }
 
   function rateCard(btn) {
     flashBtn(btn);
-    setTimeout(() => jumpTo('study-jp'), 120);
-  }
-
-  function nextCard() {
-    jumpTo('study-front');
+    setTimeout(() => jumpTo('study-spell-jp'), 120);
   }
 
   function jumpTo(key) {
-    if (['library', 'deck', 'today', 'starred', 'settings', 'webdav', 'files'].includes(key)) {
+    if (['library', 'deck', 'today', 'starred', 'settings'].includes(key)) {
       goScreen(key);
       return;
     }
     goScreen('study');
-    ['study-front', 'study-front-tools', 'study-reveal-btn', 'study-back', 'study-back-tools', 'study-actions', 'study-spell-jp', 'study-summary']
-      .forEach(id => document.getElementById(id).classList.add('hidden'));
+    ['study-front', 'study-back', 'study-spell', 'study-summary'].forEach(id => document.getElementById(id).classList.add('hidden'));
+
     if (key === 'study-front') {
+      loadBackCard('jp');
       document.getElementById('study-front').classList.remove('hidden');
-      document.getElementById('study-front-tools').classList.remove('hidden');
-      document.getElementById('study-reveal-btn').classList.remove('hidden');
     } else if (key === 'study-back') {
+      loadBackCard('jp');
       document.getElementById('study-back').classList.remove('hidden');
-      document.getElementById('study-back-tools').classList.remove('hidden');
-      document.getElementById('study-actions').classList.remove('hidden');
-    } else if (key === 'study-jp') {
-      document.getElementById('study-spell-jp').classList.remove('hidden');
+    } else if (key === 'study-back-en') {
+      loadBackCard('en');
+      document.getElementById('study-back').classList.remove('hidden');
+    } else if (key === 'study-spell-jp') {
+      document.getElementById('study-spell').classList.remove('hidden');
+      setupMobileSpell('jp', 'tiles');
+    } else if (key === 'study-spell-en-kbd') {
+      document.getElementById('study-spell').classList.remove('hidden');
+      setupMobileSpell('en', 'kbd', true);
+    } else if (key === 'study-spell-en-tiles') {
+      document.getElementById('study-spell').classList.remove('hidden');
+      setupMobileSpell('en', 'tiles');
     } else if (key === 'study-summary') {
       document.getElementById('study-summary').classList.remove('hidden');
     }
     updateJumpActive(key);
   }
 
-  function triggerLibrarySync() {
-    goScreen('library');
-    const toast = document.getElementById('libToast');
-    toast.classList.remove('hidden');
-    clearTimeout(window._toastTimer);
-    window._toastTimer = setTimeout(() => toast.classList.add('hidden'), 3200);
+  /* =========================================================
+     SPELLING ENGINE (BOTH JP & EN × TILES & KEYBOARD + IME DISMISS)
+     ========================================================= */
+  function setupMobileSpell(lang, mode, showImeOnOpen = false) {
+    spellLang = lang;
+    spellMode = mode;
+    document.getElementById('studyDeckName').textContent = lang === 'en' ? 'IELTS 3611' : 'Kaishi 1.5k';
+    document.getElementById('spellHeadLabel').textContent = lang === 'en' ? '默写 · 英语' : '默写 · 日语';
+    document.getElementById('spellPromptSub').textContent = lang === 'en' ? '拼出英文单词' : '写出假名读音';
+    document.getElementById('spellMeaning').textContent = lang === 'en' ? 'adj. 有韧性的；能迅速恢复的' : '镇上的居民，城镇居民';
+    document.getElementById('spellHintLine').classList.add('hidden');
+
+    if (lang === 'jp') {
+      spellPicked = ['ち', 'ょ', 'う'];
+      spellPool = ['み', 'ん', 'ま', 'し', 'た', 'め', 'な', 'く'];
+      document.getElementById('spellKbdInput').value = '';
+    } else {
+      spellPicked = ['r', 'e', 's', 'i'];
+      spellPool = ['l', 'i', 'e', 'n', 't', 'a', 'c', 'o'];
+      document.getElementById('spellKbdInput').value = 'resil';
+    }
+
+    renderMobileSpellMode(showImeOnOpen);
   }
 
-  function hideToast() {
-    document.getElementById('libToast').classList.add('hidden');
+  function toggleSpellMode() {
+    spellMode = spellMode === 'tiles' ? 'kbd' : 'tiles';
+    renderMobileSpellMode(spellMode === 'kbd');
   }
+
+  function renderMobileSpellMode(showIme) {
+    const isTiles = spellMode === 'tiles';
+    document.getElementById('spell-mode-tiles').classList.toggle('hidden', !isTiles);
+    document.getElementById('spell-mode-kbd').classList.toggle('hidden', isTiles);
+    document.getElementById('spellModeSwitchBtn').textContent = isTiles ? '改用键盘' : '改用拼块';
+    document.getElementById('mobileIme').classList.toggle('hidden', isTiles || !showIme);
+
+    if (isTiles) renderMobileTiles();
+  }
+
+  function renderMobileTiles() {
+    const pickedEl = document.getElementById('spellPickedChars');
+    pickedEl.innerHTML = spellPicked.length
+      ? spellPicked.map((ch, i) => `<button class="picked-chip" onclick="unpickTile(${i})">${ch}</button>`).join('')
+      : `<span style="font-size:12.5px; color:var(--ink-muted);">点击下方拼块作答</span>`;
+    document.getElementById('spellTilesGrid').innerHTML = spellPool
+      .map((ch, i) => `<button class="spell-tile" onclick="pickTile(${i})">${ch}</button>`).join('');
+  }
+
+  function pickTile(i) {
+    spellPicked.push(spellPool.splice(i, 1)[0]);
+    renderMobileTiles();
+  }
+
+  function unpickTile(i) {
+    spellPool.push(spellPicked.splice(i, 1)[0]);
+    renderMobileTiles();
+  }
+
+  function spellBackspace() {
+    if (!spellPicked.length) return;
+    spellPool.push(spellPicked.pop());
+    renderMobileTiles();
+  }
+
+  function openIme() {
+    if (spellMode === 'kbd') document.getElementById('mobileIme').classList.remove('hidden');
+  }
+
+  function closeIme() {
+    document.getElementById('mobileIme').classList.add('hidden');
+    document.getElementById('spellKbdInput').blur();
+  }
+
+  function toggleIme() {
+    document.getElementById('mobileIme').classList.toggle('hidden');
+  }
+
+  function imeType(ch) {
+    document.getElementById('spellKbdInput').value += ch;
+  }
+
+  function imeBackspace() {
+    const inp = document.getElementById('spellKbdInput');
+    inp.value = inp.value.slice(0, -1);
+  }
+
+  function showSpellHint() {
+    const ans = spellLang === 'en' ? 'resilient' : 'ちょうみん（町民）';
+    const el = document.getElementById('spellHintLine');
+    el.classList.remove('hidden');
+    el.textContent = '参考答案：' + ans;
+  }
+
+  function checkMobileSpell() {
+    jumpTo('study-summary');
+  }
+
+  /* =========================================================
+     MODALS (Style A Dictionary Content + Pure Icons!)
+     ========================================================= */
+  function openCardReview(word, kana, pos, def, ex, exZh, starred) {
+    document.getElementById('modalTitle').textContent = word;
+    document.getElementById('modalHeadIcons').innerHTML = `
+      <button class="icon-btn" title="朗读" onclick="flashBtn(this)"><svg><use href="#ic-speaker"/></svg></button>
+      <button class="icon-btn ${starred ? 'solid' : ''}" id="modalStarIcon" title="收藏" onclick="toggleModalStarIcon(this)"><svg class="star-svg"><use href="#ic-star"/></svg></button>
+    `;
+    document.getElementById('modalBody').innerHTML = `
+      <div class="dict-meta" style="margin-top:0; margin-bottom:10px;">
+        <span class="dict-kana">${kana}</span>
+        <span class="dict-pos">${pos}</span>
+      </div>
+      <div class="dict-sec-label">释义</div>
+      <div class="dict-def" style="font-size:16px; margin-bottom:10px;">${def}</div>
+      <div class="dict-sec-label">例句</div>
+      <div class="dict-example" style="margin-bottom:0;">
+        <div>${ex}</div>
+        <div class="dict-example-zh">${exZh}</div>
+      </div>
+    `;
+    document.getElementById('modalActions').innerHTML = `
+      <button class="b-block-btn" style="border-radius:0; justify-content:center;" onclick="closeModal()">编辑</button>
+      <button class="b-block-btn solid" style="border-radius:0; justify-content:center;" onclick="closeModal()">关闭</button>
+    `;
+    document.getElementById('modalOverlay').classList.remove('hidden');
+  }
+
+  function toggleModalStarIcon(btn) { btn.classList.toggle('solid'); }
 
   function openConfirm(title, body) {
     document.getElementById('modalTitle').textContent = title;
-    document.getElementById('modalStarBtn').classList.add('hidden');
+    document.getElementById('modalHeadIcons').innerHTML = '';
     document.getElementById('modalBody').textContent = body;
     document.getElementById('modalActions').innerHTML = `
       <button class="b-block-btn" style="border-radius:0; justify-content:center;" onclick="closeModal()">取消</button>
@@ -1029,56 +1449,34 @@
     document.getElementById('modalOverlay').classList.remove('hidden');
   }
 
-  function openCardReview(front, back) {
-    document.getElementById('modalTitle').textContent = front;
-    const starBtn = document.getElementById('modalStarBtn');
-    starBtn.classList.remove('hidden');
-    starBtn.classList.add('solid');
-    starBtn.textContent = '★ 取消收藏';
-    document.getElementById('modalBody').textContent = back;
-    document.getElementById('modalActions').innerHTML = `
-      <button class="b-block-btn" style="border-radius:0; justify-content:center;" onclick="flashBtn(this)">▶ 朗读</button>
-      <button class="b-block-btn solid" style="border-radius:0; justify-content:center;" onclick="closeModal()">关闭</button>
-    `;
-    document.getElementById('modalOverlay').classList.remove('hidden');
-  }
-
-  function toggleModalStar() {
-    const starBtn = document.getElementById('modalStarBtn');
-    const solid = starBtn.classList.toggle('solid');
-    starBtn.textContent = solid ? '★ 取消收藏' : '☆ 收藏';
-  }
-
-  function closeModal() {
-    document.getElementById('modalOverlay').classList.add('hidden');
-  }
+  function closeModal() { document.getElementById('modalOverlay').classList.add('hidden'); }
 
   function toggleStar() {
-    const f = document.getElementById('starFrontBtn');
-    const b = document.getElementById('starBackBtn');
-    const starred = f.textContent.includes('☆');
-    f.textContent = starred ? '★ 已收藏' : '☆ 收藏';
-    b.textContent = starred ? '★ 已收藏' : '☆ 收藏';
-    f.classList.toggle('solid', starred);
-    b.classList.toggle('solid', starred);
+    isStarred = !isStarred;
+    ['starFrontBtn', 'starBackBtn', 'starSpellBtn'].forEach(id => {
+      document.getElementById(id)?.classList.toggle('solid', isStarred);
+    });
   }
 
+  function toggleEnDef() { document.getElementById('enDefBody').classList.toggle('hidden'); }
   function toggleSpellSwitch() {
     const s = document.getElementById('deckSpellSwitch');
     const on = s.classList.toggle('solid');
     s.textContent = on ? '已开启' : '已关闭';
   }
-
   function switchTodayTab(btn) {
     document.querySelectorAll('.seg-pill').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
   }
-
-  function flashBtn(el) {
-    el.classList.add('pressed');
-    setTimeout(() => el.classList.remove('pressed'), 140);
+  function triggerLibrarySync() {
+    goScreen('library');
+    const t = document.getElementById('libToast');
+    t.classList.remove('hidden');
+    clearTimeout(window._toastTimer);
+    window._toastTimer = setTimeout(() => t.classList.add('hidden'), 3200);
   }
-
+  function hideToast() { document.getElementById('libToast').classList.add('hidden'); }
+  function flashBtn(el) { el.classList.add('pressed'); setTimeout(() => el.classList.remove('pressed'), 130); }
   function toggleBg() {
     const pure = document.body.classList.toggle('pure-white');
     document.getElementById('bgBtn').textContent = pure ? '底色：纯白高对比' : '底色：墨水屏纸感';
@@ -1087,11 +1485,11 @@
     sw.classList.toggle('solid', pure);
     sw.textContent = pure ? '纯白' : '纸感';
   }
-
   function toggleSize() {
     const large = document.body.classList.toggle('large-text');
     document.getElementById('sizeBtn').textContent = large ? '字号：偏大' : '字号：标准';
     document.getElementById('sizeBtn').classList.toggle('active', large);
+    document.getElementById('sizeValText').textContent = large ? '偏大 →' : '标准 →';
   }
 </script>
 </body>

@@ -21,6 +21,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -76,7 +77,7 @@ fun StarredScreen(
             ) {
                 items(starred, key = { it.id }) { card ->
                     FlatWordCard(
-                        title = "★ ${RichText.plain(card.front)}",
+                        title = RichText.plain(card.front),
                         subtitle = RichText.plain(card.back).lineSequence().firstOrNull().orEmpty(),
                         onPlay = { playback?.play(card, reportUnavailable = true) },
                         onClick = { reviewId = card.id },
@@ -113,8 +114,9 @@ internal fun FlatWordCard(
         ) {
             Text(
                 text = title,
+                fontFamily = FontFamily.Serif,
                 fontSize = EinkType.Body,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.Black,
                 color = EinkPalette.Ink,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -129,7 +131,7 @@ internal fun FlatWordCard(
                 )
             }
         }
-        EinkActionChip(label = "▶ 读", onClick = onPlay)
+        EinkSpeakerIconButton(onClick = onPlay)
     }
 }
 
