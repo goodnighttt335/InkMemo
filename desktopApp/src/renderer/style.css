@@ -118,10 +118,9 @@
     border-right: 2px solid var(--ink);
   }
 
-  .mac-dots { display: none; gap: 6px; margin-right: 4px; }
-  body.os-mac .mac-dots { display: flex; }
+  body.os-mac .window-shell { border: none; }
+  body.os-mac .tb-left { padding-left: 78px; }
   body.os-mac .win-controls { display: none; }
-  .mac-dot { width: 11px; height: 11px; border: 1.5px solid var(--ink); border-radius: 50%; background: var(--pure); }
 
   .app-icon-sm {
     width: 24px; height: 24px;

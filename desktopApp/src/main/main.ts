@@ -20,9 +20,11 @@ const trusted = pathToFileURL(renderer).href
 let win: BrowserWindow | null = null
 
 function createWindow() {
+  const isMac = process.platform === 'darwin'
   win = new BrowserWindow({
     title: '墨记 InkMemo', width: 1360, height: 850, minWidth: 900, minHeight: 630,
-    frame: false, show: false, backgroundColor: '#f7f5f0',
+    ...(isMac ? { titleBarStyle: 'hidden', trafficLightPosition: { x: 14, y: 15 } } : { frame: false }),
+    show: false, backgroundColor: '#f7f5f0',
     icon: path.join(app.getAppPath(), 'assets', 'icon.png'),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), sandbox: true, contextIsolation: true, nodeIntegration: false },
   })

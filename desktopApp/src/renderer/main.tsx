@@ -260,8 +260,6 @@ function App() {
   }} onDrop={(event) => { event.preventDefault(); if (event.dataTransfer.files.length) void importFlow([...event.dataTransfer.files]) }}>
     <div className="titlebar">
       <div className="tb-left">
-        {mac && <div className="mac-dots">{(['close', 'minimize', 'maximize'] as const).map((action) =>
-          <button key={action} className="mac-dot" aria-label={action} onClick={() => void api.window(action)} />)}</div>}
         <Logo /><span className="app-name">墨记</span><span className="app-tag">DESKTOP</span>
       </div>
       <div className="tb-center"><button className="cmd-trigger" onClick={() => setPanel({ type: 'search' })}>
