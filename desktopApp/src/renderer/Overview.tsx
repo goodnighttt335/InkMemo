@@ -121,13 +121,13 @@ export function Overview({ snapshot, open, start, spell, importFiles }: {
         const owned = perDeck.get(deck.id) ?? []
         const limit = settings.dailyLimits[deck.id] ?? settings.dailyLimit
         const used = library.newStudyDay === today ? library.newCardsStudiedByDeck[deck.id] ?? 0 : 0
-        return <article className="deck-card" key={deck.id}>
-          <div className="deck-card-top"><div><button className="deck-title text-button" onClick={() => open(deck.id)}><Hole />{deck.name}</button>
+        return <article className="deck-card" key={deck.id} onClick={() => open(deck.id)}>
+          <div className="deck-card-top"><div><button className="deck-title text-button" onClick={(e) => { e.stopPropagation(); open(deck.id) }}><Hole />{deck.name}</button>
             <div className="deck-path">{folderPath(snapshot, deck.folder)} / {owned.length} 张卡片</div></div>
-            <button className="pill solid" disabled={!owned.length} onClick={() => start(deck.id)}>学习 →</button></div>
+            <button className="pill solid" disabled={!owned.length} onClick={(e) => { e.stopPropagation(); start(deck.id) }}>学习 →</button></div>
           <div className="deck-meta"><span>新学 {used}/{limit || '不限'} · 复习 {reviewCount(owned)} · 默写{deck.spell ? '已开' : '未开'}</span>
-            <div className="inline-actions"><button className="pill" disabled={!owned.length} onClick={() => spell(deck.id)}>拼写自测</button>
-              <button className="pill" onClick={() => open(deck.id)}>管理</button></div></div>
+            <div className="inline-actions"><button className="pill" disabled={!owned.length} onClick={(e) => { e.stopPropagation(); spell(deck.id) }}>拼写自测</button>
+              <button className="pill" onClick={(e) => { e.stopPropagation(); open(deck.id) }}>管理</button></div></div>
         </article>
       })}</div>
     </section>
@@ -181,8 +181,8 @@ export function WordViews({ view, snapshot, speak, review, practice }: {
         {virtual.getVirtualItems().map((item) => {
           const card = cards[item.index]
           return <div key={card.id} className="card-row virtual-row" style={{ transform: `translateY(${item.start}px)` }}
-            data-index={item.index} ref={virtual.measureElement}>
-            <button className="row-word text-button" onClick={() => review(card.id)}>{firstLine(card.front)}</button>
+            data-index={item.index} ref={virtual.measureElement} onClick={() => review(card.id)}>
+            <button className="row-word text-button" onClick={(e) => { e.stopPropagation(); review(card.id) }}>{firstLine(card.front)}</button>
             <span className="row-sub">{deckNames.get(card.deck)}</span><span className="row-sub" title={card.back}>{firstLine(card.back)}</span>
             <span className="row-status">{!card.reps ? '新卡' : card.relearn ? '重学' : card.due <= Date.now() ? '到期' : '已学'}</span>
             <IconButton icon="speaker" label="朗读" small onClick={() => speak(card)} />
