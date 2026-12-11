@@ -12,13 +12,30 @@ on:
       - 'docs/**'
       - 'prototype/**'
   workflow_dispatch:
+    inputs:
+      android:
+        description: '构建 Android APK'
+        type: boolean
+        default: true
+      desktop_win:
+        description: '构建 Windows 桌面端'
+        type: boolean
+        default: true
+      desktop_mac:
+        description: '构建 macOS DMG'
+        type: boolean
+        default: true
+      ios:
+        description: '构建 iOS 无签名 IPA'
+        type: boolean
+        default: true
 
 permissions:
   contents: read
 
 jobs:
   android:
-    if: github.ref != 'refs/heads/feat/ios-scaffold' || github.event_name == 'workflow_dispatch'
+    if: (github.event_name == 'workflow_dispatch' && inputs.android) || (github.event_name != 'workflow_dispatch' && github.ref != 'refs/heads/feat/ios-scaffold')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -44,7 +61,7 @@ jobs:
           path: InkMemo-*-android.apk
 
   desktop-win:
-    if: github.ref != 'refs/heads/feat/ios-scaffold' || github.event_name == 'workflow_dispatch'
+    if: (github.event_name == 'workflow_dispatch' && inputs.desktop_win) || (github.event_name != 'workflow_dispatch' && github.ref != 'refs/heads/feat/ios-scaffold')
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -74,7 +91,7 @@ jobs:
           path: desktopApp/release/*.exe
 
   desktop-mac:
-    if: github.ref != 'refs/heads/feat/ios-scaffold' || github.event_name == 'workflow_dispatch'
+    if: (github.event_name == 'workflow_dispatch' && inputs.desktop_mac) || (github.event_name != 'workflow_dispatch' && github.ref != 'refs/heads/feat/ios-scaffold')
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
@@ -103,6 +120,7 @@ jobs:
           path: desktopApp/release/*.dmg
 
   ios:
+    if: github.event_name != 'workflow_dispatch' || inputs.ios
     # Use Intel capacity for branch verification when the hosted ARM64 queue is saturated.
     runs-on: ${{ github.event_name == 'push' && github.ref == 'refs/heads/feat/ios-scaffold' && 'macos-26-intel' || 'macos-latest' }}
     steps:
