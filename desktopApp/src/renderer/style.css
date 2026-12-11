@@ -124,8 +124,8 @@
   .mac-dot { width: 11px; height: 11px; border: 1.5px solid var(--ink); border-radius: 50%; background: var(--pure); }
 
   .app-icon-sm {
-    width: 24px; height: 24px; border: 1.5px solid var(--ink); border-radius: 6px;
-    overflow: hidden; flex-shrink: 0; display: flex;
+    width: 24px; height: 24px;
+    flex-shrink: 0; display: block;
   }
 
   .app-name { font-size: 15px; font-weight: 900; }
