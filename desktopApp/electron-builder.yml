@@ -30,3 +30,6 @@ mac:
   icon: assets/icon.png
   target: [dmg]
   category: public.app-category.education
+  identity: "-"
+  hardenedRuntime: false
+  gatekeeperAssess: false
