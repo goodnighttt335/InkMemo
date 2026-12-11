@@ -141,7 +141,7 @@ object AnkiText {
 
     // ------------------------------------------------------------------ cloze
 
-    private val CLOZE = Regex("\\{\\{c(\\d+)::(.*?)(?:::(.*?))?\\}\\}", RegexOption.DOT_MATCHES_ALL)
+    private val CLOZE = Regex("""\{\{c(\d+)::([\s\S]*?)(?:::([\s\S]*?))?\}\}""")
 
     private fun clozeCards(rawText: String, extra: String, html: Boolean?): List<Pair<String, String>> {
         val numbers = CLOZE.findAll(rawText).map { it.groupValues[1].toInt() }.distinct().sorted().toList()
@@ -163,7 +163,7 @@ object AnkiText {
 
     // ------------------------------------------------------------------ HTML → text
 
-    private val MEDIA = Regex("\\[sound:[^\\]]*]|<img\\b[^>]*>", RegexOption.IGNORE_CASE)
+    private val MEDIA = Regex("\\[sound:[^\\]]*\\]|<img\\b[^>]*>", RegexOption.IGNORE_CASE)
 
     /** Anki's field HTML as plain text. [html] false means the field is already plain text. */
     internal fun toText(field: String, html: Boolean?): String {
@@ -171,10 +171,10 @@ object AnkiText {
         val isHtml = html ?: Regex("<[a-zA-Z/][^>]*>|&[#a-zA-Z0-9]+;").containsMatchIn(s)
         if (isHtml) {
             // Bold and italics become Cards' **bold** and *italics* (spaces kept outside the markers).
-            s = s.replace(Regex("<(b|strong)\\b[^>]*>(\\s*)(.*?)(\\s*)</\\1>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))) { m ->
+            s = s.replace(Regex("""<(b|strong)\b[^>]*>(\s*)([\s\S]*?)(\s*)</\1>""", RegexOption.IGNORE_CASE)) { m ->
                 val inner = m.groupValues[3]
                 if (inner.isBlank()) m.groupValues[2] + inner + m.groupValues[4] else m.groupValues[2] + "**" + inner + "**" + m.groupValues[4]
-            }.replace(Regex("<(i|em)\\b[^>]*>(\\s*)(.*?)(\\s*)</\\1>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))) { m ->
+            }.replace(Regex("""<(i|em)\b[^>]*>(\s*)([\s\S]*?)(\s*)</\1>""", RegexOption.IGNORE_CASE)) { m ->
                 val inner = m.groupValues[3]
                 if (inner.isBlank()) m.groupValues[2] + inner + m.groupValues[4] else m.groupValues[2] + "*" + inner + "*" + m.groupValues[4]
             }
@@ -205,9 +205,19 @@ object AnkiText {
         Regex("&(#x[0-9a-fA-F]+|#\\d+|[a-zA-Z][a-zA-Z0-9]*);").replace(s) { m ->
             val e = m.groupValues[1]
             when {
-                e.startsWith("#x") || e.startsWith("#X") -> e.drop(2).toIntOrNull(16)?.let { String(Character.toChars(it)) }
-                e.startsWith("#") -> e.drop(1).toIntOrNull()?.let { String(Character.toChars(it)) }
+                e.startsWith("#x") || e.startsWith("#X") -> codePointText(e.drop(2).toIntOrNull(16))
+                e.startsWith("#") -> codePointText(e.drop(1).toIntOrNull())
                 else -> NAMED[e.lowercase()]
             } ?: m.value
         }
+
+    private fun codePointText(code: Int?): String? = when (code) {
+        null -> null
+        in 0..0xffff -> code.toChar().toString()
+        in 0x10000..0x10ffff -> {
+            val pair = code - 0x10000
+            charArrayOf((0xd800 + (pair shr 10)).toChar(), (0xdc00 + (pair and 0x3ff)).toChar()).concatToString()
+        }
+        else -> null
+    }
 }

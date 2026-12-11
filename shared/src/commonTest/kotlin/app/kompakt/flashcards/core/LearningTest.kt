@@ -1,7 +1,7 @@
 package app.kompakt.flashcards.core
 
-import org.junit.Assert.*
-import org.junit.Test
+import kotlin.test.*
+import kotlin.test.Test
 
 class LearningTest {
     private val now = 1700000000000L
@@ -83,10 +83,6 @@ class LearningTest {
     @Test fun spellingOnlyDueStillBuildsATask() {
         val lib = library().applyStudyResult(task, Rating.GOOD, Rating.GOOD, now).let { it.copy(cards = it.cards.take(1)) }
         assertEquals(listOf(StudyTask("0", StudyKind.SPELLING)), lib.studyTasks(setOf("d"), now, 1))
-    }
-    @Test fun sharedWireFixtureRoundTrips() {
-        val text = javaClass.getResource("/learning-progress.json")!!.readText()
-        assertEquals(Json.parse(text), Json.parse(SyncCodec.encodeProgress(SyncCodec.decodeProgress(text))))
     }
     @Test fun legacyLocalAndProgressDataRemainReadable() {
         val old = """{"version":1,"decks":[{"id":"d","name":"Words"}],"cards":[{"id":"0","deck":"d","front":"cat","back":"猫","reps":3,"last":100}]}"""

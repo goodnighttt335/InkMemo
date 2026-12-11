@@ -5,16 +5,28 @@ plugins {
 kotlin {
     jvmToolchain(17)
     jvm()
+    js {
+        nodejs()
+        useCommonJs()
+        generateTypeScriptDefinitions()
+        binaries.library()
+    }
 
     sourceSets {
-        commonMain.dependencies {
+        jsMain.dependencies {
+            implementation(npm("adm-zip", "0.5.16"))
         }
         commonTest.dependencies {
             implementation(kotlin("test"))
-            implementation("junit:junit:4.13.2")
         }
         jvmTest.dependencies {
             implementation("junit:junit:4.13.2")
         }
+    }
+}
+
+for (nodeProject in listOf(project, rootProject)) {
+    nodeProject.plugins.withType<org.jetbrains.kotlin.gradle.targets.js.nodejs.NodeJsPlugin> {
+        nodeProject.the<org.jetbrains.kotlin.gradle.targets.js.nodejs.NodeJsEnvSpec>().download = false
     }
 }

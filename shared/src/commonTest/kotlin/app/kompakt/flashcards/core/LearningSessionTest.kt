@@ -1,7 +1,7 @@
 package app.kompakt.flashcards.core
 
-import org.junit.Assert.*
-import org.junit.Test
+import kotlin.test.*
+import kotlin.test.Test
 
 class LearningSessionTest {
     private fun tasks(n: Int, kind: StudyKind = StudyKind.SPELLING) = (0 until n).map { StudyTask("$it", kind) }
