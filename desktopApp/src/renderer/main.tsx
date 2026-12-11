@@ -279,7 +279,7 @@ function App() {
         {(view === 'home' || view === 'deck' && !deck) && <Overview snapshot={snapshot} open={openDeck} importFiles={importPanel}
           start={(id) => start(id ? { decks: [id] } : {})} spell={(id) => start({ decks: [id], spelling: true })} />}
         {view === 'deck' && deck && <Workshop key={`${deck.id}/${cardId ?? ''}`} deck={deck} snapshot={snapshot} initialCard={cardId}
-          speak={speak} change={change} confirm={confirm} start={(spelling) => start({ decks: [deck.id], spelling })}
+          speak={speak} review={(id) => setPanel({ type: 'review', id })} change={change} confirm={confirm} start={(spelling) => start({ decks: [deck.id], spelling })}
           practice={() => setPanel({ type: 'practice' })} more={() => setPanel({ type: 'item', id: deck.id })} />}
         {view === 'study' && study && <Study state={study} deck={deck?.name ?? '全库学习'} speak={speak} star={star}
           edit={(card) => openDeck(card.deck, card.id)} exit={() => navigate('home')} action={studyAction} />}

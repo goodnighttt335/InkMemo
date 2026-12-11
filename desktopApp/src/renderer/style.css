@@ -263,7 +263,8 @@
   .dropzone-strip:hover { background: var(--surface); }
 
   /* Workshop */
-  .workshop-layout { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 350px; overflow: hidden; }
+  .workshop-layout { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr; overflow: hidden; }
+  .workshop-layout.editing { grid-template-columns: 1fr 350px; }
   .workshop-main { display: flex; flex-direction: column; overflow: hidden; padding: 18px 20px; gap: 12px; }
   .deck-banner { border: 2px solid var(--ink); border-radius: 14px; background: var(--pure); padding: 14px 16px; display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap; }
   .workshop-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -544,7 +545,7 @@
   .import-drop-box { border: 2px dashed var(--ink); padding: 24px 16px; text-align: center; background: var(--surface); display: flex; flex-direction: column; align-items: center; gap: 8px; }
 
   @media (max-width: 1080px) {
-    .workshop-layout { grid-template-columns: minmax(0, 1fr) 285px; }
+    .workshop-layout.editing { grid-template-columns: minmax(0, 1fr) 285px; }
     .kpi-grid { grid-template-columns: repeat(2, 1fr); }
     .deck-grid, .word-grid, .settings-grid { grid-template-columns: 1fr; }
   }
@@ -571,7 +572,8 @@
   .virtual-row { position: absolute; inset: 0 0 auto; }
   .virtual-row.card-row { border-bottom: 1.5px dashed var(--ink); min-height: 54px; }
   .card-row .row-word { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .card-row { grid-template-columns: 22px minmax(0, 145px) minmax(0, 1fr) 66px 32px; }
+  .card-row { grid-template-columns: 22px minmax(0, 145px) minmax(0, 1fr) 66px 68px; }
+  .row-actions { flex-wrap: nowrap; justify-content: flex-end; gap: 6px; }
   .workshop-filter { width: min(208px, 42vw); }
   .batch-bar { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 7px 12px;
     background: var(--ink); color: var(--pure); border-radius: 10px; font-size: 13px; font-weight: 800; }

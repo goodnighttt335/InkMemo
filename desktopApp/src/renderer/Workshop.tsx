@@ -8,21 +8,22 @@ type Confirm = (title: string, message: string, action: () => void) => void
 const filters = [['all', '全部'], ['due', '到期复习'], ['new', '未学新词'], ['starred', '已收藏']] as const
 type Filter = typeof filters[number][0]
 
-export function Workshop({ snapshot, deck, initialCard, speak, change, confirm, start, practice, more }: {
+export function Workshop({ snapshot, deck, initialCard, speak, review, change, confirm, start, practice, more }: {
   snapshot: Snapshot; deck: Deck; initialCard?: string | null;
-  speak: (card: StudyCard) => void; change: Change; confirm: Confirm;
+  speak: (card: StudyCard) => void; review: (id: string) => void; change: Change; confirm: Confirm;
   start: (spelling?: boolean) => void; practice: () => void; more: () => void;
 }) {
   const cards = snapshot.library.cards.filter((card) => deck.id === card.deck)
   const [filter, setFilter] = useState<Filter>('all')
   const [query, setQuery] = useState('')
-  const [selected, setSelected] = useState<string | null>(initialCard ?? cards[0]?.id ?? null)
+  const [selected, setSelected] = useState<string | null>(initialCard ?? null)
   const [explicitNew, setExplicitNew] = useState(false)
   const [checked, setChecked] = useState<Set<string>>(new Set())
   const [moving, setMoving] = useState(false)
   const [destination, setDestination] = useState('')
   const [scroll, setScroll] = useState<HTMLDivElement | null>(null)
-  const current = cards.find((card) => card.id === selected) ?? (explicitNew ? null : cards[0] ?? null)
+  const current = selected ? cards.find((card) => card.id === selected) ?? null : null
+  const inspectorOpen = explicitNew || current != null
   const q = query.trim().toLowerCase()
   const now = Date.now()
   const visible = cards.filter((card) => (filter === 'all' || filter === 'new' && !card.reps ||
@@ -38,6 +39,10 @@ export function Workshop({ snapshot, deck, initialCard, speak, change, confirm, 
     setExplicitNew(card == null)
     setSelected(card)
   }
+  function closeEditor() {
+    setExplicitNew(false)
+    setSelected(null)
+  }
   function check(id: string, enabled: boolean) {
     setChecked((current) => {
       const next = new Set(current)
@@ -51,7 +56,7 @@ export function Workshop({ snapshot, deck, initialCard, speak, change, confirm, 
   const completed = snapshot.library.newStudyDay === snapshot.today ? snapshot.library.newCardsStudiedByDeck[deck.id] ?? 0 : 0
   const limit = snapshot.settings.dailyLimits[deck.id] ?? snapshot.settings.dailyLimit
 
-  return <section className="workshop-layout">
+  return <section className={`workshop-layout ${inspectorOpen ? 'editing' : ''}`}>
     <div className="workshop-main">
       <header className="deck-banner">
         <div><div className="deck-path">{folderPath(snapshot, deck.folder)}</div><h1 className="view-title"><Hole />{deck.name}</h1>
@@ -85,7 +90,7 @@ export function Workshop({ snapshot, deck, initialCard, speak, change, confirm, 
               for (const card of visible) if (event.target.checked) next.add(card.id); else next.delete(card.id)
               return next
             })} />
-          <span>词面 / 读音</span><span>释义与例句</span><span>FSRS 状态</span><span>发音</span>
+          <span>词面 / 读音</span><span>释义与例句</span><span>FSRS 状态</span><span>操作</span>
         </div>
         {visible.length === 0 && <p className="empty-note">没有符合条件的卡片。</p>}
         <div className="virtual-list" style={{ height: virtual.getTotalSize() }}>
@@ -93,26 +98,29 @@ export function Workshop({ snapshot, deck, initialCard, speak, change, confirm, 
             const card = visible[item.index]
             return <div className={`card-row virtual-row ${current?.id === card.id ? 'selected' : ''}`}
               key={card.id} data-index={item.index} ref={virtual.measureElement}
-              style={{ transform: `translateY(${item.start}px)` }} onClick={() => select(card.id)}>
+              style={{ transform: `translateY(${item.start}px)` }} onClick={() => review(card.id)}>
               <input type="checkbox" aria-label={`选中 ${card.front}`} checked={checked.has(card.id)}
                 onClick={(e) => e.stopPropagation()} onChange={(e) => check(card.id, e.target.checked)} />
-              <button className="row-word text-button" onClick={() => select(card.id)}>{firstLine(card.front)}</button>
+              <button className="row-word text-button" onClick={(e) => { e.stopPropagation(); review(card.id) }}>{firstLine(card.front)}</button>
               <div className="row-sub" title={card.back}>{firstLine(card.back)}</div>
               <span className="row-status">{!card.reps ? '新卡' : card.relearn ? '重学' : card.due <= now ? '到期' : '已学'}</span>
-              <IconButton icon="speaker" small label="朗读" onClick={() => speak(card)} />
+              <div className="inline-actions row-actions">
+                <IconButton icon="speaker" small label="朗读" onClick={() => speak(card)} />
+                <IconButton icon="edit" small label="编辑词卡" onClick={() => select(card.id)} />
+              </div>
             </div>
           })}
         </div>
       </div>
     </div>
-    <Inspector key={current?.id ?? 'new'} card={current} deck={deck} snapshot={snapshot} speak={speak}
+    {inspectorOpen && <Inspector key={current?.id ?? 'new'} card={current} deck={deck} snapshot={snapshot} speak={speak} close={closeEditor}
       save={async (payload) => {
         const id = await change('saveCard', payload)
         if (id != null) select(id)
         return id !== undefined
       }} remove={() => current && confirm('删除卡片确认', `确定删除「${firstLine(current.front)}」及其学习进度？`, () => {
-        void change('deleteCards', { ids: [current.id] })
-      })} />
+        void change('deleteCards', { ids: [current.id] }).then((result) => { if (result !== undefined) closeEditor() })
+      })} />}
     {moving && <Modal title="批量移动" close={() => setMoving(false)}>
       <label className="field"><span>目标牌组</span><select className="ink-select" value={destination} onChange={(e) => setDestination(e.target.value)}>
         <option value="">选择牌组</option>{snapshot.library.decks.filter((item) => item.id !== deck.id).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
@@ -125,8 +133,8 @@ export function Workshop({ snapshot, deck, initialCard, speak, change, confirm, 
 const blankParts = { reading: '', pos: '', meaning: '', english: '', examples: '' }
 type Parts = typeof blankParts
 
-function Inspector({ card, deck, snapshot, speak, save, remove }: {
-  card: Card | null; deck: Deck; snapshot: Snapshot; speak: (card: StudyCard) => void;
+function Inspector({ card, deck, snapshot, speak, close, save, remove }: {
+  card: Card | null; deck: Deck; snapshot: Snapshot; speak: (card: StudyCard) => void; close: () => void;
   save: (payload: Record<string, unknown>) => Promise<boolean>; remove: () => void
 }) {
   const parsed = useDescription(card)
@@ -164,6 +172,7 @@ function Inspector({ card, deck, snapshot, speak, save, remove }: {
     <header className="inspector-head"><span><Hole /> {card ? '词卡编辑器' : '新建词卡'}</span><div className="inline-actions">
       <IconButton icon="speaker" label="朗读词卡" small onClick={() => speak(draft)} />
       <IconButton icon="star" label={star ? '取消收藏此卡' : '收藏此卡'} pressed={star} small onClick={() => setStar(!star)} />
+      <IconButton icon="close" label="关闭词卡编辑器" small onClick={close} />
     </div></header>
     <form id="inspector-form" className="inspector-body" onSubmit={async (e) => {
       e.preventDefault()

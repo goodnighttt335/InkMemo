@@ -8,7 +8,7 @@ export const api = window.inkMemo
 export function Logo() { return <img className="app-icon-sm" src={logo} alt="" /> }
 export function Hole() { return <span className="hole" aria-hidden="true" /> }
 export function Key({ children }: { children: ReactNode }) { return <kbd className="kbd">{children}</kbd> }
-export function Icon({ name }: { name: 'speaker' | 'star' | 'backspace' }) {
+export function Icon({ name }: { name: 'speaker' | 'star' | 'backspace' | 'edit' | 'close' }) {
   return <svg className={name === 'star' ? 'star-svg' : undefined} viewBox="0 0 24 24" aria-hidden="true">
     {name === 'speaker' && <>
       <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
@@ -16,11 +16,16 @@ export function Icon({ name }: { name: 'speaker' | 'star' | 'backspace' }) {
     </>}
     {name === 'star' && <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />}
     {name === 'backspace' && <path d="M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zM18 9l-6 6m0-6 6 6" />}
+    {name === 'edit' && <>
+      <path d="M12 20h9" />
+      <path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+    </>}
+    {name === 'close' && <path d="M18 6L6 18M6 6l12 12" />}
   </svg>
 }
 
 export function IconButton({ icon, label, onClick, pressed, small = false }: {
-  icon: 'speaker' | 'star' | 'backspace'; label: string; onClick: () => void; pressed?: boolean; small?: boolean
+  icon: 'speaker' | 'star' | 'backspace' | 'edit' | 'close'; label: string; onClick: () => void; pressed?: boolean; small?: boolean
 }) {
   return <button type="button" className={`icon-btn ${small ? 'sm' : ''} ${pressed ? 'solid' : ''}`}
     title={label} aria-label={label} aria-pressed={pressed} onClick={(event) => { event.stopPropagation(); onClick() }}>
