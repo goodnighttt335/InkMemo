@@ -40,3 +40,9 @@
 
 - 墨记（InkMemo）一期实现本地持久化与导入时，MUST 兼容读取原 `Cards` 导出的 `library.json`、`catalog.json.gz`、`progress.json.gz` 与 `word-audio.zip`。
 - 用户从旧版 `Cards` 迁移至墨记后，所有学习进度、双轨默写状态、每日新卡目标与离线发音 MUST 完整保留。
+
+### Requirement: 桌面词库、音频与独立同步
+
+- 桌面端原子更新 `library.json`、`settings.json` 与 `word-audio.zip`。词库和设置可从上一份可读的本地备份恢复。WebDAV 应用密码由系统凭据加密功能存储。
+- 支持 Anki 兼容旧版 `.apkg`、UTF-8 `.txt`、`.csv`、`library.json`、离线音频包和完整备份导入。备份和旧词库导入按卡片 ID 与既有词库合并，保留认词与默写进度。可导出牌组 TXT、牌组或文件夹 ZIP，以及同时含词库和音频包的完整备份 ZIP。
+- 词库与学习进度、离线录音支持独立触发同步。词库沿用分片条件下载和条件写入，音频兼容单包和 Cards 清单分包。对旧清单多记的条目，按实收录音合并。清理操作独立扫描本机无对应卡片的录音，并在确认后移除。

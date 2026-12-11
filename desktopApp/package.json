@@ -1,0 +1,37 @@
+{
+  "name": "inkmemo-desktop",
+  "version": "0.1.0",
+  "description": "墨记 InkMemo 桌面词库与学习工坊",
+  "author": "goodnighttt335",
+  "private": true,
+  "main": "dist/main/main.js",
+  "scripts": {
+    "build:core": "node scripts/build-core.cjs",
+    "build": "npm run build:core && tsc -p tsconfig.json && vite build",
+    "test": "npm run build:core && vitest run",
+    "test:electron": "electron scripts/smoke.cjs",
+    "start": "npm run build && electron .",
+    "dist:portable": "npm run build && electron-builder --win portable",
+    "dist:installer": "npm run build && electron-builder --win nsis"
+  },
+  "dependencies": {
+    "@tanstack/react-virtual": "^3.14.32",
+    "adm-zip": "^0.5.16",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "sql.js": "^1.17.0"
+  },
+  "devDependencies": {
+    "@types/adm-zip": "^0.5.8",
+    "@types/node": "^24.0.0",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@types/sql.js": "^1.16.1",
+    "@vitejs/plugin-react": "^4.7.0",
+    "electron": "45.7.0",
+    "electron-builder": "^26.0.0",
+    "typescript": "^5.9.0",
+    "vite": "^6.4.0",
+    "vitest": "^3.2.0"
+  }
+}

@@ -165,6 +165,12 @@ fun mergeSplitLibrary(text: String, catalog: String?, progress: String?, legacy:
     val mergedProgress = if (p == null) data.toProgressSnapshot() else mergeProgress(data.toProgressSnapshot(), p)
     val merged = assembleLibrary(mergedCatalog, mergedProgress)
     val previous = original.cards.associateBy { it.id }
+    val catalogChanged = c == null || c.deletedCardIds != mergedCatalog.deletedCardIds ||
+        c.deletedDeckIds != mergedCatalog.deletedDeckIds || c.deletedFolderIds != mergedCatalog.deletedFolderIds ||
+        c.folders.toSet() != mergedCatalog.folders.toSet() || c.decks.toSet() != mergedCatalog.decks.toSet() ||
+        c.cards.toSet() != mergedCatalog.cards.toSet()
+    val progressChanged = p == null || p.copy(entries = mergedProgress.entries) != mergedProgress ||
+        p.entries.toSet() != mergedProgress.entries.toSet()
     return Json.stringify(mapOf(
         "library" to LibraryCodec.encode(merged),
         "added" to merged.cards.count { it.id !in previous },
@@ -172,10 +178,12 @@ fun mergeSplitLibrary(text: String, catalog: String?, progress: String?, legacy:
         "catalog" to SyncCodec.encodeCatalog(mergedCatalog),
         "progress" to SyncCodec.encodeProgress(mergedProgress),
         "hash" to SyncCodec.catalogHash(mergedCatalog),
-        "writeCatalog" to (c == null || c != mergedCatalog),
-        "writeProgress" to (p == null || p != mergedProgress),
+        "writeCatalog" to catalogChanged,
+        "writeProgress" to progressChanged,
     ))
 }
+
+private data class StudyUndo(val session: LearningSession, val before: Card, val after: Card, val day: Long, val completed: Int)
 
 @JsExport
 class DesktopStudy(text: String, options: String, time: Double) {
@@ -187,12 +195,10 @@ class DesktopStudy(text: String, options: String, time: Double) {
     private var session = LearningSession(queue(library(text)))
     private var revealed = false
     private var correcting = false
-    private var undo: Undo? = null
+    private var undo: StudyUndo? = null
     private var tiles: List<String> = emptyList()
     private var tileTarget: String? = null
     private var completed = 0
-
-    private data class Undo(val session: LearningSession, val before: Card, val after: Card, val day: Long, val completed: Int)
 
     private fun queue(data: LibraryData): List<StudyTask> {
         val ids = settings.strings("decks").toSet().ifEmpty { data.decks.mapTo(hashSetOf()) { it.id } }
@@ -278,7 +284,7 @@ class DesktopStudy(text: String, options: String, time: Double) {
             completed += step.session.section.total - session.section.total
             if (!free) data = data.applyStudyResult(task, step.rating, rating, now)
             val changed = data.cards.firstOrNull { it.id == card.id } ?: card
-            undo = Undo(before, card, changed, studyDay(now), alreadyCompleted)
+            undo = StudyUndo(before, card, changed, studyDay(now), alreadyCompleted)
             session = if (free) step.session else step.session.copy(queue = insertUnlockedTask(step.session.queue, card, changed, now))
             revealed = false
             return state(data, now, rated = !free && step.rating != null)
