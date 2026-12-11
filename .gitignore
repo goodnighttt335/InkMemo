@@ -7,6 +7,9 @@ gradle/gradle-daemon-jvm.properties
 *.iml
 .idea/
 .kotlin/
+node_modules/
+desktopApp/dist/
+desktopApp/release/
 captures/
 *.apk
 *.ap_
