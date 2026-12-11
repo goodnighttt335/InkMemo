@@ -204,9 +204,8 @@ enum ImportExportService {
                 .flatMap { Range($0.range(at: 1), in: value) }
                 .map { value[$0].trimmingCharacters(in: .whitespacesAndNewlines) }
         }
-        func clean(_ value: String) -> String {
-            store.plain(value.replacingOccurrences(of: #"\[sound:[^\]]*\]"#, with: "", options: [.regularExpression, .caseInsensitive]))
-                .trimmingCharacters(in: .whitespacesAndNewlines)
+        func clean(_ value: String) throws -> String {
+            try store.call("ankiText", text: value)
         }
         func quote(_ value: String) -> String { "\"" + value.replacingOccurrences(of: "\"", with: "\"\"") + "\"" }
         var decksCSV: [String: [String]] = [:]
@@ -215,20 +214,20 @@ enum ImportExportService {
             let raw = column(statement, 2).components(separatedBy: "\u{001F}")
             let names = models[column(statement, 1)]?.flds.map(\.name) ?? []
             let fields = Dictionary(Swift.zip(names, raw), uniquingKeysWith: { first, _ in first })
-            func value(_ field: String) -> String { clean(fields[field] ?? "") }
-            func localized(_ primary: String, _ fallback: String) -> String {
-                let first = value(primary)
-                return first.isEmpty ? value(fallback) : first
+            func value(_ field: String) throws -> String { try clean(fields[field] ?? "") }
+            func localized(_ primary: String, _ fallback: String) throws -> String {
+                let first = try value(primary)
+                return first.isEmpty ? try value(fallback) : first
             }
             let front: String
             let back: String
             if fields["VocabKanji"] != nil && fields["VocabFurigana"] != nil && fields["VocabDefSC"] != nil {
-                front = localized("VocabKanji", "VocabFurigana")
-                let meaning = [value("VocabFurigana"), localized("VocabDefSC", "VocabDefTC")].filter { !$0.isEmpty }.joined(separator: "\n")
-                let example = [value("SentKanji1"), localized("SentDefSC1", "SentDefTC1")].filter { !$0.isEmpty }.joined(separator: "\n")
+                front = try localized("VocabKanji", "VocabFurigana")
+                let meaning = try [value("VocabFurigana"), localized("VocabDefSC", "VocabDefTC")].filter { !$0.isEmpty }.joined(separator: "\n")
+                let example = try [value("SentKanji1"), localized("SentDefSC1", "SentDefTC1")].filter { !$0.isEmpty }.joined(separator: "\n")
                 back = [meaning, example].filter { !$0.isEmpty }.joined(separator: "\n\n")
             } else {
-                let plain = raw.map(clean).filter { !$0.isEmpty }
+                let plain = try raw.map(clean).filter { !$0.isEmpty }
                 front = plain.first ?? ""
                 back = plain.dropFirst().joined(separator: "\n")
             }

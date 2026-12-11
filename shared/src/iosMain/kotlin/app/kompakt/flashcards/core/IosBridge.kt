@@ -21,6 +21,7 @@ class IosBridge {
             "search" -> bridgeSearchLibrary(text, required("query"))
             "describe" -> bridgeDescribeCard(required("front"), required("back"))
             "plain" -> bridgePlainText(text)
+            "ankiText" -> RichText.plain(AnkiText.toText(text, html = null))
             "edit" -> bridgeEditLibrary(text, required("operation"), Json.stringify(args["fields"]), time)
             "importFiles" -> bridgeImportDeckFiles(text, Json.stringify(args["files"]), time)
             "mergeLibrary" -> LibraryCodec.encode(mergeLibraries(LibraryCodec.decode(text, true), LibraryCodec.decode(required("remote"), true)).merged)
