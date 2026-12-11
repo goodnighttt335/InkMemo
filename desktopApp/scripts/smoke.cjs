@@ -92,6 +92,33 @@ async function setField(selector, value) {
 async function key(value, code = '', mods = {}) {
   await evaluate(`document.body.dispatchEvent(new KeyboardEvent('keydown', ${JSON.stringify({ key: value, code, bubbles: true, ...mods })}))`)
 }
+async function checkSelection() {
+  const bounds = await evaluate(`(() => {
+    const title = document.querySelector('.view-title').getBoundingClientRect()
+    return { x: Math.round(title.left + 22), y: Math.round(title.top + title.height / 2) }
+  })()`)
+  window.focus()
+  const content = window.webContents
+  const { x, y } = bounds
+  content.sendInputEvent({ type: 'mouseDown', button: 'left', clickCount: 1, x, y })
+  content.sendInputEvent({ type: 'mouseMove', modifiers: ['leftButtonDown'], x: x + 135, y })
+  content.sendInputEvent({ type: 'mouseUp', button: 'left', clickCount: 1, x: x + 135, y })
+  await delay(60)
+  assert.equal(await evaluate('getSelection().toString()'), '', 'dragging cannot select settings labels')
+  const selectAll = () => {
+    content.sendInputEvent({ type: 'keyDown', keyCode: 'A', modifiers: ['control'] })
+    content.sendInputEvent({ type: 'keyUp', keyCode: 'A', modifiers: ['control'] })
+  }
+  selectAll()
+  await delay(60)
+  assert.equal(await evaluate('getSelection().toString()'), '', 'Ctrl+A cannot select interface text')
+  await evaluate('document.querySelector(".panel-form input[type=url]").focus()')
+  selectAll()
+  await waitFor(`(() => {
+    const input = document.activeElement
+    return input.value && input.selectionStart === 0 && input.selectionEnd === input.value.length
+  })()`, 'Ctrl+A selects the editable server address')
+}
 async function capture(name) {
   if (!screenshotDir) return
   fs.mkdirSync(screenshotDir, { recursive: true })
@@ -163,6 +190,7 @@ async function run() {
   await click('✕', 'dialog')
 
   await click('设置与 WebDAV 同步', '.sidebar')
+  await checkSelection()
   await evaluate('window.inkMemo.saveDav({serverUrl:"https://dav.inkmemo.test/dav/", username:"smoke", password:"fixture-secret", remoteFolder:"InkMemo"})')
   await evaluate('window.inkMemo.sync("library")')
   await evaluate('window.inkMemo.sync("library")')
@@ -196,7 +224,7 @@ async function run() {
   }
   await waitFor('document.querySelector(".side-tree")?.innerText.includes("drag-test")', 'window-level file drop')
   assert.deepEqual(errorLog, [])
-  console.log('Electron passed: Anki import, file drop, workshop edit, FSRS rating/undo, Japanese input, English tiles, search and review, independent DAV tracks, backup')
+  console.log('Electron passed: Anki import, file drop, workshop edit, FSRS rating/undo, Japanese input, English tiles, search and review, text selection, independent DAV tracks, backup')
 }
 
 fs.writeFileSync(path.join(data, 'settings.json'), '{"shuffle":false,"autoPronounce":false}')
