@@ -54,20 +54,32 @@ export async function syncAudio(store: DesktopStore, audio: AudioPack, dav: WebD
     const { packs } = fromJson<{ packs: Pack[] }>(unpack(manifest.body, ['packs']))
     const known = new Set(names(audio.open()))
     const remoteEntries = new Set<string>()
+    const observed: Record<string, string[]> = {}
     for (const pack of packs) {
       if (!/^[a-zA-Z0-9_-]+\.zip$/.test(pack.file) || !Number.isSafeInteger(pack.size) || pack.size < 1 ||
           !Array.isArray(pack.entries) || pack.entries.some((name) => !/^words\/[a-f0-9]{64}\.mp3$/.test(name))) {
         throw new Error('远端音频包清单格式无效。')
       }
-      for (const name of pack.entries) remoteEntries.add(name)
-      if (pack.entries.every((name) => known.has(name))) continue
+      const verified = store.settings.observedAudioPacks?.[pack.file]
+      const expected = verified ?? pack.entries
+      if (expected.every((name) => known.has(name))) {
+        for (const name of expected) remoteEntries.add(name)
+        if (verified) observed[pack.file] = verified
+        continue
+      }
       const download = await dav.read(`${SUBFOLDER}/${pack.file}`, MAX_PACK)
       if (!download?.body) throw new Error(`远端分包 ${pack.file} 不存在。`)
       const zip = parseAudioZip(download.body)
       const entries = new Set(names(zip))
-      if (pack.entries.some((name) => !entries.has(name))) throw new Error('音频分包和远端清单不匹配。')
+      if (entries.size === 0 && pack.entries.length !== 0) throw new Error('音频分包和远端清单不匹配。')
+      if (entries.size !== pack.entries.length || pack.entries.some((name) => !entries.has(name))) {
+        observed[pack.file] = [...entries]
+      }
       pulled += audio.merge(clips(zip, known))
-      for (const name of entries) known.add(name)
+      for (const name of entries) {
+        known.add(name)
+        remoteEntries.add(name)
+      }
     }
     const delta = newAudioZip()
     pushed = mergeClips(delta, clips(audio.open(), remoteEntries))
@@ -79,6 +91,7 @@ export async function syncAudio(store: DesktopStore, audio: AudioPack, dav: WebD
       const entry = { file, size: buffer.length, entries: names(delta) }
       await dav.write(MANIFEST, gzipSync(JSON.stringify({ version: 1, packs: [...packs, entry] })), manifest)
     }
+    store.setSettings({ ...store.settings, observedAudioPacks: observed })
   } else {
     const checkpoint = store.settings.audio
     const unchanged = checkpoint?.hash === signature(names(audio.open()))
@@ -89,7 +102,8 @@ export async function syncAudio(store: DesktopStore, audio: AudioPack, dav: WebD
     pushed = mergeClips(remote, clips(audio.open(), new Set(names(remote))))
     if (pushed && !download) await dav.ensureFolder()
     const saved = pushed ? await dav.write(PACK, encodeAudioZip(remote), download) : download
-    store.setSettings({ ...store.settings, audio: saved?.etag ? { etag: saved.etag, hash: signature(names(remote)) } : undefined })
+    store.setSettings({ ...store.settings, observedAudioPacks: undefined,
+      audio: saved?.etag ? { etag: saved.etag, hash: signature(names(remote)) } : undefined })
   }
   return `离线录音同步完成 · 下载 ${pulled} 条 · 上传 ${pushed} 条`
 }

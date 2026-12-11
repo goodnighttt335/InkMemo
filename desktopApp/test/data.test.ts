@@ -132,3 +132,22 @@ test('keeps each existing recording in both the legacy bundle and new delta form
   const manifest = fromJson<{packs: {entries: string[]}[]}>(gunzipSync(server.files.get('audio-manifest.json.gz')!.bytes).toString())
   expect(new Set(manifest.packs[0].entries)).toEqual(new Set([shared, local, remote]))
 })
+
+test('takes valid recordings from legacy manifests with extra advertised entries and skips the verified pack later', async () => {
+  const { store, audio } = sandbox()
+  const present = core.audioEntry('real', '录音')
+  const absent = core.audioEntry('missing', '缺失')
+  const pack = newAudioZip()
+  pack.addFile(present, Buffer.from('clip'))
+  const data = pack.toBuffer()
+  const server = new DavFixture()
+  server.put('pack-old.zip', data)
+  server.put('audio-manifest.json.gz', gzipSync(JSON.stringify({
+    version: 1, packs: [{ file: 'pack-old.zip', size: data.length, entries: [present, absent] }],
+  })))
+  await syncAudio(store, audio, server.client())
+  expect(names(audio.open())).toEqual([present])
+  server.requests.length = 0
+  await syncAudio(store, audio, server.client())
+  expect(server.requests.map((request) => request.name)).toEqual(['audio-manifest.json.gz'])
+})

@@ -1,7 +1,7 @@
 import { app, BrowserWindow, dialog, ipcMain, safeStorage, type IpcMainInvokeEvent } from 'electron'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { AudioPack } from './audioPack'
+import { AudioPack, names } from './audioPack'
 import { core, fromJson } from './core'
 import { Importer } from './importer'
 import { atomicWrite, DesktopStore } from './store'
@@ -52,7 +52,7 @@ function register(store: DesktopStore, audio: AudioPack) {
 
   handle('snapshot', () => ({
     library: library(), settings: store.publicSettings(), today: core.localStudyDay(Date.now()),
-    recordings: audio.open().getEntries().length - 1, recovery: store.recovery,
+    recordings: names(audio.open()).length, recovery: store.recovery,
   }))
   handle('change', (operation: string, payload: Record<string, unknown>) => {
     const result = fromJson<{ library: string; id: string }>(core.editLibrary(store.library, operation, JSON.stringify(payload), Date.now()))
@@ -168,12 +168,14 @@ function register(store: DesktopStore, audio: AudioPack) {
     const sameAccount = current.username === validated.username && current.serverUrl === validated.serverUrl
     const supplied = validated.password
     if (!supplied && !(sameAccount && current.secret)) throw new Error('请填写第三方应用密码。')
-    if (supplied && !safeStorage.isEncryptionAvailable()) throw new Error('系统的凭据加密服务不可用。')
-    const secret = supplied ? safeStorage.encryptString(supplied).toString('base64') : current.secret
+    if (supplied && !await safeStorage.isAsyncEncryptionAvailable()) throw new Error('系统的凭据加密服务不可用。')
+    const secret = supplied ? (await safeStorage.encryptStringAsync(supplied)).toString('base64') : current.secret
+    if (syncBusy) throw new Error('请等待当前同步结束。')
     const { serverUrl, username, remoteFolder } = validated
     const sameFolder = sameAccount && current.remoteFolder === remoteFolder
     store.setSettings({ ...store.settings, dav: { serverUrl, username, remoteFolder, secret },
-      catalog: sameFolder ? store.settings.catalog : undefined, audio: sameFolder ? store.settings.audio : undefined })
+      catalog: sameFolder ? store.settings.catalog : undefined, audio: sameFolder ? store.settings.audio : undefined,
+      observedAudioPacks: sameFolder ? store.settings.observedAudioPacks : undefined })
   })
   handle('sync', async (track: 'library' | 'audio') => {
     if (syncBusy) throw new Error('同步正在运行。')
@@ -182,7 +184,8 @@ function register(store: DesktopStore, audio: AudioPack) {
     if (!secret) throw new Error('请先在设置中保存 WebDAV 配置。')
     syncBusy = true
     try {
-      const dav = new WebDav({ ...config, password: safeStorage.decryptString(Buffer.from(secret, 'base64')) })
+      const { result: password } = await safeStorage.decryptStringAsync(Buffer.from(secret, 'base64'))
+      const dav = new WebDav({ ...config, password })
       return track === 'library' ? await syncLibrary(store, dav) : await syncAudio(store, audio, dav)
     } finally {
       syncBusy = false

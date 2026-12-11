@@ -97,8 +97,10 @@ export function Overview({ snapshot, open, start, spell, importFiles }: {
   let streak = 0
   for (let day = activity[today] ? today : today - 1; activity[day] > 0; day--) streak++
   const learned = library.newStudyDay === today ? library.newCardsStudied : 0
-  const due = reviewCount(library.cards) + library.cards.filter((card) => card.spellReview && card.spellReview.due <= Date.now() &&
-    library.decks.some((deck) => deck.id === card.deck && deck.spell)).length
+  const spellDecks = new Set(library.decks.filter((deck) => deck.spell).map((deck) => deck.id))
+  const now = Date.now()
+  const due = reviewCount(library.cards, now) + library.cards.filter((card) => card.spellReview && card.spellReview.due <= now &&
+    spellDecks.has(card.deck)).length
   const stats = [
     ['今日新学', settings.dailyLimit ? `${learned} / ${settings.dailyLimit}` : String(learned), settings.dailyLimit ? `距目标 ${Math.max(0, settings.dailyLimit - learned)} 张` : '每日新卡不限'],
     ['待复习（含到期默写）', String(due), `重学 ${library.cards.filter((c) => c.relearn).length} 张`],
@@ -149,8 +151,11 @@ export function WordViews({ view, snapshot, speak, review, practice }: {
   const q = query.trim().toLowerCase()
   const cards = (view === 'today' ? segment === 'learned' ? learned : reviewed : view === 'starred' ? library.cards.filter((c) => c.star) : library.cards)
     .filter((c) => !q || `${c.front}\n${c.back}\n${deckNames.get(c.deck) ?? ''}`.toLowerCase().includes(q))
-  const virtual = useVirtualizer({ count: Math.ceil(cards.length / 2), getScrollElement: () => scroll, estimateSize: () => 82, overscan: 5 })
-  const title = view === 'today' ? '今日已学 · 墨点打卡' : view === 'starred' ? '收藏夹' : '全部卡片'
+  const virtual = useVirtualizer({
+    count: view === 'all' ? cards.length : 0, getScrollElement: () => scroll, estimateSize: () => 54, overscan: 7,
+    getItemKey: (i) => cards[i].id,
+  })
+  const title = view === 'today' ? '今日已学 · 墨点打卡' : view === 'starred' ? '收藏夹' : '全部卡片与全局检索'
   function word(card: Card) {
     return <article className="word-card" key={card.id}>
       <button className="word-card-main text-button" onClick={() => review(card.id)}>
@@ -159,7 +164,7 @@ export function WordViews({ view, snapshot, speak, review, practice }: {
       <IconButton icon="speaker" label="朗读" small onClick={() => speak(card)} />
     </article>
   }
-  return <section className="view-scroll word-view" ref={setScroll}>
+  return <section className={`view-scroll word-view ${view === 'all' ? 'all-view' : ''}`}>
     <Header title={title} sub={`共 ${cards.length} 张卡片`}>
       {view === 'starred' && <button className="btn solid" disabled={!cards.length} onClick={practice}>开始收藏练习</button>}
       {view !== 'today' && <input className="ink-input view-filter" aria-label="筛选卡片" placeholder="筛选词面或释义…" value={query} onChange={(e) => setQuery(e.target.value)} />}
@@ -170,10 +175,20 @@ export function WordViews({ view, snapshot, speak, review, practice }: {
         <button onClick={() => setSegment('reviewed')} className={`pill ${segment === 'reviewed' ? 'solid' : ''}`}>复习 ({reviewed.length})</button></div>
     </>}
     {cards.length === 0 && <p className="view-sub">当前没有卡片。</p>}
-    {view === 'all' && cards.length > 100 ? <div className="virtual-list" style={{ height: virtual.getTotalSize() }}>
-      {virtual.getVirtualItems().map((item) => <div className="word-grid virtual-row" key={item.key} style={{ transform: `translateY(${item.start}px)` }}>
-        {cards.slice(item.index * 2, item.index * 2 + 2).map(word)}
-      </div>)}
+    {view === 'all' ? <div className="card-table-wrap all-table" ref={setScroll}>
+      <div className="card-row card-row-head"><span>词面</span><span>所属牌组</span><span>释义</span><span>状态</span><span>发音</span></div>
+      <div className="virtual-list" style={{ height: virtual.getTotalSize() }}>
+        {virtual.getVirtualItems().map((item) => {
+          const card = cards[item.index]
+          return <div key={card.id} className="card-row virtual-row" style={{ transform: `translateY(${item.start}px)` }}
+            data-index={item.index} ref={virtual.measureElement}>
+            <button className="row-word text-button" onClick={() => review(card.id)}>{firstLine(card.front)}</button>
+            <span className="row-sub">{deckNames.get(card.deck)}</span><span className="row-sub" title={card.back}>{firstLine(card.back)}</span>
+            <span className="row-status">{!card.reps ? '新卡' : card.relearn ? '重学' : card.due <= Date.now() ? '到期' : '已学'}</span>
+            <IconButton icon="speaker" label="朗读" small onClick={() => speak(card)} />
+          </div>
+        })}
+      </div>
     </div> : <div className="word-grid">{cards.map(word)}</div>}
   </section>
 }

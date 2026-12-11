@@ -597,7 +597,8 @@
   .study-card-body .dict-word-row { gap: 12px; }
   .spell-input { margin-top: 16px; font-size: calc(19px * var(--scale)); }
   .word-card .word-card-front { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-  .word-grid.virtual-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .all-view .all-table { flex: 1 1 auto; }
+  .all-table .card-row { grid-template-columns: minmax(0, 150px) minmax(0, 155px) minmax(0, 1fr) 66px 32px; }
   .view-filter { width: 220px; }
   .modal-box { color: var(--ink); width: min(480px, calc(100vw - 64px)); max-height: calc(100vh - 64px); overflow: auto; }
   .modal-box.wide { width: min(580px, calc(100vw - 64px)); }

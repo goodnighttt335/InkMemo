@@ -25,6 +25,7 @@ type Preferences = Omit<PublicSettings, 'dav'> & {
   dav: Omit<DavConfig, 'password'> & { secret: string };
   catalog?: { etag: string; hash: string };
   audio?: { etag: string; hash: string };
+  observedAudioPacks?: Record<string, string[]>;
 }
 const defaults = (): Preferences => ({
   pureWhite: false, fontScale: 1, shuffle: true, autoPronounce: true, dailyLimit: 20, dailyLimits: {}, activity: {},
