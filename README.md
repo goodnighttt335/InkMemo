@@ -5,7 +5,7 @@
   <h1>墨记 · InkMemo</h1>
 
   <p>
-    <strong>原生为墨水屏而生、兼顾桌面端的高对比轻量化背词与默写本</strong>
+    <strong>面向墨水屏、桌面与 iPhone 的高对比轻量背词与默写本</strong>
   </p>
 
   <p>
@@ -26,10 +26,10 @@
 
 ## 为什么做「墨记」？
 
-**墨记（InkMemo）** 是一套 **本地优先（Local-First）、零动画残影、无任何第三方追踪** 的跨端背词与默写系统。最初为 **阅星瞳 S4（4.3 寸 Android 墨水屏）** 量身打造，并通过 **Kotlin Multiplatform（KMP）** 共享内核延伸至 Windows / macOS 桌面端：
+**墨记（InkMemo）** 是一套 **本地优先（Local-First）、零动画残影、无任何第三方追踪** 的跨端背词与默写系统。最初为 **阅星瞳 S4（4.3 寸 Android 墨水屏）** 量身打造，并通过 **Kotlin Multiplatform（KMP）** 共享内核扩展至 Windows、macOS 和 iOS。
 
 - **Style B × Style A 纯黑白高对比设计**：以圆角打孔索引卡为骨架（Style B），词卡正文与回顾弹窗采用纸质辞典排版（Style A：`2.5dp` 纯黑左竖线例句、衬线大字、右上角纯矢量图标）。禁用滑动转场、淡入淡出、水波纹与低对比浅灰细线，点击统一瞬时反色。
-- **KMP 单一事实来源内核**：FSRS-6 记忆调度、分桶学习顺序、双轨默写状态机、词库解析与冲突合并全部集中在 [`shared/`](shared/)，Android（JVM）与 Electron 桌面端（Kotlin/JS）共享同一份核心逻辑，彻底杜绝双端算法漂移。
+- **KMP 单一事实来源内核**集中维护 FSRS-6 调度、分桶学习顺序、双轨默写、词库解析与冲突合并，源代码位于 [`shared/`](shared/)，供 Android、Electron 和 SwiftUI 共用。
 - **数据完全归你所有**：无账号体系、无服务器绑架，全部词库（`library.json`）与离线发音（`word-audio.zip`）保存在本地，支持随时导出完整备份或通过自有 **坚果云 WebDAV** 增量同步。
 
 ---
@@ -59,6 +59,12 @@
 | `Z` | 撤销上次评分 | `E` | 打开弹窗编辑当前词卡 |
 | `Ctrl / ⌘ + K` | 全局搜索词条或牌组 | `Esc` | 关闭弹窗 / 返回词库 |
 
+### 4. iOS 端（[`iosApp/`](iosApp/)）
+
+- 原生 SwiftUI 词库、今日、收藏与设置，采用 01 号打孔索引卡、卡底评分栏、日英双模式默写与 12 周黑白打卡。
+- 支持 iOS 16.0 及以上。可从「文件」或 AirDrop 导入 Anki 兼容旧版牌组、TXT、CSV 与墨记备份，也可分享完整备份和牌组文件。
+- 本地录音优先，缺失时使用系统日语或英语语音。坚果云 WebDAV 支持词库与进度、离线音频分别同步。
+
 ---
 
 ## 安装与下载
@@ -68,6 +74,7 @@
 - **Android（阅星瞳 S4 等墨水屏设备）**：下载 `InkMemo-*-android.apk` 直接安装。
 - **Windows**：下载 `InkMemo-*-win-x64-portable.exe`（免安装便携版）或 `InkMemo-*-win-x64-setup.exe`（安装版）。
 - **macOS（Apple Silicon）**：下载 `InkMemo-*-arm64.dmg` 拖入「应用程序」。
+- **iOS 16.0+** 下载 `InkMemo-*-ios-unsigned.ipa`，使用 SideStore 自签安装。分支验证产物可在 [Actions](https://github.com/goodnighttt335/InkMemo/actions/workflows/release.yml) 对应运行的 `ios-unsigned-ipa` 中下载。
 
 ---
 
@@ -98,10 +105,12 @@ InkMemo/
 ├── shared/          # Kotlin Multiplatform 共享内核（FSRS-6、学习队列、默写、解析、同步合并）
 │   ├── commonMain/  # 100% 平台无关核心逻辑
 │   ├── jvmMain/     # Android / JVM 平台实现（UUID、SHA-256、Gzip、ZIP）
-│   └── jsMain/      # Node.js / Electron 平台实现与 @JsExport 门面
+│   ├── jsMain/      # Node.js / Electron 平台实现与 @JsExport 门面
+│   └── iosMain/     # Apple 平台原语、ZIP 容器与 Swift 调用门面
 ├── androidApp/      # Android 原生端（Jetpack Compose · 阅星瞳 S4 适配）
 ├── desktopApp/      # 桌面端（Electron + React 18 + TypeScript + Vite）
-├── prototype/       # 交互原型先行的 HTML 归档（index.html / desktop.html / mockup.html）
+├── iosApp/          # iOS 原生端（SwiftUI + XcodeGen）
+├── prototype/       # 交互原型归档（index.html / desktop.html / apple.html）
 ├── specs/           # 平铺领域规范文档（架构、调度、同步存储、UI、版本控制）
 └── docs/            # 产品展示图等文档资源
 ```
@@ -137,13 +146,28 @@ npm run dist:portable
 npm run dist:installer
 ```
 
+### iOS 端（macOS、Xcode 与 Java 21）
+
+```bash
+./gradlew :shared:assembleInkMemoCoreReleaseXCFramework
+brew install xcodegen
+cd iosApp
+xcodegen generate
+xcodebuild -project InkMemo.xcodeproj -scheme InkMemo -configuration Release \
+  -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+  CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=''
+```
+
+选择 iOS 模拟器可在 Xcode 调试。设备版无签名 IPA 由 Release 工作流打包，`v*` 标签将产物挂入 Release。
+
 ---
 
 ## 路线图（Roadmap）
 
 - [x] **一期**：KMP 共享内核搭建、Style B×A 墨水屏 UI、离线朗读与 `.apkg` 导入、坚果云 WebDAV 增量同步
 - [x] **二期**：Electron 桌面端（词库工坊、键盘刷词、双模式默写、黑白打卡热力图、音频清理）与双端真机同步闭环
-- [ ] **三期扩展**：S4 端补齐打卡热力图与废弃音频清理、卡片配图二值化/抖动渲染、macOS DMG 云端打包、iOS SwiftUI 客户端
+- [x] **三期 iOS**：SwiftUI 客户端、静态共享内核与 Actions 无签名 IPA 构建
+- [ ] **后续扩展**：S4 端补齐打卡热力图与废弃音频清理、卡片配图二值化/抖动渲染、macOS DMG 启动验证
 
 ---
 

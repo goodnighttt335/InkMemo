@@ -10,16 +10,14 @@
 
 核心业务逻辑（FSRS-6、学习顺序队列、双轨默写状态机、词库解析、同步编解码与合并）MUST 集中维护在 `shared/` 模块，作为唯一事实来源，不在各端 UI 层重复实现调度或合并算法。
 
-- 当前状态：已搭建 KMP 工程骨架（`shared` + `androidApp`），并将原 `Cards` 的 14 个核心 Kotlin 文件抽离为纯 `commonMain` 代码（通过 `Platform.kt` / `Platform.jvm.kt` 提供 `expect/actual` 平台能力）；`shared:jvmTest` 与 `androidApp:assembleDebug` 已跑通。
-- `shared` 同时支持 JVM 和 Kotlin/JS Node.js。桌面端通过 `InkMemoJsBridge` 的 JSON 门面调用共享逻辑，`jsNodeProductionLibraryDistribution` 生成 CommonJS 和 TypeScript 声明。
-- 后续构建阶段（规划中）：
-  - **三期移动端（iOS）**：`shared` 编译为 `XCFramework`，外层使用原生 SwiftUI 界面（通过 GitHub Actions 云端打包）。
+- `shared` 支持 JVM、Kotlin/JS Node.js 与 iOS（`iosArm64`、`iosSimulatorArm64`）。桌面通过 `InkMemoJsBridge` 调用共享逻辑，`jsNodeProductionLibraryDistribution` 生成 CommonJS 和 TypeScript 声明。
+- iOS 通过静态 `InkMemoCore.xcframework` 的 `IosBridge` 调用共享 JSON 门面。iOS 平台原语使用 Foundation、CoreCrypto 和 zlib，ZIP 容器由 Kotlin 实现。
 
 ### Requirement: 各端原生外壳职责划分
 
 - **Android 墨水屏端（S4 主力，一期重点）**：使用原生 Kotlin + Jetpack Compose，负责墨水屏零动画渲染、EPD 刷屏策略（后续可扩展厂商 SDK）、物理按键映射、本地录音播放与离线 TTS。
 - **桌面端（`desktopApp/`）**：Electron 主进程调用 KMP Node.js 包，负责本地文件、Anki 数据库、音频和 WebDAV。TypeScript 预加载脚本只暴露指定的 IPC 方法，React 18 界面通过该桥访问数据。Windows 提供 x64 便携和安装目标，macOS 预留 DMG 目标。
-- **iOS 端（规划中）**：共享 `shared` 编译出的 `XCFramework` 内核，外层使用原生 SwiftUI 保持 iOS 手感。
+- **iOS 端（`iosApp/`）** 使用 SwiftUI，支持 iOS 16.0 及以上。`Documents/` 原子写入词库、音频与设置，WebDAV 应用密码存入 Keychain。原生外壳负责 Files/AirDrop、SQLite3 Anki 导入、离线录音与系统 TTS。同步通过 URLSession 发送带版本条件的请求，词库冲突合并仍由共享内核处理。
 
 ### Requirement: 包名与目录边界
 
@@ -31,3 +29,9 @@
 - Kotlin/JS 复用 PATH 中的 Node.js 和 npm。Windows 本仓库可临时设置 `$env:JAVA_HOME = "D:\Program Files\Android\Android Studio\jbr"`。
 - 在 `desktopApp/` 执行 `npm ci` 和 `npm exec install-electron`，再执行 `npm start`。本地检查使用 `npm test`、`npm run build`、`npm run test:electron`。Electron 测试以独立临时词库和模拟 WebDAV 响应覆盖导入、编辑、评分、撤销、默写、同步、导出。
 - Windows 便携版用 `npm run dist:portable` 构建，安装版用 `npm run dist:installer`，产物位于 `desktopApp/release/`。便携版同目录的 `InkMemoData/` 存放数据。
+
+### Requirement: iOS 构建与无签名分发
+
+- 在 macOS 使用 Java 21 执行 `./gradlew :shared:assembleInkMemoCoreReleaseXCFramework`。`iosApp/project.yml` 由 XcodeGen 生成工程，Debug 与 Release 共用生成的 Release XCFramework，Xcode 工程文件由本机生成。
+- Release 工作流使用 `macos-latest` 构建设备版 `InkMemo.app`，按 `Payload/InkMemo.app` 打包为 `InkMemo-<版本>-ios-unsigned.ipa`。手动触发可下载 Actions 产物，`v*` 标签触发时同时挂入 GitHub Release。IPA 供 SideStore 自签安装。
+- `feat/ios-scaffold` 的推送验证可使用 `macos-26-intel` 分担 Apple Silicon 运行器队列，构建目标仍为 iPhone ARM64。首次成功打包已核验 IPA 的最低系统版本、ARM64 可执行文件与无签名状态。[构建记录](https://github.com/goodnighttt335/InkMemo/actions/runs/48763557900)
