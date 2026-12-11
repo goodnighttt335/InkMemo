@@ -9,6 +9,7 @@
     "build:core": "node scripts/build-core.cjs",
     "build": "npm run build:core && tsc -p tsconfig.json && vite build",
     "test": "npm run build:core && vitest run",
+    "test:electron": "electron scripts/smoke.cjs",
     "start": "npm run build && electron .",
     "dist:portable": "npm run build && electron-builder --win portable",
     "dist:installer": "npm run build && electron-builder --win nsis"

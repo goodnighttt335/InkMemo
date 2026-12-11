@@ -1,0 +1,32 @@
+appId: com.liangye.inkmemo.desktop
+productName: InkMemo
+directories:
+  output: release
+  buildResources: assets
+files:
+  - dist/main/**/*
+  - dist/core/**/*.js
+  - dist/renderer/**/*
+  - assets/icon.png
+  - package.json
+asar: true
+asarUnpack:
+  - node_modules/sql.js/dist/*.wasm
+win:
+  icon: assets/icon.ico
+  target:
+    - target: portable
+      arch: [x64]
+    - target: nsis
+      arch: [x64]
+portable:
+  artifactName: InkMemo-${version}-win-${arch}-portable.${ext}
+nsis:
+  artifactName: InkMemo-${version}-win-${arch}-setup.${ext}
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+mac:
+  icon: assets/icon.png
+  target: [dmg]
+  category: public.app-category.education
