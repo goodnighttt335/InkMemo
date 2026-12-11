@@ -62,24 +62,31 @@ struct WordRow: View {
     let detail: String
 
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 8) {
             Button {
                 nav.modal = .review(card.id)
             } label: {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(store.plain(card.front)).inkFont(18, .heavy, .serif).lineLimit(2)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(store.plain(card.front)).inkFont(16, .black, .serif).lineLimit(2)
                     if !detail.isEmpty {
-                        Text(detail).inkFont(12, .medium).foregroundStyle(Ink.muted).lineLimit(2)
+                        Text(detail).inkFont(11.5, .medium).foregroundStyle(Ink.sub).lineLimit(2)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.vertical, 3)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            CardTools(card: card)
+            HStack(spacing: 5) {
+                IconButton(icon: .speaker, label: "朗读", small: true) { store.play(card) }
+                IconButton(icon: card.star ? .starFilled : .star, label: card.star ? "取消收藏" : "收藏", small: true) {
+                    store.perform {
+                        try store.edit("star", ["id": card.id])
+                        store.triggerHaptic()
+                    }
+                }
+            }
         }
-        .inkPadding()
+        .padding(.horizontal, 11).padding(.vertical, 10)
         .inkCard(radius: 11)
     }
 }

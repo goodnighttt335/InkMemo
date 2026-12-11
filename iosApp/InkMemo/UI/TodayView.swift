@@ -19,15 +19,15 @@ struct TodayView: View {
                     .overlay(Capsule().strokeBorder(.black, lineWidth: 1.5))
             }
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 10) {
+                LazyVStack(alignment: .leading, spacing: 9) {
                     HeatmapView(today: today, days: activity.mapValues(\.count), streak: store.streak(through: today, activity: activity))
-                    Text("新学 \(learned) · 复习 \(max(0, ids.count - learned))").inkFont(12, .semibold)
-                    if ids.isEmpty { Text("完成一次学习后，词卡会出现在这里。").inkFont(14) }
+                    Text("新学 \(learned) · 复习 \(max(0, ids.count - learned))").inkFont(11.5, .bold).foregroundStyle(Ink.muted)
+                    if ids.isEmpty { Text("完成一次学习后，词卡会出现在这里。").inkFont(13) }
                     ForEach(store.library.cards.filter { ids.contains($0.id) }) { card in
                         WordRow(card: card, detail: store.description(card)?.meaning ?? "")
                     }
                 }
-                .inkPadding()
+                .padding(.horizontal, 13).padding(.vertical, 8)
             }
         }
     }
@@ -38,48 +38,53 @@ private struct HeatmapView: View {
     let days: [Int: Int]
     let streak: Int
 
-    private var monday: Int { today - ((today + 3) % 7 + 7) % 7 }
-    private let columns = Array(repeating: GridItem(.flexible(minimum: 4), spacing: 5), count: 12)
+    private let columns = Array(repeating: GridItem(.flexible(minimum: 4), spacing: 3), count: 21)
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 6) {
             HStack {
-                BindingLabel(title: "近 12 周打卡")
-                Text("连续 \(streak) 天").inkFont(11, .bold).fixedSize()
-            }
-            InkRule(dashed: true)
-            HStack(alignment: .top, spacing: 6) {
-                VStack(spacing: 4) {
-                    ForEach(Array(["一", "二", "三", "四", "五", "六", "日"].enumerated()), id: \.offset) { _, label in
-                        Text(label).inkFont(10, .bold).frame(height: 13)
-                    }
-                }
-                LazyVGrid(columns: columns, spacing: 4) {
-                    ForEach(0..<84) { index in
-                        let day = monday - 77 + index % 12 * 7 + index / 12
-                        let count = days[day] ?? 0
-                        let date = Date(timeIntervalSince1970: Double(day) * 86_400 + 43_200)
-                        Rectangle()
-                            .fill(count == 0 ? Ink.white : Ink.black.opacity(count < 5 ? 0.28 : count < 15 ? 0.62 : 1))
-                            .overlay(Rectangle().strokeBorder(.black, lineWidth: 1))
-                            .frame(height: 13)
-                            .opacity(day > today ? 0 : 1)
-                            .accessibilityHidden(day > today)
-                            .accessibilityLabel("\(date.formatted(.dateTime.month().day()))，\(count) 张")
-                    }
-                }
-            }
-            HStack {
+                Text("12 周黑白墨点热力图").inkFont(11, .heavy)
                 Spacer()
-                Text("少").inkFont(10, .bold)
-                ForEach([0.0, 0.28, 0.62, 1.0], id: \.self) { shade in
-                    Rectangle().fill(Ink.black.opacity(shade))
-                        .overlay(Rectangle().strokeBorder(.black, lineWidth: 1)).frame(width: 12, height: 12)
-                        .accessibilityHidden(true)
+                Text("连续 \(streak) 天").inkFont(11, .heavy).foregroundStyle(Ink.muted)
+            }
+            LazyVGrid(columns: columns, spacing: 3) {
+                ForEach(0..<84) { index in
+                    let day = today - 83 + index
+                    let count = days[day] ?? 0
+                    let date = Date(timeIntervalSince1970: Double(day) * 86_400 + 43_200)
+                    HeatmapCell(level: count == 0 ? 0 : count < 5 ? 1 : count < 15 ? 2 : 3)
+                        .aspectRatio(1, contentMode: .fit)
+                        .accessibilityLabel("\(date.formatted(.dateTime.month().day()))，\(count) 张")
                 }
-                Text("多").inkFont(10, .bold)
             }
         }
-        .inkPadding().inkCard(width: 2)
+        .padding(.horizontal, 11).padding(.vertical, 10)
+        .inkCard(radius: 12, width: 1.5)
+    }
+}
+
+private struct HeatmapCell: View {
+    let level: Int
+
+    var body: some View {
+        Canvas { context, size in
+            let rect = CGRect(origin: .zero, size: size)
+            let shape = RoundedRectangle(cornerRadius: 2).path(in: rect)
+            context.fill(shape, with: .color(level == 3 ? Ink.black : Ink.white))
+            if level == 1 || level == 2 {
+                let step: CGFloat = level == 1 ? 4.5 : 3
+                var hatch = Path()
+                var x: CGFloat = -size.height
+                while x < size.width + size.height {
+                    hatch.move(to: CGPoint(x: x, y: size.height))
+                    hatch.addLine(to: CGPoint(x: x + size.height, y: 0))
+                    x += step
+                }
+                context.clipToLayer { _ in }
+                context.stroke(hatch, with: .color(Ink.black), lineWidth: level == 1 ? 1 : 1.5)
+            }
+            context.stroke(shape, with: .color(Ink.black), lineWidth: 1)
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 2))
     }
 }

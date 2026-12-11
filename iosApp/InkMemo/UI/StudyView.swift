@@ -45,40 +45,48 @@ struct StudyView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            PageHeader(title: request.title, back: nav.exitStudy) {
-                if state?.canUndo == true { Chip(title: "撤销") { act("undo") } }
-                if let card = state?.card {
-                    Menu {
-                        Button("编辑词卡") { nav.modal = .edit(card.id, card.deck) }
-                        Button("新增词卡") { nav.modal = .edit(nil, card.deck) }
-                        Button("删除词卡", role: .destructive) {
-                            nav.modal = .confirm(Confirmation(title: "删除词卡", message: "删除「\(store.plain(card.front))」？") {
-                                try store.edit("deleteCards", ["ids": [card.id]])
-                            })
-                        }
-                    } label: {
-                        Image(systemName: "ellipsis").frame(width: 32, height: 32).inkCard(radius: 8)
+            HStack(spacing: 8) {
+                Button(action: nav.exitStudy) {
+                    HStack(spacing: 3) {
+                        Image(systemName: "chevron.left").font(.system(size: 13, weight: .heavy))
+                        Text("词库").inkFont(13, .heavy)
                     }
-                    .accessibilityLabel("词卡管理")
+                    .frame(minHeight: 32).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("返回")
+                Spacer(minLength: 4)
+                Text(request.title).inkFont(14, .black).lineLimit(1)
+                Spacer(minLength: 4)
+                if state?.canUndo == true {
+                    Chip(title: "撤销") { act("undo") }
+                }
+                if let state {
+                    let total = state.completed + state.remaining
+                    let current = state.card == nil ? state.completed : min(total, state.completed + 1)
+                    Text("\(current) / \(total)")
+                        .inkFont(11.5, .heavy)
+                        .padding(.horizontal, 10).padding(.vertical, 3)
+                        .background(Ink.white, in: Capsule())
+                        .overlay(Capsule().strokeBorder(Ink.black, lineWidth: 1.5))
                 }
             }
+            .padding(.horizontal, 13).padding(.top, 6).padding(.bottom, 6)
+            .frame(minHeight: 40)
+
             if let state {
-                HStack {
-                    Text(request.spelling ? "拼写自测" : state.free ? "自由练习" : "今日学习")
-                    Spacer()
-                    Text("已完成 \(state.completed) · 剩余 \(state.remaining)")
-                }.inkFont(12, .heavy).inkPadding()
                 if state.paused || state.card == nil {
                     summary(state)
                 } else if let card = state.card {
-                    ScrollView {
+                    Group {
                         if let spell = state.spell {
-                            spelling(state, card: card, spell: spell).inkPadding()
+                            spelling(state, card: card, spell: spell)
                         } else {
-                            recognition(state, card: card).inkPadding()
+                            recognition(state, card: card)
                         }
                     }
-                    .scrollDismissesKeyboard(.interactively)
+                    .padding(.horizontal, 13).padding(.bottom, 10)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             } else if failedToStart {
                 Spacer()
@@ -158,62 +166,92 @@ struct StudyView: View {
         if !keepFocus { inputFocus = false }
     }
 
+    private func cardMenu(_ card: Card) -> some View {
+        Menu {
+            Button("编辑词卡") { nav.modal = .edit(card.id, card.deck) }
+            Button("新增词卡") { nav.modal = .edit(nil, card.deck) }
+            Button("删除词卡", role: .destructive) {
+                nav.modal = .confirm(Confirmation(title: "删除词卡", message: "删除「\(store.plain(card.front))」？") {
+                    try store.edit("deleteCards", ["ids": [card.id]])
+                })
+            }
+        } label: {
+            Image(systemName: "ellipsis").font(.system(size: 13, weight: .bold))
+                .frame(width: 24, height: 20).contentShape(Rectangle())
+        }
+        .accessibilityLabel("词卡管理")
+    }
+
     private func recognition(_ state: StudyState, card: Card) -> some View {
         VStack(spacing: 0) {
-            BindingLabel(title: state.free ? "自由练习 · 认词" : "认词").inkPadding()
-            InkRule(dashed: true)
-            VStack(alignment: .leading, spacing: 12) {
-                HStack(alignment: .top, spacing: 6) {
-                    Text(store.plain(card.front)).inkFont(34, .heavy, .serif)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Spacer()
-                    CardTools(card: card)
-                }
-                if state.revealed {
-                    InkRule(width: 2)
-                    DictionaryBody(card: card).id(card.id)
-                } else {
-                    Button {
-                        act("reveal")
-                    } label: {
-                        Text("轻触卡片显示答案").inkFont(12, .medium).foregroundStyle(Ink.muted)
-                            .frame(maxWidth: .infinity, minHeight: 118, alignment: .bottom)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                }
+            HStack(spacing: 6) {
+                Hole()
+                Text("\(state.free ? "自由练习" : "复习") · 剩 \(state.remaining)").inkFont(11.5, .heavy)
+                Spacer()
+                cardMenu(card)
             }
-            .frame(minHeight: state.revealed ? 170 : 205, alignment: .topLeading)
-            .inkPadding()
+            .padding(.horizontal, 12).padding(.vertical, 7)
+            InkRule(dashed: true, width: 1.5)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack(alignment: .top, spacing: 10) {
+                        Text(store.plain(card.front)).inkFont(28, .black, .serif)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer()
+                        HStack(spacing: 5) {
+                            CardTools(card: card)
+                        }
+                    }
+                    .padding(.bottom, state.revealed ? 10 : 0)
+                    if state.revealed {
+                        InkRule(width: 1.5)
+                        DictionaryBody(card: card).id(card.id)
+                    } else {
+                        Button {
+                            act("reveal")
+                        } label: {
+                            Text("轻触卡片显示答案").inkFont(12, .medium).foregroundStyle(Ink.muted)
+                                .frame(maxWidth: .infinity, minHeight: 140, alignment: .bottom)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(14)
+                .frame(maxWidth: .infinity, alignment: .topLeading)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             InkRule(width: 2)
             if state.revealed {
                 HStack(spacing: 0) {
                     ForEach(0..<4) { index in
-                        if index > 0 { Rectangle().fill(.black).frame(width: 1.5, height: 56) }
-                        footer(solid: index == 2, action: {
+                        if index > 0 { Rectangle().fill(.black).frame(width: 1.5, height: 52) }
+                        footer(solid: false, action: {
                             act("rate", ["AGAIN", "HARD", "GOOD", "EASY"][index])
                         }) {
                             VStack(spacing: 2) {
-                                Text(["重来", "困难", "记得", "很熟"][index]).inkFont(14, .black)
+                                Text(["重来", "困难", "记得", "很熟"][index]).inkFont(13, .heavy)
                                 if !state.free, state.intervals.indices.contains(index) {
-                                    Text(state.intervals[index]).inkFont(10, .bold, .monospaced)
+                                    Text(state.intervals[index]).inkFont(10.5, .bold).foregroundStyle(Ink.muted)
                                 }
                             }
                         }
                     }
                 }
             } else {
-                footer(solid: true, action: { act("reveal") }) { Text("显示答案").inkFont(15, .black) }
+                footer(solid: true, action: { act("reveal") }) { Text("显示答案").inkFont(14.5, .heavy) }
             }
         }
-        .inkCard(width: 2)
+        .inkCard(radius: 14, width: 2)
     }
 
     private func spelling(_ state: StudyState, card: Card, spell: StudyState.Spell) -> some View {
         VStack(spacing: 0) {
             HStack(spacing: 5) {
-                BindingLabel(title: spell.isJapanese ? "默写 · 日语" : "默写 · 英语")
-                CardTools(card: card)
+                Hole()
+                Text(spell.isJapanese ? "默写 · 日语" : "默写 · 英语").inkFont(11.5, .heavy)
+                Spacer()
+                IconButton(icon: .speaker, label: "朗读", small: true) { store.play(card) }
                 Chip(title: keyboardMode ? "改用拼块" : "改用键盘") {
                     if keyboardMode {
                         selected = tileSelection(for: text, in: spell.tiles)
@@ -225,44 +263,55 @@ struct StudyView: View {
                     keyboardMode.toggle()
                 }
                 .fixedSize()
-            }.inkPadding()
-            InkRule(dashed: true)
-            VStack(alignment: .leading, spacing: 12) {
-                Text(spell.isJapanese ? "拼出假名读音" : "拼出英文单词").inkFont(11, .heavy).foregroundStyle(Ink.muted)
-                Text(spell.meaning).inkFont(19, .bold, .serif).fixedSize(horizontal: false, vertical: true)
-                if keyboardMode {
-                    HStack(spacing: 6) {
-                        TextField(spell.isJapanese ? "输入假名读音" : "输入英文单词", text: $text)
-                            .inkFont(18, .semibold, .monospaced)
-                            .textInputAutocapitalization(.never).autocorrectionDisabled()
-                            .keyboardType(spell.isJapanese ? .default : .asciiCapable)
-                            .submitLabel(.done).focused($inputFocus)
-                            .onSubmit { act("check", text) }
-                            .inkField()
-                        IconButton(icon: .hideKeyboard, label: "收起键盘") { inputFocus = false }
+            }
+            .padding(.horizontal, 12).padding(.vertical, 7)
+            InkRule(dashed: true, width: 1.5)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(spell.isJapanese ? "拼出假名读音" : "拼出英文单词").inkFont(10.5, .black).foregroundStyle(Ink.muted)
+                        Text(spell.meaning).inkFont(15.5, .bold, .serif).fixedSize(horizontal: false, vertical: true)
                     }
-                } else {
-                    tileGrid(spell)
+                    .padding(.leading, 10)
+                    .overlay(alignment: .leading) { Rectangle().fill(.black).frame(width: 2.5) }
+                    if keyboardMode {
+                        HStack(spacing: 6) {
+                            TextField(spell.isJapanese ? "输入假名读音" : "输入英文单词", text: $text)
+                                .inkFont(18, .semibold, .monospaced)
+                                .textInputAutocapitalization(.never).autocorrectionDisabled()
+                                .keyboardType(spell.isJapanese ? .default : .asciiCapable)
+                                .submitLabel(.done).focused($inputFocus)
+                                .onSubmit { act("check", text) }
+                                .inkField()
+                            IconButton(icon: .hideKeyboard, label: "收起键盘") { inputFocus = false }
+                        }
+                    } else {
+                        tileGrid(spell)
+                    }
+                    if let notice = state.notice, state.correcting {
+                        Text(notice).inkFont(14, .heavy).inkPadding()
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .overlay(Rectangle().strokeBorder(.black, lineWidth: 2))
+                            .accessibilityAddTraits(.updatesFrequently)
+                    }
                 }
-                if let notice = state.notice, state.correcting {
-                    Text(notice).inkFont(14, .heavy).inkPadding()
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .overlay(Rectangle().strokeBorder(.black, lineWidth: 2))
-                        .accessibilityAddTraits(.updatesFrequently)
-                }
-            }.inkPadding()
+                .padding(14)
+                .frame(maxWidth: .infinity, alignment: .topLeading)
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             InkRule(width: 2)
             HStack(spacing: 0) {
                 footer(action: { act("hint") }) {
-                    Text(state.correcting ? "再看答案" : "不会，看答案").inkFont(13, .heavy)
+                    Text(state.correcting ? "再看答案" : "不会，看答案").inkFont(13.5, .heavy)
                 }
-                Rectangle().fill(.black).frame(width: 1.5, height: 56)
+                Rectangle().fill(.black).frame(width: 1.5, height: 50)
                 footer(solid: true, action: { act("check", keyboardMode || !editedTiles ? text : answer(spell.tiles)) }) {
-                    Text("检查").inkFont(15, .black)
+                    Text("检查").inkFont(13.5, .heavy)
                 }
             }
         }
-        .inkCard(width: 2)
+        .inkCard(radius: 14, width: 2)
     }
 
     private func tileGrid(_ spell: StudyState.Spell) -> some View {

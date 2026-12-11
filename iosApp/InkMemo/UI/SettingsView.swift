@@ -8,43 +8,57 @@ struct SettingsView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            PageHeader(title: "设置") { EmptyView() }
+            PageHeader(title: "设置") {
+                Text("iOS SwiftUI")
+                    .inkFont(11.5, .heavy)
+                    .padding(.horizontal, 10).padding(.vertical, 3)
+                    .background(Ink.white, in: Capsule())
+                    .overlay(Capsule().strokeBorder(Ink.black, lineWidth: 1.5))
+            }
             ScrollView {
-                VStack(spacing: 12) {
-                    SettingsGroup(title: "显示设置") {
-                        SettingRow(title: "纯白高对比底色", value: store.settings.white == true ? "纯白" : "纸感") {
+                VStack(spacing: 10) {
+                    SettingsGroup {
+                        SettingRow(title: "纯白高对比底色", value: store.settings.white == true ? "纯白" : "纸感", pill: true, solid: store.settings.white == true) {
                             store.updateSettings { $0.white = $0.white != true }
                         }
-                        SettingRow(title: "克制微动效", value: store.settings.motion == false ? "已关闭" : "已开启") {
+                        InkRule(dashed: true, width: 1.5)
+                        SettingRow(title: "克制微动效", value: store.settings.motion == false ? "已关闭" : "已开启", pill: true, solid: store.settings.motion != false) {
                             store.updateSettings { $0.motion = $0.motion == false }
                         }
-                        SettingRow(title: "触感反馈", value: store.settings.haptics == false ? "已关闭" : "已开启") {
+                        InkRule(dashed: true, width: 1.5)
+                        SettingRow(title: "触感反馈", value: store.settings.haptics == false ? "已关闭" : "已开启", pill: true, solid: store.settings.haptics != false) {
                             store.updateSettings { $0.haptics = $0.haptics == false }
                         }
-                        SettingRow(title: "字号大小", value: fontName) { nav.modal = .font }
+                        InkRule(dashed: true, width: 1.5)
+                        SettingRow(title: "字号大小", value: "\(fontName) →") { nav.modal = .font }
                     }
-                    SettingsGroup(title: "学习设置") {
-                        SettingRow(title: "默认每日新词目标", value: "\(store.settings.dailyLimit ?? 20) 张") { nav.modal = .goal(nil) }
-                        SettingRow(title: "桶内随机", value: store.settings.shuffle == false ? "已关闭" : "已开启") {
+                    SettingsGroup {
+                        SettingRow(title: "默认每日新词目标", value: "\(store.settings.dailyLimit ?? 20) 张 →") { nav.modal = .goal(nil) }
+                        InkRule(dashed: true, width: 1.5)
+                        SettingRow(title: "桶内随机", value: store.settings.shuffle == false ? "已关闭" : "已开启", pill: true, solid: store.settings.shuffle != false) {
                             store.updateSettings { $0.shuffle = $0.shuffle == false }
                         }
-                        SettingRow(title: "翻面／拼对后自动朗读", value: store.settings.autoSpeak == false ? "已关闭" : "已开启") {
+                        InkRule(dashed: true, width: 1.5)
+                        SettingRow(title: "翻面／拼对后自动朗读", value: store.settings.autoSpeak == false ? "已关闭" : "已开启", pill: true, solid: store.settings.autoSpeak != false) {
                             store.updateSettings { $0.autoSpeak = $0.autoSpeak == false }
                         }
                     }
-                    SettingsGroup(title: "同步与备份") {
-                        SettingRow(title: "坚果云 WebDAV 同步", value: store.settings.dav == nil ? "待配置" : "已配置") {
+                    SettingsGroup {
+                        SettingRow(title: "坚果云 WebDAV 同步", value: store.settings.dav == nil ? "待配置 →" : "已配置 →") {
                             nav.screen = .webdav
                         }
-                        SettingRow(title: "从「文件」导入", value: ".apkg / .zip") { nav.importing = true }
-                        SettingRow(title: "导出完整备份", value: "文件 / AirDrop") {
+                        InkRule(dashed: true, width: 1.5)
+                        SettingRow(title: "从「文件」导入", value: ".apkg / .zip →") { nav.importing = true }
+                        InkRule(dashed: true, width: 1.5)
+                        SettingRow(title: "导出完整备份", value: "文件 / AirDrop →") {
                             store.perform { nav.export = ExportFile(url: try ImportExportService.exportBackup(store)) }
                         }
-                        SettingRow(title: "清理废弃离线音频", value: "扫描") { scanAudio() }
+                        InkRule(dashed: true, width: 1.5)
+                        SettingRow(title: "清理废弃离线音频", value: "扫描 →") { scanAudio() }
                             .disabled(store.syncing || !store.canWriteLibrary)
                     }
                 }
-                .inkPadding()
+                .padding(.horizontal, 13).padding(.vertical, 8)
             }
         }
     }
@@ -73,33 +87,45 @@ struct SettingsView: View {
 }
 
 struct SettingsGroup<Content: View>: View {
-    let title: String
+    var title: String? = nil
     @ViewBuilder var content: Content
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            BindingLabel(title: title).inkPadding()
-            InkRule(dashed: true)
+            if let title {
+                BindingLabel(title: title).inkPadding()
+                InkRule(dashed: true, width: 1.5)
+            }
             content
         }
-        .inkCard()
+        .inkCard(radius: 12)
     }
 }
 
 struct SettingRow: View {
     let title: String
     let value: String
+    var pill = false
+    var solid = false
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             HStack {
-                Text(title).inkFont(14, .bold).multilineTextAlignment(.leading)
+                Text(title).inkFont(13, .bold).multilineTextAlignment(.leading)
                 Spacer()
-                Text(value).inkFont(12, .semibold).foregroundStyle(Ink.muted)
-                Image(systemName: "chevron.right").inkFont(10, .bold)
+                if pill {
+                    Text(value)
+                        .inkFont(11.5, .heavy)
+                        .foregroundStyle(solid ? Ink.white : Ink.black)
+                        .padding(.horizontal, 10).padding(.vertical, 3)
+                        .background(solid ? Ink.black : Ink.white, in: Capsule())
+                        .overlay(Capsule().strokeBorder(Ink.black, lineWidth: 1.5))
+                } else {
+                    Text(value).inkFont(12, .semibold).foregroundStyle(Ink.muted)
+                }
             }
-            .padding(.horizontal, 14).frame(minHeight: 46).contentShape(Rectangle())
+            .padding(.horizontal, 12).padding(.vertical, 11).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }

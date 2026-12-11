@@ -15,36 +15,30 @@ struct LibraryView: View {
         let streak = store.streak(through: today, activity: store.activity(through: today))
         VStack(spacing: 0) {
             PageHeader(title: "墨记") {
+                IconButton(icon: .search, label: "搜索词卡", small: true) { nav.screen = .search }
                 Chip(title: store.syncing ? "同步中" : "同步词库") {
                     if store.settings.dav == nil { nav.screen = .webdav }
                     else { Task { await SyncService.run(.both, store: store) } }
                 }
                 .disabled(store.syncing)
                 Menu {
+                    Button("开始全库学习") { nav.presentStudy(StudyRequest(title: "全部牌组")) }
+                        .disabled(store.library.cards.isEmpty)
                     Button("从「文件」导入") { nav.importing = true }
                     Button("新建牌组") { nav.modal = .name(NameRequest(title: "新建牌组", operation: "addDeck", choosesFolder: true)) }
                     Button("新建文件夹") { nav.modal = .name(NameRequest(title: "新建文件夹", operation: "addFolder", choosesFolder: true)) }
                 } label: {
-                    Image(systemName: "plus").font(.system(size: 16, weight: .bold))
-                        .frame(width: 32, height: 32).inkCard(radius: 8)
+                    Image(systemName: "plus").font(.system(size: 13, weight: .bold))
+                        .frame(width: 28, height: 28).inkCard(radius: 7)
                 }
                 .accessibilityLabel("新建或导入")
             }
             ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
-                    HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 9) {
+                    HStack(spacing: 7) {
                         KPI(number: learned, suffix: goal == 0 ? "" : "/\(goal)", label: "今日新学")
                         KPI(number: due, label: "待复习")
-                        KPI(number: streak, suffix: " 天", label: "连续打卡")
-                    }
-                    HStack(spacing: 6) {
-                        Chip(title: "搜索") { nav.screen = .search }
-                        Chip(title: "全部卡片") { nav.screen = .search }
-                        Chip(title: "收藏") { nav.screen = .starred }
-                        Spacer()
-                        Chip(title: "开始学习", solid: true) {
-                            nav.presentStudy(StudyRequest(title: "全部牌组"))
-                        }.disabled(store.library.cards.isEmpty)
+                        KPI(number: streak, suffix: "天", label: "连续打卡")
                     }
                     if store.library.decks.isEmpty && store.library.folders.isEmpty {
                         VStack(alignment: .leading, spacing: 8) {
@@ -53,11 +47,11 @@ struct LibraryView: View {
                             Button("从「文件」导入") { nav.importing = true }
                                 .buttonStyle(InkButtonStyle(solid: true))
                         }
-                        .frame(maxWidth: .infinity, alignment: .leading).inkPadding().inkCard()
+                        .frame(maxWidth: .infinity, alignment: .leading).inkPadding().inkCard(radius: 13)
                     }
                     FolderContents(parentID: nil, ancestors: [])
                 }
-                .inkPadding()
+                .padding(.horizontal, 13).padding(.vertical, 8)
             }
         }
     }
@@ -69,17 +63,17 @@ private struct KPI: View {
     let label: String
 
     var body: some View {
-        VStack(spacing: 2) {
-            Text(label).inkFont(11, .bold).lineLimit(1)
+        VStack(alignment: .leading, spacing: 1) {
+            Text(label).inkFont(10.5, .heavy).foregroundStyle(Ink.muted).lineLimit(1)
             HStack(alignment: .firstTextBaseline, spacing: 1) {
-                Text("\(number)").inkFont(24, .black, .monospaced)
-                if !suffix.isEmpty { Text(suffix).inkFont(11, .bold, .monospaced) }
+                Text("\(number)").inkFont(18, .black)
+                if !suffix.isEmpty { Text(suffix).inkFont(11, .bold) }
             }
-            .lineLimit(1).minimumScaleFactor(0.7)
+            .lineLimit(1).minimumScaleFactor(0.75)
         }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 8)
-        .inkCard(radius: 9)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 9).padding(.vertical, 8)
+        .inkCard(radius: 11)
         .accessibilityElement(children: .combine)
     }
 }
@@ -169,30 +163,38 @@ private struct DeckRow: View {
         let count = due + min(new, allowance)
         let goalText = goal == 0 ? "\(learned)" : "\(learned)/\(goal)"
         let action = beyondGoal && new > 0 ? "加学" : learned > 0 ? "继续" : "开始"
-        HStack(alignment: .top, spacing: 6) {
+        VStack(alignment: .leading, spacing: 7) {
+            HStack(spacing: 6) {
+                Button {
+                    nav.screen = .deck(deck.id)
+                } label: {
+                    HStack(spacing: 6) {
+                        Hole()
+                        Text(deck.name).inkFont(14.5, .black).lineLimit(1)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                if count > 0 {
+                    Chip(title: "\(action) \(count)", solid: due > 0) {
+                        nav.presentStudy(StudyRequest(title: deck.name, decks: [deck.id]))
+                    }.fixedSize()
+                } else {
+                    Chip(title: "详情") { nav.screen = .deck(deck.id) }.fixedSize()
+                }
+            }
+            InkRule(dashed: true, width: 1.5)
             Button {
                 nav.screen = .deck(deck.id)
             } label: {
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack(spacing: 7) {
-                        Hole()
-                        Text(deck.name).inkFont(16, .heavy)
-                    }
-                    Text("新学 \(goalText) · 复习 \(due)" + (deck.spell == true ? " · 默写已开" : ""))
-                        .inkFont(12, .semibold).foregroundStyle(Ink.muted)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+                Text("新学 \(goalText) · 复习 \(due)" + (deck.spell == true ? " · 默写已开" : ""))
+                    .inkFont(11.5, .medium).foregroundStyle(Ink.sub)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
             .buttonStyle(.plain)
-            if count > 0 {
-                Chip(title: "\(action) \(count)", solid: due > 0) {
-                    nav.presentStudy(StudyRequest(title: deck.name, decks: [deck.id]))
-                }.fixedSize()
-            } else {
-                Chip(title: "详情") { nav.screen = .deck(deck.id) }.fixedSize()
-            }
         }
-        .inkPadding().inkCard(width: due > 0 ? 2.5 : 1.5)
+        .padding(.horizontal, 12).padding(.vertical, 11)
+        .inkCard(radius: 13, width: due > 0 ? 2 : 1.5)
     }
 }
 

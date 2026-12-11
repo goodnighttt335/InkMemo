@@ -145,23 +145,19 @@ struct RootView: View {
     private func tabs(selected: Int) -> some View {
         let titles = ["词库", "今日", "收藏", "设置"]
         let screens: [Screen] = [.library, .today, .starred, .settings]
-        return VStack(spacing: 0) {
-            InkRule(width: 2)
-            HStack(spacing: 8) {
-                ForEach(titles.indices, id: \.self) { index in
-                    Button {
-                        store.triggerHaptic()
-                        nav.screen = screens[index]
-                    } label: {
-                        Text(titles[index]).frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(InkButtonStyle(solid: index == selected, radius: 100, compact: true, border: index == selected))
-                    .accessibilityAddTraits(index == selected ? .isSelected : [])
+        return HStack(spacing: 6) {
+            ForEach(titles.indices, id: \.self) { index in
+                Button {
+                    store.triggerHaptic()
+                    nav.screen = screens[index]
+                } label: {
+                    Text(titles[index]).frame(maxWidth: .infinity)
                 }
+                .buttonStyle(InkButtonStyle(solid: index == selected, radius: 10, compact: true, border: true))
+                .accessibilityAddTraits(index == selected ? .isSelected : [])
             }
-            .padding(.horizontal, 14).padding(.vertical, 7)
-            .background(Ink.white)
         }
+        .padding(.horizontal, 13).padding(.top, 4).padding(.bottom, 6)
     }
 }
 

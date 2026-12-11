@@ -6,6 +6,7 @@ enum Ink {
     static let paper = Color(red: 246 / 255, green: 245 / 255, blue: 240 / 255)
     static let white = Color.white
     static let black = Color.black
+    static let sub = Color(white: 0.133)
     static let muted = Color(white: 0.2)
 }
 
@@ -97,21 +98,40 @@ enum InkIcon: String {
     case add = "plus"
     case menu = "ellipsis"
     case close = "xmark"
+    case search = "magnifyingglass"
 }
 
 struct IconButton: View {
     let icon: InkIcon
     let label: String
+    var small = false
     let action: () -> Void
 
     var body: some View {
+        let size: CGFloat = small ? 28 : 32
         Button(action: action) {
             Image(systemName: icon.rawValue)
-                .font(.system(size: 16, weight: .semibold))
-                .frame(width: 18)
+                .font(.system(size: small ? 13 : 15, weight: .semibold))
+                .frame(width: size, height: size)
         }
-        .buttonStyle(InkButtonStyle(solid: icon == .starFilled, radius: 8, compact: true))
+        .buttonStyle(InkIconButtonStyle(solid: icon == .starFilled, size: size, radius: small ? 7 : 8))
         .accessibilityLabel(label)
+    }
+}
+
+private struct InkIconButtonStyle: ButtonStyle {
+    var solid = false
+    var size: CGFloat = 32
+    var radius: CGFloat = 8
+
+    func makeBody(configuration: Configuration) -> some View {
+        let inverted = solid != configuration.isPressed
+        configuration.label
+            .frame(width: size, height: size)
+            .foregroundStyle(inverted ? Ink.white : Ink.black)
+            .background(inverted ? Ink.black : Ink.white, in: RoundedRectangle(cornerRadius: radius))
+            .overlay(RoundedRectangle(cornerRadius: radius).strokeBorder(Ink.black, lineWidth: 1.5).allowsHitTesting(false))
+            .contentShape(Rectangle())
     }
 }
 
@@ -168,26 +188,26 @@ struct PageHeader<Trailing: View>: View {
     @ViewBuilder var trailing: Trailing
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 8) {
-                if let back {
-                    Button(action: back) {
-                        Image(systemName: "chevron.left").fontWeight(.bold)
-                            .frame(width: 34, height: 44).contentShape(Rectangle())
+        HStack(spacing: 7) {
+            if let back {
+                Button(action: back) {
+                    HStack(spacing: 3) {
+                        Image(systemName: "chevron.left").font(.system(size: 13, weight: .heavy))
+                        Text("返回").inkFont(13, .heavy)
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("返回")
-                } else {
-                    if title == "墨记" { IndexMark() }
-                    else { Hole() }
+                    .frame(minHeight: 32).contentShape(Rectangle())
                 }
-                Text(title).inkFont(18, .black).lineLimit(1).accessibilityAddTraits(.isHeader)
-                Spacer(minLength: 4)
-                trailing
+                .buttonStyle(.plain)
+                .accessibilityLabel("返回")
+            } else {
+                Hole()
             }
-            .padding(.horizontal, 14).frame(minHeight: 51)
-            InkRule(width: 2)
+            Text(title).inkFont(17, .black).lineLimit(1).accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 4)
+            trailing
         }
+        .padding(.horizontal, 13).padding(.top, 6).padding(.bottom, 4)
+        .frame(minHeight: 40)
     }
 }
 
