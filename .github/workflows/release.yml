@@ -1,0 +1,108 @@
+name: Release
+
+# 推送版本标签（例如 v0.1.0）或在 Actions 页面手动触发时，自动构建 Android APK、Windows 与 macOS 安装包；
+# 若为 v* 标签触发，则自动创建 GitHub Release 并挂载三端产物。
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Test and build Android APK
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon :shared:jvmTest :androidApp:testDebugUnitTest :androidApp:assembleDebug
+          cp androidApp/build/outputs/apk/debug/androidApp-debug.apk "InkMemo-${GITHUB_REF_NAME:-main}-android.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-apk
+          path: InkMemo-*-android.apk
+
+  desktop-win:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: desktopApp/package-lock.json
+
+      - name: Test and package Windows desktop
+        working-directory: desktopApp
+        run: |
+          npm ci
+          npm test
+          npm run build
+          npx electron-builder --win
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-win
+          path: desktopApp/release/*.exe
+
+  desktop-mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: desktopApp/package-lock.json
+
+      - name: Build and package macOS DMG
+        working-directory: desktopApp
+        run: |
+          npm ci
+          npm run build
+          npx electron-builder --mac
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-mac
+          path: desktopApp/release/*.dmg
+
+  release:
+    needs: [android, desktop-win, desktop-mac]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: artifacts/*

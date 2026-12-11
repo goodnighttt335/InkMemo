@@ -61,13 +61,26 @@
 
 ---
 
-## 词库导入与数据安全
+## 安装与下载
+
+前往本仓库的 [**Releases 页面**](https://github.com/goodnighttt335/InkMemo/releases) 下载对应平台安装包：
+
+- **Android（阅星瞳 S4 等墨水屏设备）**：下载 `InkMemo-*-android.apk` 直接安装。
+- **Windows**：下载 `InkMemo-*-win-x64-portable.exe`（免安装便携版）或 `InkMemo-*-win-x64-setup.exe`（安装版）。
+- **macOS**：下载 `InkMemo-*-mac.dmg` 拖入「应用程序」。
+
+---
+
+## 词库导入与开源词库推荐
 
 支持窗口拖拽或文件选择器导入以下格式（同牌组按正面词面增量合并，**保留已有学习进度**；合并离线音频包时**只增不减，绝不覆盖已有同键录音**）：
 
 - **Anki `.apkg`**：自动提取子牌组目录结构、词汇字段与内嵌 `.mp3` 发音。
 - **`.txt` / `.csv`**：纯文本支持 `词面 :: 释义` 或多行 `Q: / A:` 格式；CSV 默认第一列为正面、第二列为背面。
 - **`library.json` / `word-audio.zip`**：直接恢复或迁移墨记 / 旧版 `Cards` 完整备份。
+
+### 推荐开源词库
+- **日语核心 1.5k（含例句与离线发音）**：[**Kaishi 1.5k 官方 Releases**](https://github.com/donkuri/Kaishi/releases) — 遵循开源协议，下载 `.apkg` 后可直接拖入墨记桌面端或通过 S4 内置文件选择器一键导入。
 
 ---
 
