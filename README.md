@@ -67,7 +67,7 @@
 
 - **Android（阅星瞳 S4 等墨水屏设备）**：下载 `InkMemo-*-android.apk` 直接安装。
 - **Windows**：下载 `InkMemo-*-win-x64-portable.exe`（免安装便携版）或 `InkMemo-*-win-x64-setup.exe`（安装版）。
-- **macOS**：下载 `InkMemo-*-mac.dmg` 拖入「应用程序」。
+- **macOS（Apple Silicon）**：下载 `InkMemo-*-arm64.dmg` 拖入「应用程序」。
 
 ---
 
