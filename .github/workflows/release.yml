@@ -1,18 +1,20 @@
 name: Release
 
-# 推送版本标签（例如 v0.1.0）或在 Actions 页面手动触发时，自动构建 Android APK、Windows 与 macOS 安装包；
-# 若为 v* 标签触发，则自动创建 GitHub Release 并挂载三端产物。
+# 版本标签和手动触发构建四种安装包。iOS 特性分支推送只验证无签名 IPA。
 on:
   push:
+    branches:
+      - feat/ios-scaffold
     tags:
       - 'v*'
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   android:
+    if: github.ref != 'refs/heads/feat/ios-scaffold' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -38,6 +40,7 @@ jobs:
           path: InkMemo-*-android.apk
 
   desktop-win:
+    if: github.ref != 'refs/heads/feat/ios-scaffold' || github.event_name == 'workflow_dispatch'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -67,6 +70,7 @@ jobs:
           path: desktopApp/release/*.exe
 
   desktop-mac:
+    if: github.ref != 'refs/heads/feat/ios-scaffold' || github.event_name == 'workflow_dispatch'
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
@@ -94,9 +98,61 @@ jobs:
           name: desktop-mac
           path: desktopApp/release/*.dmg
 
+  ios:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build static InkMemoCore XCFramework
+        run: ./gradlew --no-daemon --stacktrace :shared:assembleInkMemoCoreReleaseXCFramework
+
+      - name: Generate Xcode project
+        working-directory: iosApp
+        run: |
+          brew install xcodegen
+          xcodegen generate
+
+      - name: Build unsigned iPhone app
+        working-directory: iosApp
+        run: |
+          xcodebuild -project InkMemo.xcodeproj -scheme InkMemo -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=''
+
+      - name: Package unsigned IPA
+        shell: bash
+        run: |
+          app=iosApp/build/Build/Products/Release-iphoneos/InkMemo.app
+          test -x "$app/InkMemo"
+          test ! -d "$app/_CodeSignature"
+          test ! -f "$app/embedded.mobileprovision"
+          version="${GITHUB_REF_NAME//\//-}"
+          mkdir -p iosApp/build/ipa/Payload
+          ditto "$app" iosApp/build/ipa/Payload/InkMemo.app
+          (
+            cd iosApp/build/ipa
+            /usr/bin/zip -qry "../../../InkMemo-${version}-ios-unsigned.ipa" Payload
+          )
+          /usr/bin/unzip -tq "InkMemo-${version}-ios-unsigned.ipa"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios-unsigned-ipa
+          path: InkMemo-*-ios-unsigned.ipa
+          if-no-files-found: error
+
   release:
-    needs: [android, desktop-win, desktop-mac]
+    needs: [android, desktop-win, desktop-mac, ios]
     if: startsWith(github.ref, 'refs/tags/v')
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
