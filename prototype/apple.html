@@ -1,0 +1,1213 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>墨记 InkMemo · iOS（SwiftUI）与 Mac 端交互原型（Style B × Style A）</title>
+<style>
+  :root {
+    --outer-bg: #e4e2da;
+    --ink: #000000;
+    --ink-sub: #222222;
+    --ink-muted: #333333;
+    --paper: #f6f5f0;
+    --pure: #ffffff;
+    --surface: var(--paper);
+    --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", sans-serif;
+    --serif: "Noto Serif SC", "Songti SC", Georgia, serif;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+
+  body.pure-white { --surface: #ffffff; }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  ::-webkit-scrollbar { width: 7px; height: 7px; }
+  ::-webkit-scrollbar-button { display: none; }
+  ::-webkit-scrollbar-track { background: transparent; margin: 4px 0; }
+  ::-webkit-scrollbar-thumb {
+    background: var(--ink);
+    border-radius: 999px;
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
+
+  body {
+    margin: 0;
+    padding: 16px 20px 36px;
+    background: var(--outer-bg);
+    color: var(--ink);
+    font-family: var(--sans);
+    line-height: 1.5;
+  }
+
+  .hidden { display: none !important; }
+
+  /* =========================================================
+     TOP CONTROL BAR
+     ========================================================= */
+  .proto-bar {
+    max-width: 1420px;
+    margin: 0 auto 16px;
+    background: var(--pure);
+    border: 2px solid var(--ink);
+    padding: 10px 14px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .proto-brand strong { font-size: 15px; font-weight: 900; }
+  .proto-brand span { font-size: 12px; color: var(--ink-muted); font-weight: 700; margin-left: 8px; }
+
+  .proto-controls { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+
+  .ctrl-btn {
+    border: 1.5px solid var(--ink);
+    background: var(--pure);
+    color: var(--ink);
+    padding: 5px 10px;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .ctrl-btn.active, .ctrl-btn:active { background: var(--ink); color: var(--pure); }
+
+  /* =========================================================
+     MAIN STAGE: LEFT IPHONE (iOS) + RIGHT MACBOOK WINDOW (macOS)
+     ========================================================= */
+  .stage {
+    max-width: 1420px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: 384px 1fr;
+    gap: 26px;
+    align-items: start;
+  }
+
+  @media (max-width: 1180px) {
+    .stage { grid-template-columns: 1fr; justify-items: center; }
+    .mac-shell { width: 100%; }
+  }
+
+  .pane-caption {
+    font-size: 12px;
+    font-weight: 900;
+    color: var(--ink-muted);
+    margin-bottom: 8px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  /* =========================================================
+     SHARED STYLE B x A PRIMITIVES & ICONS
+     ========================================================= */
+  .hole {
+    width: 8.5px; height: 8.5px;
+    border: 1.5px solid currentColor;
+    border-radius: 50%;
+    display: inline-block;
+    flex-shrink: 0;
+  }
+
+  .pill {
+    border: 1.5px solid var(--ink);
+    border-radius: 999px;
+    background: var(--pure);
+    color: var(--ink);
+    padding: 3px 10px;
+    font-size: 11.5px;
+    font-weight: 800;
+    cursor: pointer;
+    font-family: inherit;
+    white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .pill.solid { background: var(--ink); color: var(--pure); }
+  .pill:active, .pill.pressed { background: var(--ink); color: var(--pure); }
+
+  .btn {
+    border: 1.5px solid var(--ink);
+    border-radius: 10px;
+    background: var(--pure);
+    color: var(--ink);
+    padding: 7px 12px;
+    font-size: 12.5px;
+    font-weight: 800;
+    cursor: pointer;
+    font-family: inherit;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    white-space: nowrap;
+  }
+  .btn.solid { background: var(--ink); color: var(--pure); }
+  .btn.sm { padding: 4px 9px; font-size: 11.5px; border-radius: 8px; }
+  .btn.sharp { border-radius: 0; border-width: 2px; padding: 9px 12px; }
+
+  .icon-btn {
+    width: 32px; height: 32px;
+    border: 1.5px solid var(--ink);
+    border-radius: 8px;
+    background: var(--pure);
+    color: var(--ink);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    padding: 0;
+    flex-shrink: 0;
+  }
+  .icon-btn.sm { width: 28px; height: 28px; border-radius: 7px; }
+  .icon-btn.solid, .icon-btn:active, .icon-btn.pressed { background: var(--ink); color: var(--pure); }
+  .icon-btn svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .icon-btn.sm svg { width: 14px; height: 14px; }
+  .icon-btn.solid svg.star-svg { fill: currentColor; }
+
+  .kbd {
+    display: inline-block;
+    border: 1.5px solid currentColor;
+    border-radius: 4px;
+    padding: 0 5px;
+    font-size: 10px;
+    font-weight: 800;
+    font-family: var(--mono);
+    line-height: 1.4;
+  }
+
+  .sec-label { font-size: 10.5px; font-weight: 900; color: var(--ink-muted); letter-spacing: 0.06em; margin-bottom: 3px; }
+  .ink-input {
+    width: 100%; border: 1.5px solid var(--ink); border-radius: 9px; background: var(--pure); color: var(--ink);
+    font-family: inherit; font-size: 13px; font-weight: 700; padding: 7px 10px; outline: none;
+  }
+
+  /* =========================================================
+     LEFT: IPHONE 16 PRO (iOS SwiftUI)
+     ========================================================= */
+  .iphone-frame {
+    width: 372px;
+    background: #171718;
+    border-radius: 44px;
+    padding: 12px;
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.22);
+    border: 2px solid #2e2e30;
+  }
+
+  .iphone-screen {
+    background: var(--surface);
+    height: 730px;
+    border-radius: 34px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+  }
+
+  .ios-statusbar {
+    height: 40px;
+    padding: 10px 22px 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12px;
+    font-weight: 800;
+    flex-shrink: 0;
+  }
+
+  .dynamic-island {
+    width: 96px;
+    height: 24px;
+    background: #000000;
+    border-radius: 999px;
+  }
+
+  .ios-content {
+    flex: 1;
+    min-height: 0;
+    padding: 8px 13px 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+  }
+
+  .ios-topbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    min-height: 32px;
+    gap: 8px;
+  }
+  .ios-title { font-size: 17px; font-weight: 900; display: flex; align-items: center; gap: 6px; }
+  .ios-scroll { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 9px; }
+
+  .ios-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
+  .stat-card {
+    border: 1.5px solid var(--ink);
+    border-radius: 11px;
+    background: var(--pure);
+    padding: 8px 9px;
+  }
+  .stat-label { font-size: 10.5px; font-weight: 800; color: var(--ink-muted); }
+  .stat-val { font-size: 18px; font-weight: 900; margin-top: 1px; }
+
+  .deck-card {
+    border: 1.5px solid var(--ink);
+    border-radius: 13px;
+    background: var(--pure);
+    padding: 11px 12px;
+    cursor: pointer;
+  }
+  .deck-card.featured { border-width: 2px; }
+  .deck-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+  .deck-name { font-size: 14.5px; font-weight: 900; display: flex; align-items: center; gap: 6px; }
+  .deck-sub { font-size: 11.5px; color: var(--ink-sub); margin-top: 7px; padding-top: 7px; border-top: 1.5px dashed var(--ink); }
+
+  .ios-tabbar {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+    padding-top: 2px;
+    flex-shrink: 0;
+  }
+  .tab-pill {
+    border: 1.5px solid var(--ink);
+    border-radius: 10px;
+    background: var(--pure);
+    color: var(--ink);
+    padding: 8px 2px;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .tab-pill.active { background: var(--ink); color: var(--pure); }
+
+  .home-indicator {
+    height: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .home-bar { width: 116px; height: 4px; border-radius: 999px; background: var(--ink); }
+
+  /* Study Card inside iOS */
+  .study-card {
+    flex: 1;
+    min-height: 0;
+    border: 2px solid var(--ink);
+    border-radius: 14px;
+    background: var(--pure);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .card-head {
+    padding: 7px 12px;
+    border-bottom: 1.5px dashed var(--ink);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 11.5px;
+    font-weight: 800;
+  }
+  .card-body { flex: 1; min-height: 0; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; }
+
+  .dict-word-row {
+    display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;
+    border-bottom: 1.5px solid var(--ink); padding-bottom: 10px; margin-bottom: 12px;
+  }
+  .dict-word-row.front-only { border-bottom: none; padding-bottom: 0; margin-bottom: 0; }
+  .dict-word { font-family: var(--serif); font-size: 28px; font-weight: 900; line-height: 1.15; }
+  .dict-meta { display: flex; align-items: center; gap: 6px; margin-top: 5px; }
+  .dict-kana { font-size: 13.5px; color: var(--ink-sub); font-weight: 600; }
+  .dict-pos { font-size: 10.5px; font-weight: 800; border: 1.5px solid var(--ink); padding: 0 5px; }
+  .dict-def { font-family: var(--serif); font-size: 16.5px; font-weight: 700; line-height: 1.5; margin-bottom: 12px; }
+  .dict-example { border-left: 2.5px solid var(--ink); padding-left: 10px; font-size: 13px; line-height: 1.55; }
+  .dict-example-zh { font-size: 12px; color: var(--ink-sub); margin-top: 3px; }
+
+  .card-foot-reveal {
+    border: none; border-top: 2px solid var(--ink); background: var(--ink); color: var(--pure);
+    padding: 13px; font-size: 14.5px; font-weight: 800; cursor: pointer; font-family: inherit;
+  }
+  .card-foot-4 { border-top: 2px solid var(--ink); display: grid; grid-template-columns: repeat(4, 1fr); }
+  .card-rate-btn {
+    border: none; border-right: 1.5px solid var(--ink); background: var(--pure); color: var(--ink);
+    padding: 10px 2px; cursor: pointer; font-family: inherit; display: flex; flex-direction: column; align-items: center;
+  }
+  .card-rate-btn:last-child { border-right: none; }
+  .card-rate-btn strong { font-size: 13px; font-weight: 800; }
+  .card-rate-btn span { font-size: 10.5px; color: var(--ink-muted); font-weight: 700; }
+  .card-rate-btn:active { background: var(--ink); color: var(--pure); }
+
+  /* iOS Spelling + Keyboard */
+  .picked-row {
+    min-height: 42px; border: 1.5px solid var(--ink); border-radius: 9px; background: var(--surface);
+    padding: 5px 8px; display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 10px;
+  }
+  .picked-chips { display: flex; flex-wrap: wrap; gap: 5px; flex: 1; }
+  .chip { border: 1.5px solid var(--ink); border-radius: 7px; background: var(--pure); padding: 2px 8px; font-size: 16px; font-weight: 800; cursor: pointer; }
+  .tiles-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: auto; }
+  .tile { border: 1.5px solid var(--ink); border-radius: 8px; background: var(--pure); padding: 9px 0; font-size: 16px; font-weight: 800; cursor: pointer; }
+  .tile:active { background: var(--ink); color: var(--pure); }
+
+  .foot-2 { border-top: 2px solid var(--ink); display: grid; grid-template-columns: 1fr 1.35fr; }
+  .foot-2 button { border: none; border-right: 1.5px solid var(--ink); background: var(--pure); color: var(--ink); padding: 11px; font-size: 13.5px; font-weight: 800; cursor: pointer; font-family: inherit; }
+  .foot-2 button:last-child { border-right: none; }
+  .foot-2 button.solid { background: var(--ink); color: var(--pure); }
+
+  .ios-ime { border-top: 2px solid var(--ink); background: var(--surface); padding: 6px 6px 8px; }
+  .ios-ime-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; font-size: 11px; font-weight: 800; color: var(--ink-muted); }
+  .ios-ime-keys { display: grid; grid-template-columns: repeat(10, 1fr); gap: 3px; }
+  .ios-key { border: 1.5px solid var(--ink); border-radius: 5px; background: var(--pure); padding: 5px 0; font-size: 12px; font-weight: 800; text-align: center; cursor: pointer; font-family: var(--mono); }
+
+  .word-card {
+    border: 1.5px solid var(--ink); border-radius: 11px; background: var(--pure);
+    padding: 10px 11px; display: flex; justify-content: space-between; align-items: center; gap: 10px; cursor: pointer;
+  }
+  .word-card-front { font-family: var(--serif); font-size: 16px; font-weight: 900; }
+  .word-card-sub { font-size: 11.5px; color: var(--ink-sub); margin-top: 2px; }
+
+  .heatmap-wrap { border: 1.5px solid var(--ink); border-radius: 12px; background: var(--pure); padding: 10px 11px; }
+  .heatmap-grid { display: grid; grid-template-columns: repeat(24, 1fr); gap: 3px; margin-top: 6px; }
+  .hm-cell { aspect-ratio: 1; border: 1px solid var(--ink); border-radius: 2px; background: var(--pure); }
+  .hm-cell.l1 { background: repeating-linear-gradient(45deg, #fff 0 2px, #000 2px 3px); }
+  .hm-cell.l2 { background: repeating-linear-gradient(45deg, #fff 0 1.5px, #000 1.5px 3.5px); }
+  .hm-cell.l3 { background: var(--ink); }
+
+  .opt-box { border: 1.5px solid var(--ink); border-radius: 12px; background: var(--pure); overflow: hidden; }
+  .opt-row { padding: 11px 12px; border-bottom: 1.5px dashed var(--ink); display: flex; justify-content: space-between; align-items: center; font-size: 13px; cursor: pointer; }
+  .opt-row:last-child { border-bottom: none; }
+
+  /* =========================================================
+     RIGHT: MACOS WINDOW SHELL
+     ========================================================= */
+  .mac-shell {
+    background: var(--surface);
+    border: 2.5px solid var(--ink);
+    border-radius: 14px;
+    height: 754px;
+    box-shadow: 0 20px 44px rgba(0, 0, 0, 0.16);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    position: relative;
+  }
+
+  .mac-titlebar {
+    height: 44px;
+    background: var(--pure);
+    border-bottom: 2px solid var(--ink);
+    display: grid;
+    grid-template-columns: 224px 1fr auto;
+    align-items: center;
+    padding-right: 14px;
+    flex-shrink: 0;
+  }
+
+  .mac-tb-left {
+    height: 100%;
+    border-right: 2px solid var(--ink);
+    padding: 0 14px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .mac-lights { display: flex; gap: 6px; margin-right: 4px; }
+  .mac-light { width: 11px; height: 11px; border: 1.5px solid var(--ink); border-radius: 50%; background: var(--pure); }
+  body.color-lights .mac-light.r { background: #ff5f57; border-color: #e0443e; }
+  body.color-lights .mac-light.y { background: #febc2e; border-color: #d89e24; }
+  body.color-lights .mac-light.g { background: #28c840; border-color: #1aab29; }
+
+  .mac-cmd {
+    width: 300px; max-width: 100%; height: 28px;
+    border: 1.5px solid var(--ink); border-radius: 999px; background: var(--surface);
+    padding: 0 11px; font-size: 11.5px; font-weight: 700; color: var(--ink-muted);
+    display: flex; justify-content: space-between; align-items: center; cursor: pointer;
+    margin-left: 14px;
+  }
+
+  .mac-body { flex: 1; min-height: 0; display: flex; overflow: hidden; }
+
+  .mac-sidebar {
+    width: 224px;
+    flex-shrink: 0;
+    background: var(--pure);
+    border-right: 2px solid var(--ink);
+    display: flex;
+    flex-direction: column;
+    padding: 10px;
+    gap: 5px;
+  }
+
+  .side-btn {
+    width: 100%; border: 1.5px solid transparent; border-radius: 9px; background: transparent; color: var(--ink);
+    padding: 7px 10px; font-size: 13px; font-weight: 800; cursor: pointer; font-family: inherit;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .side-btn:hover { border-color: var(--ink); background: var(--surface); }
+  .side-btn.active { background: var(--ink); color: var(--pure); border-color: var(--ink); }
+
+  .side-badge { font-size: 10.5px; font-family: var(--mono); border: 1.5px solid currentColor; border-radius: 999px; padding: 0 6px; }
+  .side-dashed { border-top: 1.5px dashed var(--ink); margin: 4px 2px; }
+
+  .mac-main { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow: hidden; position: relative; }
+  .mac-scroll { flex: 1; overflow-y: auto; padding: 18px 22px; display: flex; flex-direction: column; gap: 15px; }
+  .mac-header { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid var(--ink); padding-bottom: 10px; }
+  .mac-h1 { margin: 0; font-size: 20px; font-weight: 900; display: flex; align-items: center; gap: 8px; }
+  .mac-sub { margin: 2px 0 0; font-size: 12px; color: var(--ink-sub); font-weight: 600; }
+
+  .mac-kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .mac-deck-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+  /* Mac Workshop Table (No right sidebar, edit via Modal!) */
+  .table-wrap { flex: 1; overflow-y: auto; border: 1.5px solid var(--ink); border-radius: 13px; background: var(--pure); }
+  .t-row {
+    display: grid; grid-template-columns: 24px 130px 1fr 78px 72px;
+    align-items: center; gap: 10px; padding: 9px 12px; border-bottom: 1.5px dashed var(--ink); font-size: 13px; cursor: pointer;
+  }
+  .t-row:hover { background: var(--surface); }
+  .t-row.head { background: var(--surface); border-bottom: 2px solid var(--ink); font-size: 11px; font-weight: 900; color: var(--ink-muted); cursor: default; position: sticky; top: 0; }
+
+  /* Mac Study Stage */
+  .mac-study-wrap { flex: 1; padding: 14px 24px; display: flex; flex-direction: column; gap: 12px; overflow: hidden; }
+  .mac-study-card {
+    flex: 1; max-width: 620px; width: 100%; margin: 0 auto; max-height: 490px;
+    border: 2px solid var(--ink); border-radius: 15px; background: var(--pure);
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  .shortcut-bar {
+    border-top: 1.5px dashed var(--ink); padding-top: 8px;
+    display: flex; justify-content: center; flex-wrap: wrap; gap: 12px;
+    font-size: 11.5px; font-weight: 700; color: var(--ink-muted);
+  }
+
+  /* Strong Layered Modal (shared inside iOS & macOS) */
+  .modal-backdrop {
+    position: absolute; inset: 0; background: rgba(255, 255, 255, 0.84);
+    display: flex; align-items: center; justify-content: center; padding: 18px; z-index: 40;
+  }
+  .modal-box {
+    width: 100%; max-width: 460px; background: var(--pure); border: 3px solid var(--ink);
+    box-shadow: 6px 6px 0 var(--ink); padding: 16px; display: flex; flex-direction: column; gap: 12px;
+  }
+  .modal-head { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--ink); padding-bottom: 8px; }
+  .modal-title { font-family: var(--serif); font-size: 18px; font-weight: 900; }
+  .modal-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+  .toast-bar {
+    position: absolute; right: 16px; bottom: 16px; left: 16px;
+    background: var(--ink); color: var(--pure); border: 2px solid var(--ink); border-radius: 10px;
+    padding: 8px 12px; font-size: 12px; font-weight: 800; display: flex; justify-content: space-between; align-items: center; z-index: 30;
+  }
+</style>
+</head>
+<body>
+
+<svg style="display:none;">
+  <symbol id="ic-speaker" viewBox="0 0 24 24">
+    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+    <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+    <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+  </symbol>
+  <symbol id="ic-star" viewBox="0 0 24 24">
+    <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+  </symbol>
+  <symbol id="ic-edit" viewBox="0 0 24 24">
+    <path d="M12 20h9"></path>
+    <path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+  </symbol>
+  <symbol id="ic-kbd-down" viewBox="0 0 24 24">
+    <rect x="2" y="4" width="20" height="12" rx="2"></rect>
+    <line x1="7" y1="12" x2="17" y2="12"></line>
+    <polyline points="8 19 12 22 16 19"></polyline>
+  </symbol>
+  <symbol id="ic-backspace" viewBox="0 0 24 24">
+    <path d="M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z"></path>
+    <line x1="18" y1="9" x2="12" y2="15"></line>
+    <line x1="12" y1="9" x2="18" y2="15"></line>
+  </symbol>
+</svg>
+
+<!-- TOP CONTROL BAR -->
+<div class="proto-bar">
+  <div class="proto-brand">
+    <strong>墨记 InkMemo · Apple 生态原型（iOS SwiftUI + macOS 桌面端）</strong>
+    <span>共用 shared XCFramework / KMP JS 内核 · Style B 外框 × Style A 辞典正文</span>
+  </div>
+  <div class="proto-controls">
+    <button class="ctrl-btn" onclick="iosGo('library')">iOS: 词库</button>
+    <button class="ctrl-btn" onclick="iosStudy('back')">iOS: 认词背面</button>
+    <button class="ctrl-btn" onclick="iosStudy('spell-en-kbd')">iOS: 英语默写(收起键盘)</button>
+    <button class="ctrl-btn" onclick="iosGo('today')">iOS: 今日+热力图</button>
+    <span style="width:1.5px; height:18px; background:#000;"></span>
+    <button class="ctrl-btn" onclick="macGo('home')">Mac: 总览</button>
+    <button class="ctrl-btn" onclick="macGo('deck')">Mac: 牌组工坊(弹窗编辑)</button>
+    <button class="ctrl-btn" onclick="macStudy('back')">Mac: 键盘刷词</button>
+    <span style="width:1.5px; height:18px; background:#000;"></span>
+    <button class="ctrl-btn" id="bgBtn" onclick="toggleBg()">底色：暖纸白</button>
+    <button class="ctrl-btn" id="lightBtn" onclick="toggleLights()">Mac交通灯：极简黑白</button>
+  </div>
+</div>
+
+<!-- DUAL STAGE: iPhone + Mac -->
+<div class="stage">
+
+  <!-- ===================================================
+       LEFT: iOS (iPhone 16 Pro · SwiftUI)
+       =================================================== -->
+  <div>
+    <div class="pane-caption">
+      <span>iOS 端（SwiftUI + XCFramework · 三期规划）</span>
+      <span>iCloud / 坚果云双轨</span>
+    </div>
+    <div class="iphone-frame">
+      <div class="iphone-screen">
+        <div class="ios-statusbar">
+          <span>17:14</span>
+          <div class="dynamic-island"></div>
+          <span>5G 92%</span>
+        </div>
+
+        <!-- iOS 1: LIBRARY -->
+        <div id="ios-library" class="ios-content">
+          <div class="ios-topbar">
+            <span class="ios-title"><span class="hole"></span>墨记</span>
+            <button class="pill" onclick="iosToast('WebDAV 已同步 · 更新 4 张 (6.2 KB)')">同步词库</button>
+          </div>
+          <div class="ios-stats">
+            <div class="stat-card"><div class="stat-label">今日新学</div><div class="stat-val">10<span style="font-size:11px;">/20</span></div></div>
+            <div class="stat-card"><div class="stat-label">待复习</div><div class="stat-val">31</div></div>
+            <div class="stat-card"><div class="stat-label">连续打卡</div><div class="stat-val">18天</div></div>
+          </div>
+          <div class="ios-scroll">
+            <div class="deck-card featured" onclick="iosStudy('front')">
+              <div class="deck-top">
+                <div class="deck-name"><span class="hole"></span>Kaishi 1.5k 中文版</div>
+                <span class="pill solid">继续 41</span>
+              </div>
+              <div class="deck-sub">新学 10/20 · 复习 31 · 默写已开</div>
+            </div>
+            <div class="deck-card" onclick="iosStudy('back-en')">
+              <div class="deck-top">
+                <div class="deck-name"><span class="hole"></span>IELTS 核心词汇 3611</div>
+                <span class="pill">加学</span>
+              </div>
+              <div class="deck-sub">今日已完成 ✓ · 明日复习 14</div>
+            </div>
+            <div class="deck-card" onclick="iosStudy('front')">
+              <div class="deck-top">
+                <div class="deck-name"><span class="hole"></span>JLPT N2 核心动词</div>
+                <span class="pill">开始 15</span>
+              </div>
+              <div class="deck-sub">新卡 15 · 默写已开</div>
+            </div>
+          </div>
+          <div class="ios-tabbar">
+            <button class="tab-pill active" onclick="iosGo('library')">词库</button>
+            <button class="tab-pill" onclick="iosGo('today')">今日</button>
+            <button class="tab-pill" onclick="iosGo('starred')">收藏</button>
+            <button class="tab-pill" onclick="iosGo('settings')">设置</button>
+          </div>
+        </div>
+
+        <!-- iOS 2: STUDY (Style B x A + Integrated Footer + Dual Spelling) -->
+        <div id="ios-study" class="ios-content hidden">
+          <div class="ios-topbar">
+            <button style="border:none;background:none;font-weight:800;font-size:13px;cursor:pointer;" onclick="iosGo('library')">‹ 词库</button>
+            <span style="font-size:14px;font-weight:900;" id="iosStudyDeck">Kaishi 1.5k</span>
+            <span class="pill">12 / 41</span>
+          </div>
+
+          <!-- Front -->
+          <div id="ios-st-front" class="study-card">
+            <div class="card-head"><span><span class="hole" style="margin-right:5px;"></span>复习 · 剩 19</span><span>⋯</span></div>
+            <div class="card-body" onclick="iosStudy('back')">
+              <div class="dict-word-row front-only">
+                <div>
+                  <div class="dict-word">町民</div>
+                  <div class="dict-meta"><span class="dict-pos">名词</span></div>
+                </div>
+                <div style="display:flex;gap:5px;" onclick="event.stopPropagation()">
+                  <button class="icon-btn" onclick="iosToast('▶ 播放离线录音')"><svg><use href="#ic-speaker"/></svg></button>
+                  <button class="icon-btn solid" onclick="this.classList.toggle('solid')"><svg class="star-svg"><use href="#ic-star"/></svg></button>
+                </div>
+              </div>
+              <div style="margin-top:auto;text-align:center;font-size:12px;color:var(--ink-muted);">轻触卡片显示答案</div>
+            </div>
+            <button class="card-foot-reveal" onclick="iosStudy('back')">显示答案</button>
+          </div>
+
+          <!-- Back -->
+          <div id="ios-st-back" class="study-card hidden">
+            <div class="card-head"><span><span class="hole" style="margin-right:5px;"></span>复习 · 剩 19</span><span>⋯</span></div>
+            <div class="card-body">
+              <div class="dict-word-row">
+                <div>
+                  <div class="dict-word" id="iosBackWord">町民</div>
+                  <div class="dict-meta">
+                    <span class="dict-kana" id="iosBackKana">ちょうみん</span>
+                    <span class="dict-pos" id="iosBackPos">名词</span>
+                  </div>
+                </div>
+                <div style="display:flex;gap:5px;">
+                  <button class="icon-btn" onclick="iosToast('▶ 播放离线录音')"><svg><use href="#ic-speaker"/></svg></button>
+                  <button class="icon-btn solid" onclick="this.classList.toggle('solid')"><svg class="star-svg"><use href="#ic-star"/></svg></button>
+                </div>
+              </div>
+              <div class="sec-label">释义</div>
+              <div class="dict-def" id="iosBackDef">镇上的居民，城镇居民</div>
+              <div class="sec-label">例句</div>
+              <div class="dict-example">
+                <div id="iosBackEx">町民の協力で祭りが成功した。</div>
+                <div class="dict-example-zh" id="iosBackExZh">在镇上居民的协助下，祭典取得了成功。</div>
+              </div>
+            </div>
+            <div class="card-foot-4">
+              <button class="card-rate-btn" onclick="iosStudy('spell-jp')"><strong>重来</strong><span>10分</span></button>
+              <button class="card-rate-btn" onclick="iosStudy('spell-jp')"><strong>困难</strong><span>1天</span></button>
+              <button class="card-rate-btn" onclick="iosStudy('spell-jp')"><strong>记得</strong><span>4天</span></button>
+              <button class="card-rate-btn" onclick="iosStudy('spell-jp')"><strong>很熟</strong><span>9天</span></button>
+            </div>
+          </div>
+
+          <!-- Spelling (JP / EN + Tiles / Keyboard + Dismiss Key) -->
+          <div id="ios-st-spell" class="study-card hidden">
+            <div class="card-head">
+              <span><span class="hole" style="margin-right:5px;"></span><span id="iosSpellHead">默写 · 英语</span></span>
+              <div style="display:flex;gap:5px;align-items:center;">
+                <button class="icon-btn sm" onclick="iosToast('▶ 播放发音')"><svg><use href="#ic-speaker"/></svg></button>
+                <button class="pill" style="padding:2px 8px;font-size:10.5px;" id="iosSpellToggleBtn" onclick="toggleIosSpellMode()">改用拼块</button>
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="dict-example" style="margin-bottom:12px;">
+                <div class="sec-label" id="iosSpellSub">拼出英文单词</div>
+                <div class="dict-def" style="margin-bottom:0;font-size:15.5px;" id="iosSpellMeaning">adj. 有韧性的；能迅速恢复的</div>
+              </div>
+              <div id="ios-spell-tiles" class="hidden" style="display:flex;flex-direction:column;flex:1;">
+                <div class="picked-row">
+                  <div class="picked-chips"><span class="chip">ち</span><span class="chip">ょ</span><span class="chip">う</span></div>
+                  <button class="icon-btn sm" style="border-color:transparent;"><svg><use href="#ic-backspace"/></svg></button>
+                </div>
+                <div class="tiles-grid">
+                  <button class="tile">み</button><button class="tile">ん</button><button class="tile">ま</button><button class="tile">し</button>
+                  <button class="tile">た</button><button class="tile">め</button><button class="tile">な</button><button class="tile">く</button>
+                </div>
+              </div>
+              <div id="ios-spell-kbd" style="display:flex;flex-direction:column;gap:8px;">
+                <div style="display:flex;gap:6px;align-items:center;">
+                  <input class="ink-input" id="iosSpellInput" value="resil" style="font-size:18px;" onfocus="document.getElementById('iosIme').classList.remove('hidden')" />
+                  <button class="icon-btn" style="width:38px;height:38px;" title="收起键盘" onclick="toggleIosIme()"><svg><use href="#ic-kbd-down"/></svg></button>
+                </div>
+                <div style="font-size:11.5px;color:var(--ink-muted);">支持右上角切「拼块 / 键盘」，支持一键收起软键盘</div>
+              </div>
+            </div>
+            <div class="foot-2">
+              <button onclick="iosToast('参考答案：resilient')">不会，看答案</button>
+              <button class="solid" onclick="iosStudy('front'); iosToast('✓ 拼写正确')">检查</button>
+            </div>
+            <div id="iosIme" class="ios-ime">
+              <div class="ios-ime-bar"><span>iOS 键盘</span><span class="pill" style="padding:1px 8px;font-size:10.5px;" onclick="toggleIosIme()">⌄ 收起键盘</span></div>
+              <div class="ios-ime-keys">
+                <div class="ios-key">q</div><div class="ios-key">w</div><div class="ios-key">e</div><div class="ios-key">r</div><div class="ios-key">t</div><div class="ios-key">y</div><div class="ios-key">u</div><div class="ios-key">i</div><div class="ios-key">o</div><div class="ios-key">p</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- iOS 3: TODAY + HEATMAP -->
+        <div id="ios-today" class="ios-content hidden">
+          <div class="ios-topbar">
+            <span class="ios-title"><span class="hole"></span>今日已学</span>
+            <span class="pill solid">✓ 今日印章</span>
+          </div>
+          <div class="heatmap-wrap">
+            <div style="display:flex;justify-content:space-between;font-size:11px;font-weight:800;">
+              <span>12 周黑白墨点热力图</span><span style="color:var(--ink-muted);">连续 18 天</span>
+            </div>
+            <div class="heatmap-grid" id="iosHeatmap"></div>
+          </div>
+          <div class="ios-scroll">
+            <div class="word-card" onclick="openIosReview('町民','ちょうみん · 名词','镇上的居民，城镇居民','町民の協力で祭りが成功した。')">
+              <div><div class="word-card-front">町民</div><div class="word-card-sub">ちょうみん · 镇上的居民</div></div>
+              <button class="icon-btn sm" onclick="event.stopPropagation(); iosToast('▶ 播放发音')"><svg><use href="#ic-speaker"/></svg></button>
+            </div>
+            <div class="word-card" onclick="openIosReview('resilient','/rɪˈzɪliənt/ · adj.','有韧性的；能迅速恢复的','Local ecosystems are resilient.')">
+              <div><div class="word-card-front">resilient</div><div class="word-card-sub">/rɪˈzɪliənt/ · 有韧性的</div></div>
+              <button class="icon-btn sm" onclick="event.stopPropagation(); iosToast('▶ 播放发音')"><svg><use href="#ic-speaker"/></svg></button>
+            </div>
+          </div>
+          <div class="ios-tabbar">
+            <button class="tab-pill" onclick="iosGo('library')">词库</button>
+            <button class="tab-pill active" onclick="iosGo('today')">今日</button>
+            <button class="tab-pill" onclick="iosGo('starred')">收藏</button>
+            <button class="tab-pill" onclick="iosGo('settings')">设置</button>
+          </div>
+        </div>
+
+        <!-- iOS 4: STARRED -->
+        <div id="ios-starred" class="ios-content hidden">
+          <div class="ios-topbar">
+            <span class="ios-title"><span class="hole"></span>收藏夹</span>
+            <button class="pill solid" onclick="iosStudy('front')">练习 8 词</button>
+          </div>
+          <div class="ios-scroll">
+            <div class="word-card" onclick="openIosReview('町民','ちょうみん · 名词','镇上的居民，城镇居民','町民の協力で祭りが成功した。')">
+              <div><div class="word-card-front">町民</div><div class="word-card-sub">Kaishi 1.5k · ちょうみん</div></div>
+              <button class="icon-btn sm" onclick="event.stopPropagation(); iosToast('▶ 播放发音')"><svg><use href="#ic-speaker"/></svg></button>
+            </div>
+            <div class="word-card" onclick="openIosReview('resilient','/rɪˈzɪliənt/ · adj.','有韧性的；能迅速恢复的','Local ecosystems are resilient.')">
+              <div><div class="word-card-front">resilient</div><div class="word-card-sub">IELTS 3611 · 有韧性的</div></div>
+              <button class="icon-btn sm" onclick="event.stopPropagation(); iosToast('▶ 播放发音')"><svg><use href="#ic-speaker"/></svg></button>
+            </div>
+          </div>
+          <div class="ios-tabbar">
+            <button class="tab-pill" onclick="iosGo('library')">词库</button>
+            <button class="tab-pill" onclick="iosGo('today')">今日</button>
+            <button class="tab-pill active" onclick="iosGo('starred')">收藏</button>
+            <button class="tab-pill" onclick="iosGo('settings')">设置</button>
+          </div>
+        </div>
+
+        <!-- iOS 5: SETTINGS -->
+        <div id="ios-settings" class="ios-content hidden">
+          <div class="ios-topbar">
+            <span class="ios-title"><span class="hole"></span>设置</span>
+            <span class="pill">iOS SwiftUI</span>
+          </div>
+          <div class="ios-scroll">
+            <div class="opt-box">
+              <div class="opt-row" onclick="toggleBg()"><strong>纯白高对比底色</strong><span class="pill" id="iosThemePill">纸感</span></div>
+              <div class="opt-row" onclick="iosTogglePill(this)"><strong>克制微动效 & 触感反馈</strong><span class="pill solid">已开启</span></div>
+              <div class="opt-row"><strong>字号大小</strong><span>标准 →</span></div>
+            </div>
+            <div class="opt-box">
+              <div class="opt-row" onclick="iosToast('已触发坚果云词库增量同步')"><strong>坚果云 WebDAV 同步</strong><span>CardsSync →</span></div>
+              <div class="opt-row" onclick="iosToast('已打开 iOS Files / AirDrop 导入')"><strong>从「文件」/ AirDrop 导入</strong><span>.apkg / .zip →</span></div>
+              <div class="opt-row" onclick="iosToast('已扫描：暂无废弃离线录音')"><strong>清理废弃离线音频</strong><span>扫描 →</span></div>
+            </div>
+          </div>
+          <div class="ios-tabbar">
+            <button class="tab-pill" onclick="iosGo('library')">词库</button>
+            <button class="tab-pill" onclick="iosGo('today')">今日</button>
+            <button class="tab-pill" onclick="iosGo('starred')">收藏</button>
+            <button class="tab-pill active" onclick="iosGo('settings')">设置</button>
+          </div>
+        </div>
+
+        <div id="iosToastBox" class="toast-bar hidden" style="bottom:68px;">
+          <span id="iosToastText"></span>
+          <span style="cursor:pointer;" onclick="document.getElementById('iosToastBox').classList.add('hidden')">✕</span>
+        </div>
+
+        <div id="iosModal" class="modal-backdrop hidden" onclick="this.classList.add('hidden')">
+          <div class="modal-box" onclick="event.stopPropagation()">
+            <div class="modal-head">
+              <div class="modal-title" id="iosModalTitle">町民</div>
+              <div style="display:flex;gap:6px;">
+                <button class="icon-btn sm" onclick="iosToast('▶ 播放发音')"><svg><use href="#ic-speaker"/></svg></button>
+                <button class="icon-btn sm solid" onclick="this.classList.toggle('solid')"><svg class="star-svg"><use href="#ic-star"/></svg></button>
+              </div>
+            </div>
+            <div id="iosModalBody"></div>
+            <button class="btn sharp solid" onclick="document.getElementById('iosModal').classList.add('hidden')">关闭</button>
+          </div>
+        </div>
+
+        <div class="home-indicator"><div class="home-bar"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================
+       RIGHT: MACOS (Apple Silicon DMG / Desktop)
+       =================================================== -->
+  <div>
+    <div class="pane-caption">
+      <span>Mac 端（macOS Sequoia · arm64 DMG · 支持 ⌘K 与全套键盘快捷键）</span>
+      <span>弹窗词卡编辑 · 零右侧分栏</span>
+    </div>
+    <div class="mac-shell">
+      <div class="mac-titlebar">
+        <div class="mac-tb-left">
+          <div class="mac-lights">
+            <span class="mac-light r"></span><span class="mac-light y"></span><span class="mac-light g"></span>
+          </div>
+          <svg width="20" height="20" viewBox="0 0 120 120">
+            <rect x="6" y="6" width="108" height="108" rx="20" fill="#fff" stroke="#000" stroke-width="7"/>
+            <circle cx="26" cy="26" r="6" fill="none" stroke="#000" stroke-width="5"/>
+            <path d="M10 44h100" stroke="#000" stroke-width="5" stroke-dasharray="8 6"/>
+            <path d="M26 66h68M26 86h46" stroke="#000" stroke-width="9" stroke-linecap="round"/>
+          </svg>
+          <strong style="font-size:14px;">墨记</strong>
+          <span class="pill" style="font-size:9.5px;padding:0 6px;font-family:var(--mono);">MAC</span>
+        </div>
+
+        <div>
+          <div class="mac-cmd" onclick="macToast('全局搜索快捷键：⌘ K')">
+            <span>搜索词条、释义或跳转牌组…</span>
+            <span class="kbd">⌘ K</span>
+          </div>
+        </div>
+
+        <div>
+          <button class="pill" onclick="macToast('词库同步完成 · 新增 0 张 · 更新 4 张 · 下载 6.2 KB')">● 坚果云已同步</button>
+        </div>
+      </div>
+
+      <div class="mac-body">
+        <aside class="mac-sidebar">
+          <button class="side-btn active" data-mnav="home" onclick="macGo('home')"><span><span class="hole" style="margin-right:6px;"></span>词库总览</span><span class="side-badge">65</span></button>
+          <button class="side-btn" data-mnav="today" onclick="macGo('today')"><span>今日已学</span><span class="side-badge">22</span></button>
+          <button class="side-btn" data-mnav="starred" onclick="macGo('starred')"><span>收藏夹</span><span class="side-badge">14</span></button>
+          <div class="side-dashed"></div>
+          <div style="padding:4px 6px;font-size:11px;font-weight:900;color:var(--ink-muted);display:flex;justify-content:space-between;">
+            <span>牌组目录</span><span>+ 新建</span>
+          </div>
+          <button class="side-btn" data-mnav="deck" onclick="macGo('deck')"><span style="font-weight:700;"><span class="hole" style="margin-right:6px;"></span>Kaishi 1.5k</span><span class="side-badge">38</span></button>
+          <button class="side-btn" onclick="macGo('deck')"><span style="font-weight:700;"><span class="hole" style="margin-right:6px;"></span>IELTS 3611</span><span class="side-badge">27</span></button>
+          <div style="margin-top:auto;border-top:2px solid var(--ink);padding-top:8px;display:flex;flex-direction:column;gap:6px;">
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;">
+              <button class="btn sm" onclick="macToast('支持拖入 .apkg / .txt / .csv')">↓ 导入</button>
+              <button class="btn sm" onclick="openMacEditor(null)">+ 新牌组</button>
+            </div>
+            <button class="side-btn" data-mnav="settings" onclick="macGo('settings')"><span>⚙ 设置与同步</span></button>
+          </div>
+        </aside>
+
+        <main class="mac-main">
+          <!-- MAC 1: HOME -->
+          <section id="mac-home" class="mac-scroll">
+            <div class="mac-header">
+              <div>
+                <h1 class="mac-h1"><span class="hole"></span>词库总览</h1>
+                <p class="mac-sub">macOS 桌面端 · 共享 KMP 内核 · 点击任意牌组直接进入</p>
+              </div>
+              <button class="btn solid" onclick="macStudy('front')">▶ 继续刷词 (41 项)</button>
+            </div>
+            <div class="mac-kpi-grid">
+              <div class="stat-card"><div class="stat-label">今日新学</div><div class="stat-val">10<span style="font-size:12px;"> / 20</span></div></div>
+              <div class="stat-card"><div class="stat-label">待复习</div><div class="stat-val">65</div></div>
+              <div class="stat-card"><div class="stat-label">已掌握</div><div class="stat-val">412</div></div>
+              <div class="stat-card"><div class="stat-label">连续打卡</div><div class="stat-val">18 天</div></div>
+            </div>
+            <div class="mac-deck-grid">
+              <div class="deck-card featured" onclick="macGo('deck')">
+                <div class="deck-top">
+                  <div class="deck-name"><span class="hole"></span>Kaishi 1.5k 中文版</div>
+                  <button class="pill solid" onclick="event.stopPropagation(); macStudy('front')">学习 →</button>
+                </div>
+                <div class="deck-sub">新学 10/20 · 复习 38 · 默写已开</div>
+              </div>
+              <div class="deck-card" onclick="macGo('deck')">
+                <div class="deck-top">
+                  <div class="deck-name"><span class="hole"></span>IELTS 核心词汇 3611</div>
+                  <button class="pill" onclick="event.stopPropagation(); macStudy('back')">加学 →</button>
+                </div>
+                <div class="deck-sub">复习 27 · 默写已开</div>
+              </div>
+            </div>
+            <div class="heatmap-wrap">
+              <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:800;">
+                <span><span class="hole" style="margin-right:5px;"></span>近 12 周墨点打卡热力图</span>
+                <span style="color:var(--ink-muted);">少 □ ▤ ▦ ■ 多</span>
+              </div>
+              <div class="heatmap-grid" id="macHeatmap"></div>
+            </div>
+          </section>
+
+          <!-- MAC 2: DECK WORKSHOP (No right sidebar, edit via Modal!) -->
+          <section id="mac-deck" class="mac-scroll hidden" style="overflow:hidden;">
+            <div style="border:2px solid var(--ink);border-radius:13px;background:var(--pure);padding:12px 14px;display:flex;justify-content:space-between;align-items:center;gap:10px;">
+              <div>
+                <div style="font-size:17px;font-weight:900;display:flex;align-items:center;gap:7px;"><span class="hole"></span>Kaishi 1.5k 中文版</div>
+                <div style="font-size:12px;color:var(--ink-sub);margin-top:2px;">总计 1,500 张 · 到期 38 · 今日新学 10/20</div>
+              </div>
+              <div style="display:flex;gap:6px;">
+                <button class="btn sm" onclick="macStudy('spell-jp')">拼写自测</button>
+                <button class="btn sm solid" onclick="macStudy('front')">▶ 继续学习</button>
+              </div>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <div style="display:flex;gap:6px;">
+                <span class="pill solid">全部</span><span class="pill">到期复习</span><span class="pill">未学新词</span><span class="pill">已收藏</span>
+              </div>
+              <button class="btn sm solid" onclick="openMacEditor('新词条')">+ 新建卡片</button>
+            </div>
+            <div class="table-wrap">
+              <div class="t-row head"><input type="checkbox"/><span>词面</span><span>释义与例句</span><span style="text-align:center;">状态</span><span style="text-align:center;">操作</span></div>
+              <div class="t-row" onclick="openMacReview('町民','ちょうみん','镇上的居民，城镇居民')">
+                <input type="checkbox" onclick="event.stopPropagation()"/>
+                <div><strong>町民</strong><div style="font-size:11px;color:var(--ink-muted);">ちょうみん</div></div>
+                <div>镇上的居民，城镇居民</div>
+                <span class="pill" style="justify-content:center;">到期</span>
+                <div style="display:flex;gap:5px;justify-content:center;">
+                  <button class="icon-btn sm" onclick="event.stopPropagation(); macToast('▶ 播放录音')"><svg><use href="#ic-speaker"/></svg></button>
+                  <button class="icon-btn sm" title="编辑词卡" onclick="event.stopPropagation(); openMacEditor('町民')"><svg><use href="#ic-edit"/></svg></button>
+                </div>
+              </div>
+              <div class="t-row" onclick="openMacReview('準備','じゅんび','准备，预备')">
+                <input type="checkbox" onclick="event.stopPropagation()"/>
+                <div><strong>準備</strong><div style="font-size:11px;color:var(--ink-muted);">じゅんび</div></div>
+                <div>准备，预备</div>
+                <span class="pill" style="justify-content:center;">已学</span>
+                <div style="display:flex;gap:5px;justify-content:center;">
+                  <button class="icon-btn sm" onclick="event.stopPropagation(); macToast('▶ 播放录音')"><svg><use href="#ic-speaker"/></svg></button>
+                  <button class="icon-btn sm" title="编辑词卡" onclick="event.stopPropagation(); openMacEditor('準備')"><svg><use href="#ic-edit"/></svg></button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- MAC 3: STUDY -->
+          <section id="mac-study" class="mac-study-wrap hidden">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <div style="display:flex;align-items:center;gap:8px;">
+                <button class="btn sm" onclick="macGo('home')">← 返回 <span class="kbd">Esc</span></button>
+                <strong style="font-size:14px;">Kaishi 1.5k 中文版</strong>
+              </div>
+              <div style="display:flex;align-items:center;gap:7px;">
+                <button class="btn sm" onclick="macToast('已撤销上次评分')">↶ 撤销 <span class="kbd">Z</span></button>
+                <button class="btn sm" onclick="openMacEditor('町民')">✎ 编辑 <span class="kbd">E</span></button>
+                <span class="pill solid">12 / 41</span>
+              </div>
+            </div>
+            <div class="mac-study-card">
+              <div class="card-head"><span><span class="hole" style="margin-right:5px;"></span>复习 · 剩 19</span><span>FSRS-6</span></div>
+              <div class="card-body">
+                <div class="dict-word-row">
+                  <div>
+                    <div class="dict-word" style="font-size:34px;">町民</div>
+                    <div class="dict-meta"><span class="dict-kana">ちょうみん</span><span class="dict-pos">名词</span></div>
+                  </div>
+                  <div style="display:flex;gap:6px;">
+                    <button class="icon-btn" onclick="macToast('▶ 播放录音')"><svg><use href="#ic-speaker"/></svg></button>
+                    <button class="icon-btn solid" onclick="this.classList.toggle('solid')"><svg class="star-svg"><use href="#ic-star"/></svg></button>
+                  </div>
+                </div>
+                <div class="sec-label">释义</div>
+                <div class="dict-def" style="font-size:19px;">镇上的居民，城镇居民</div>
+                <div class="sec-label">例句</div>
+                <div class="dict-example" style="font-size:14.5px;">
+                  <div>町民の協力で祭りが成功した。</div>
+                  <div class="dict-example-zh">在镇上居民的协助下，祭典取得了成功。</div>
+                </div>
+              </div>
+              <div class="card-foot-4">
+                <button class="card-rate-btn" onclick="macToast('重来 · 10分')"><strong><span class="kbd">1</span> 重来</strong><span>10分</span></button>
+                <button class="card-rate-btn" onclick="macToast('困难 · 1天')"><strong><span class="kbd">2</span> 困难</strong><span>1天</span></button>
+                <button class="card-rate-btn" onclick="macToast('记得 · 4天')"><strong><span class="kbd">3</span> 记得</strong><span>4天</span></button>
+                <button class="card-rate-btn" onclick="macToast('很熟 · 9天')"><strong><span class="kbd">4</span> 很熟</strong><span>9天</span></button>
+              </div>
+            </div>
+            <div class="shortcut-bar">
+              <span><span class="kbd">Space</span> 翻面</span>
+              <span><span class="kbd">1</span>~<span class="kbd">4</span> 评分</span>
+              <span><span class="kbd">R</span> 朗读</span>
+              <span><span class="kbd">S</span> 收藏</span>
+              <span><span class="kbd">E</span> 弹窗编辑</span>
+              <span><span class="kbd">⌘ K</span> 快搜</span>
+            </div>
+          </section>
+
+          <!-- MAC 4: TODAY / STARRED / SETTINGS -->
+          <section id="mac-today" class="mac-scroll hidden">
+            <div class="mac-header"><h1 class="mac-h1"><span class="hole"></span>今日已学</h1><span class="pill solid">✓ 今日印章</span></div>
+            <div class="mac-deck-grid">
+              <div class="word-card" onclick="openMacReview('町民','ちょうみん','镇上的居民，城镇居民')"><div><div class="word-card-front">町民</div><div class="word-card-sub">ちょうみん · 镇上的居民</div></div><button class="icon-btn sm" onclick="event.stopPropagation();macToast('▶ 播放录音')"><svg><use href="#ic-speaker"/></svg></button></div>
+              <div class="word-card" onclick="openMacReview('resilient','/rɪˈzɪliənt/','有韧性的；能迅速恢复的')"><div><div class="word-card-front">resilient</div><div class="word-card-sub">/rɪˈzɪliənt/ · 有韧性的</div></div><button class="icon-btn sm" onclick="event.stopPropagation();macToast('▶ 播放录音')"><svg><use href="#ic-speaker"/></svg></button></div>
+            </div>
+          </section>
+
+          <section id="mac-starred" class="mac-scroll hidden">
+            <div class="mac-header"><h1 class="mac-h1"><span class="hole"></span>收藏夹</h1><button class="btn sm solid" onclick="macStudy('front')">▶ 练习收藏</button></div>
+            <div class="mac-deck-grid">
+              <div class="word-card" onclick="openMacReview('町民','ちょうみん','镇上的居民，城镇居民')"><div><div class="word-card-front">町民</div><div class="word-card-sub">Kaishi 1.5k</div></div><button class="icon-btn sm" onclick="event.stopPropagation();macToast('▶ 播放录音')"><svg><use href="#ic-speaker"/></svg></button></div>
+            </div>
+          </section>
+
+          <section id="mac-settings" class="mac-scroll hidden">
+            <div class="mac-header"><h1 class="mac-h1"><span class="hole"></span>设置与坚果云 WebDAV</h1><span class="pill">arm64 DMG</span></div>
+            <div class="opt-box">
+              <div class="opt-row" onclick="toggleBg()"><strong>底色主题</strong><span class="pill" id="macThemePill">暖纸白</span></div>
+              <div class="opt-row" onclick="macToast('词库同步完成 · 下载 6.2 KB')"><strong>1. 同步词库与进度（ETag 增量）</strong><span class="pill solid">立即同步</span></div>
+              <div class="opt-row" onclick="macToast('离线录音增量同步完成')"><strong>2. 同步离线音频包（只增不减）</strong><span class="pill">按需执行</span></div>
+            </div>
+          </section>
+
+          <div id="macToastBox" class="toast-bar hidden" style="left:auto;max-width:420px;">
+            <span id="macToastText"></span>
+            <span style="cursor:pointer;margin-left:12px;" onclick="document.getElementById('macToastBox').classList.add('hidden')">✕</span>
+          </div>
+
+          <div id="macModal" class="modal-backdrop hidden" onclick="this.classList.add('hidden')">
+            <div class="modal-box" onclick="event.stopPropagation()">
+              <div class="modal-head">
+                <div class="modal-title" id="macModalTitle">词卡编辑器</div>
+                <button class="btn sm sharp" onclick="document.getElementById('macModal').classList.add('hidden')">✕</button>
+              </div>
+              <div id="macModalBody"></div>
+              <div class="modal-actions" id="macModalActions"></div>
+            </div>
+          </div>
+        </main>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  function buildHeatmap(id) {
+    const levels = [0, 1, 2, 3, 2, 1, 0, 3, 3, 2, 1, 2, 3, 3, 2, 0, 1, 2, 3, 2, 3, 3, 2, 3];
+    let html = '';
+    for (let r = 0; r < 4; r++) for (let c = 0; c < 24; c++) {
+      const lv = levels[(c * 3 + r * 5) % levels.length];
+      html += `<div class="hm-cell ${lv ? 'l' + lv : ''}"></div>`;
+    }
+    document.getElementById(id).innerHTML = html;
+  }
+
+  /* iOS Navigation */
+  function iosGo(screen) {
+    ['library', 'study', 'today', 'starred', 'settings'].forEach(s =>
+      document.getElementById('ios-' + s).classList.toggle('hidden', s !== screen));
+  }
+
+  function iosStudy(state) {
+    iosGo('study');
+    ['ios-st-front', 'ios-st-back', 'ios-st-spell'].forEach(id => document.getElementById(id).classList.add('hidden'));
+    if (state === 'front') {
+      document.getElementById('iosStudyDeck').textContent = 'Kaishi 1.5k';
+      document.getElementById('ios-st-front').classList.remove('hidden');
+    } else if (state === 'back' || state === 'back-en') {
+      const en = state === 'back-en';
+      document.getElementById('iosStudyDeck').textContent = en ? 'IELTS 3611' : 'Kaishi 1.5k';
+      document.getElementById('iosBackWord').textContent = en ? 'resilient' : '町民';
+      document.getElementById('iosBackKana').textContent = en ? '/rɪˈzɪliənt/' : 'ちょうみん';
+      document.getElementById('iosBackPos').textContent = en ? 'adj.' : '名词';
+      document.getElementById('iosBackDef').textContent = en ? '有韧性的；能迅速恢复的' : '镇上的居民，城镇居民';
+      document.getElementById('iosBackEx').textContent = en ? 'Local ecosystems are remarkably resilient.' : '町民の協力で祭りが成功した。';
+      document.getElementById('iosBackExZh').textContent = en ? '当地生态系统展现出惊人的恢复力。' : '在镇上居民的协助下，祭典取得了成功。';
+      document.getElementById('ios-st-back').classList.remove('hidden');
+    } else {
+      document.getElementById('ios-st-spell').classList.remove('hidden');
+      const isEn = state === 'spell-en-kbd';
+      document.getElementById('iosStudyDeck').textContent = isEn ? 'IELTS 3611' : 'Kaishi 1.5k';
+      document.getElementById('iosSpellHead').textContent = isEn ? '默写 · 英语' : '默写 · 日语';
+      document.getElementById('iosSpellSub').textContent = isEn ? '拼出英文单词' : '写出假名读音';
+      document.getElementById('iosSpellMeaning').textContent = isEn ? 'adj. 有韧性的；能迅速恢复的' : '镇上的居民，城镇居民';
+      setIosSpellMode(isEn ? 'kbd' : 'tiles');
+    }
+  }
+
+  let iosSpellMode = 'kbd';
+  function setIosSpellMode(mode) {
+    iosSpellMode = mode;
+    const tiles = mode === 'tiles';
+    document.getElementById('ios-spell-tiles').classList.toggle('hidden', !tiles);
+    document.getElementById('ios-spell-kbd').classList.toggle('hidden', tiles);
+    document.getElementById('iosIme').classList.toggle('hidden', tiles);
+    document.getElementById('iosSpellToggleBtn').textContent = tiles ? '改用键盘' : '改用拼块';
+  }
+  function toggleIosSpellMode() { setIosSpellMode(iosSpellMode === 'tiles' ? 'kbd' : 'tiles'); }
+  function toggleIosIme() { document.getElementById('iosIme').classList.toggle('hidden'); }
+
+  function openIosReview(word, meta, def, ex) {
+    document.getElementById('iosModalTitle').textContent = word;
+    document.getElementById('iosModalBody').innerHTML = `
+      <div style="font-size:12.5px;color:var(--ink-sub);margin-bottom:8px;">${meta}</div>
+      <div class="sec-label">释义</div>
+      <div class="dict-def" style="font-size:15.5px;margin-bottom:10px;">${def}</div>
+      <div class="sec-label">例句</div>
+      <div class="dict-example">${ex}</div>
+    `;
+    document.getElementById('iosModal').classList.remove('hidden');
+  }
+
+  function iosTogglePill(row) {
+    const p = row.querySelector('.pill');
+    const on = p.classList.toggle('solid');
+    p.textContent = on ? '已开启' : '已关闭';
+  }
+
+  function iosToast(msg) {
+    const b = document.getElementById('iosToastBox');
+    document.getElementById('iosToastText').textContent = msg;
+    b.classList.remove('hidden');
+    clearTimeout(window._it);
+    window._it = setTimeout(() => b.classList.add('hidden'), 2800);
+  }
+
+  /* macOS Navigation */
+  function macGo(screen) {
+    ['home', 'deck', 'study', 'today', 'starred', 'settings'].forEach(s =>
+      document.getElementById('mac-' + s).classList.toggle('hidden', s !== screen));
+    document.querySelectorAll('[data-mnav]').forEach(b => b.classList.toggle('active', b.dataset.mnav === screen));
+  }
+  function macStudy() { macGo('study'); }
+
+  function openMacReview(word, kana, def) {
+    document.getElementById('macModalTitle').textContent = word;
+    document.getElementById('macModalBody').innerHTML = `
+      <div style="font-size:13px;color:var(--ink-sub);margin-bottom:8px;">${kana}</div>
+      <div class="sec-label">释义</div>
+      <div class="dict-def">${def}</div>
+    `;
+    document.getElementById('macModalActions').innerHTML = `
+      <button class="btn sharp" onclick="openMacEditor('${word}')">编辑词卡</button>
+      <button class="btn sharp solid" onclick="document.getElementById('macModal').classList.add('hidden')">关闭</button>
+    `;
+    document.getElementById('macModal').classList.remove('hidden');
+  }
+
+  function openMacEditor(word) {
+    document.getElementById('macModalTitle').textContent = word ? '词卡编辑器' : '新建牌组';
+    document.getElementById('macModalBody').innerHTML = word ? `
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <div><div class="sec-label">正面词面</div><input class="ink-input" value="${word}" /></div>
+        <div><div class="sec-label">中文释义</div><input class="ink-input" value="镇上的居民，城镇居民" /></div>
+      </div>
+    ` : `<div><div class="sec-label">牌组名称</div><input class="ink-input" placeholder="例如：JLPT N1 核心词" /></div>`;
+    document.getElementById('macModalActions').innerHTML = `
+      <button class="btn sharp" onclick="document.getElementById('macModal').classList.add('hidden')">取消</button>
+      <button class="btn sharp solid" onclick="document.getElementById('macModal').classList.add('hidden'); macToast('已保存（保留双轨进度）')">保存</button>
+    `;
+    document.getElementById('macModal').classList.remove('hidden');
+  }
+
+  function macToast(msg) {
+    const b = document.getElementById('macToastBox');
+    document.getElementById('macToastText').textContent = msg;
+    b.classList.remove('hidden');
+    clearTimeout(window._mt);
+    window._mt = setTimeout(() => b.classList.add('hidden'), 2800);
+  }
+
+  function toggleBg() {
+    const pure = document.body.classList.toggle('pure-white');
+    document.getElementById('bgBtn').textContent = pure ? '底色：纯白高对比' : '底色：暖纸白';
+    document.getElementById('bgBtn').classList.toggle('active', pure);
+    document.getElementById('iosThemePill').textContent = pure ? '纯白' : '纸感';
+    document.getElementById('macThemePill').textContent = pure ? '纯白高对比' : '暖纸白';
+  }
+
+  function toggleLights() {
+    const c = document.body.classList.toggle('color-lights');
+    document.getElementById('lightBtn').textContent = c ? 'Mac交通灯：经典彩色' : 'Mac交通灯：极简黑白';
+    document.getElementById('lightBtn').classList.toggle('active', c);
+  }
+
+  buildHeatmap('iosHeatmap');
+  buildHeatmap('macHeatmap');
+</script>
+</body>
+</html>
