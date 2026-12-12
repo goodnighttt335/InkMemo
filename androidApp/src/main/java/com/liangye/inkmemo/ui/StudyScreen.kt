@@ -99,6 +99,8 @@ fun StudyScreen(
     onExit: () -> Unit,
 ) {
     val bg = EinkPalette.background(settings.pureWhiteBg)
+    // A session uses a fixed set of distractors. Always derive the answer from the live card.
+    val tilePools = remember(deckId, spellingOnly, practiceFilters) { mutableMapOf<String, List<String>>() }
     val scheduled = !spellingOnly && practiceFilters == null
     val initialQueue = remember(deckId, spellingOnly, practiceFilters) {
         val now = System.currentTimeMillis()
@@ -468,8 +470,15 @@ fun StudyScreen(
                     val prompt = spellingPrompt
                     if (prompt != null) {
                         val target = prompt.target
-                        val tiles = remember(card.id, isCorrecting, target) {
-                            val pool = library.cardsOf(card.deckId).mapNotNull { it.spellPrompt()?.target }.filter { it != target }
+                        val tiles = remember(card.id, card.deckId, target, useSpellTiles) {
+                            if (!useSpellTiles) return@remember emptyList<String>()
+                            val pool = tilePools.getOrPut(card.deckId) {
+                                val chars = linkedSetOf<Char>()
+                                for (item in library.cards) if (item.deckId == card.deckId) {
+                                    item.spellPrompt()?.target?.forEach { chars.add(it) }
+                                }
+                                chars.map { it.toString() }
+                            }
                             buildSpellTiles(target, pool)
                         }
                         SpellingView(

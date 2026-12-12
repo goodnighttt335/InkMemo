@@ -20,6 +20,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -43,11 +44,10 @@ import app.kompakt.flashcards.core.moveDeck
 import app.kompakt.flashcards.core.nameTakenInFolder
 import app.kompakt.flashcards.core.resetDeck
 import app.kompakt.flashcards.core.newCardsStudiedOn
-import app.kompakt.flashcards.core.nextDue
 import app.kompakt.flashcards.core.practiceCards
 import app.kompakt.flashcards.core.sessionNewLimit
 import app.kompakt.flashcards.core.studyDay
-import app.kompakt.flashcards.core.studyTasks
+import app.kompakt.flashcards.core.studySummaries
 import com.liangye.inkmemo.data.InkMemoSettings
 import com.liangye.inkmemo.data.LibraryExport
 import com.liangye.inkmemo.OperationStatus
@@ -73,14 +73,16 @@ internal fun DeckScreen(
     val bg = EinkPalette.background(settings.pureWhiteBg)
     val ids = setOf(deck.id)
     val day = studyDay(now)
-    val cards = library.cardsOf(deck.id)
+    val cards = remember(library.cards, deck.id) { library.cardsOf(deck.id) }
+    val summaries = remember(cards, deck, now) { library.copy(cards = cards, decks = listOf(deck)).studySummaries(now) }
     val deckLimit = settings.dailyNewLimitFor(deck.id)
     val newLimit = library.sessionNewLimit(day, ids, settings::dailyNewLimitFor)
-    val tasks = library.studyTasks(ids, now, newLimit, shuffle = false)
+    val summary = summaries.getValue(deck.id)
+    val taskCount = summary.tasks(newLimit)
     val studiedNew = library.newCardsStudiedOn(day, ids)
-    val dueCount = cards.count { !it.review.isNew && it.review.due <= now }
+    val dueCount = summary.due
     val masteredCount = cards.count { it.review.reps > 0 && !it.review.relearning }
-    val next = library.nextDue(ids, now)
+    val next = summary.next
     var showBrowse by rememberSaveable(deck.id) { mutableStateOf(false) }
     var addingCard by rememberSaveable(deck.id) { mutableStateOf(false) }
     var editingCardId by rememberSaveable(deck.id) { mutableStateOf<String?>(null) }
@@ -272,7 +274,7 @@ internal fun DeckScreen(
                         color = EinkPalette.Ink,
                     )
                     Spacer(Modifier.height(6.dp))
-                    val spellDue = if (deck.spellEnabled) cards.count { it.spellReview != null && it.spellReview!!.due <= now } else 0
+                    val spellDue = summary.spelling
                     Text(
                         text = "已学 $masteredCount · 待复习 $dueCount${if (spellDue > 0) " · 默写 $spellDue" else ""}\n今日新学 $studiedNew/${if (deckLimit == 0) "不限" else deckLimit} · $nextLabel",
                         fontSize = EinkType.Secondary,
@@ -283,10 +285,10 @@ internal fun DeckScreen(
             }
 
             EinkBlockButton(
-                text = if (tasks.isNotEmpty()) "继续学习" else "暂无待学任务",
-                trailing = if (tasks.isNotEmpty()) "${tasks.size} 项 →" else null,
-                solid = tasks.isNotEmpty(),
-                onClick = { if (tasks.isNotEmpty()) onStartStudy() },
+                text = if (taskCount > 0) "继续学习" else "暂无待学任务",
+                trailing = if (taskCount > 0) "$taskCount 项 →" else null,
+                solid = taskCount > 0,
+                onClick = { if (taskCount > 0) onStartStudy() },
             )
             EinkBlockButton(
                 text = "拼写自测",

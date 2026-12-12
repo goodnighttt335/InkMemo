@@ -227,11 +227,11 @@ class MainActivity : ComponentActivity() {
         if (keys != null) {
             when (keyCode) {
                 KeyEvent.KEYCODE_VOLUME_DOWN -> {
-                    keys.onPrimary()
+                    if (event?.repeatCount == 0) keys.onPrimary()
                     return true
                 }
                 KeyEvent.KEYCODE_VOLUME_UP -> {
-                    keys.onAgain()
+                    if (event?.repeatCount == 0) keys.onAgain()
                     return true
                 }
             }
