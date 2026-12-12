@@ -1152,7 +1152,12 @@
               <div class="index-card-head"><span>学习与同步</span><span>STUDY & SYNC</span></div>
               <div class="opt-row"><strong>翻面/拼对后自动朗读</strong><span class="pill solid">已开启</span></div>
               <div class="opt-row"><strong>打乱学习顺序</strong><span class="pill solid">已开启</span></div>
-              <div class="opt-row"><strong>WebDAV 云同步</strong><span>CardsSync →</span></div>
+              <details><summary class="opt-row"><strong>云同步</strong><span>WebDAV / S3 →</span></summary>
+              <button class="nav-pill" onclick="remoteDemo.textContent='HTTPS 地址 · 账号 · 应用密码 · 目录'">WebDAV</button>
+              <button class="nav-pill" onclick="remoteDemo.textContent='HTTPS 端点 · 区域 · 桶名 · Access Key · Secret Key · 前缀'">S3</button>
+              <p id="remoteDemo">HTTPS 地址 · 账号 · 应用密码 · 目录</p>
+              <button class="nav-pill" onclick="this.textContent='已启用'">保存并启用</button>
+              <p>同步词库与进度　同步离线音频包</p></details>
             </div>
           </div>
           <div class="bottom-nav">

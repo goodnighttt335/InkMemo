@@ -140,6 +140,7 @@ class MainActivity : ComponentActivity() {
                             syncBusy = syncStatus.busy,
                             syncMessage = syncStatus.message,
                             onBack = { route = r.back },
+                            profile = settingsStore::profile,
                             onSaveWebDavConfig = model::saveSyncConfig,
                             onSyncLibrary = model::syncLibrary,
                             onSyncAudio = model::syncAudio,

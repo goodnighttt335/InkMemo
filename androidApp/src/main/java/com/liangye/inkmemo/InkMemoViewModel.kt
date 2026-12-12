@@ -134,7 +134,7 @@ internal class InkMemoViewModel(app: Application) : AndroidViewModel(app) {
         if (_syncStatus.value.busy) return
         val config = settingsStore.webDavConfig.value
         if (!config.isConfigured) {
-            _syncStatus.value = OperationStatus(message = "请在设置页保存 WebDAV 配置。")
+            _syncStatus.value = OperationStatus(message = "请在设置页保存云同步配置。")
             return
         }
         _syncStatus.value = OperationStatus(busy = true, message = busyMessage)

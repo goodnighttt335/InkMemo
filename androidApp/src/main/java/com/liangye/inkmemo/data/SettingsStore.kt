@@ -31,41 +31,54 @@ class SettingsStore(context: Context) {
     private val _settings = MutableStateFlow(read())
     val settings: StateFlow<InkMemoSettings> = _settings
     private val davPrefs = context.getSharedPreferences("inkmemo_webdav", Context.MODE_PRIVATE)
-    private val _webDavConfig = MutableStateFlow(WebDavConfig().let { defaults ->
+    private val s3Prefs = context.getSharedPreferences("inkmemo_s3", Context.MODE_PRIVATE)
+    private fun storage(provider: SyncProvider) = if (provider == SyncProvider.S3) s3Prefs else davPrefs
+
+    fun profile(provider: SyncProvider): WebDavConfig = with(storage(provider)) {
         WebDavConfig(
-            serverUrl = davPrefs.getString("server_url", null) ?: defaults.serverUrl,
-            username = davPrefs.getString("username", null).orEmpty(),
-            password = davPrefs.getString("password", null).orEmpty(),
-            remoteFolder = davPrefs.getString("remote_folder", null) ?: defaults.remoteFolder,
+            serverUrl = getString("server_url", null) ?: if (provider == SyncProvider.S3) "" else WebDavConfig().serverUrl,
+            username = getString("username", null).orEmpty(),
+            password = getString("password", null).orEmpty(),
+            remoteFolder = getString("remote_folder", null) ?: "InkMemoSync",
+            provider = provider,
+            bucket = getString("bucket", null).orEmpty(),
+            region = getString("region", null) ?: "us-east-1",
         )
-    })
+    }
+
+    private val _webDavConfig = MutableStateFlow(profile(
+        if (prefs.getBoolean("active_s3", false)) SyncProvider.S3 else SyncProvider.WebDAV
+    ))
     val webDavConfig: StateFlow<WebDavConfig> = _webDavConfig
 
     @Synchronized
     fun saveWebDavConfig(config: WebDavConfig) {
         val validated = config.validated()
         if (validated == _webDavConfig.value) return
-        davPrefs.edit().clear()
+        if (validated != profile(config.provider)) storage(config.provider).edit().clear()
+            .putString("bucket", validated.bucket)
+            .putString("region", validated.region)
             .putString("server_url", validated.serverUrl)
             .putString("username", validated.username)
             .putString("password", validated.password)
             .putString("remote_folder", validated.remoteFolder)
             .apply()
+        prefs.edit().putBoolean("active_s3", validated.provider == SyncProvider.S3).apply()
         _webDavConfig.value = validated
     }
 
     @Synchronized
     internal fun catalogCheckpoint(config: WebDavConfig): CatalogCheckpoint? {
         if (config != _webDavConfig.value) return null
-        val hash = davPrefs.getString("catalog_hash", null) ?: return null
-        val etag = davPrefs.getString("last_etag", null) ?: return null
+        val hash = storage(config.provider).getString("catalog_hash", null) ?: return null
+        val etag = storage(config.provider).getString("last_etag", null) ?: return null
         return CatalogCheckpoint(hash, etag)
     }
 
     @Synchronized
     internal fun saveCatalogCheckpoint(config: WebDavConfig, checkpoint: CatalogCheckpoint?) {
         if (config != _webDavConfig.value) return
-        davPrefs.edit()
+        storage(config.provider).edit()
             .putString("catalog_hash", checkpoint?.hash)
             .putString("last_etag", checkpoint?.lastEtag)
             .apply()
@@ -74,15 +87,15 @@ class SettingsStore(context: Context) {
     @Synchronized
     internal fun audioCheckpoint(config: WebDavConfig): AudioCheckpoint? {
         if (config != _webDavConfig.value) return null
-        val hash = davPrefs.getString("audio_hash", null) ?: return null
-        val etag = davPrefs.getString("audio_etag", null) ?: return null
+        val hash = storage(config.provider).getString("audio_hash", null) ?: return null
+        val etag = storage(config.provider).getString("audio_etag", null) ?: return null
         return AudioCheckpoint(hash, etag)
     }
 
     @Synchronized
     internal fun saveAudioCheckpoint(config: WebDavConfig, checkpoint: AudioCheckpoint?) {
         if (config != _webDavConfig.value) return
-        davPrefs.edit()
+        storage(config.provider).edit()
             .putString("audio_hash", checkpoint?.hash)
             .putString("audio_etag", checkpoint?.etag)
             .apply()
@@ -91,7 +104,7 @@ class SettingsStore(context: Context) {
     @Synchronized
     internal fun syncedAudioPacks(config: WebDavConfig): Set<String> {
         if (config != _webDavConfig.value) return emptySet()
-        return davPrefs.getStringSet("synced_audio_packs", emptySet())?.toSet() ?: emptySet()
+        return storage(config.provider).getStringSet("synced_audio_packs", emptySet())?.toSet() ?: emptySet()
     }
 
     @Synchronized
@@ -99,7 +112,7 @@ class SettingsStore(context: Context) {
         if (config != _webDavConfig.value) return
         val current = syncedAudioPacks(config)
         if (packFile in current) return
-        davPrefs.edit()
+        storage(config.provider).edit()
             .putStringSet("synced_audio_packs", current + packFile)
             .apply()
     }
