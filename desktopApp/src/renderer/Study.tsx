@@ -65,10 +65,11 @@ export function Study({ state, deck, speak, star, edit, exit, action }: {
       else if (key === 'r') { event.preventDefault(); speak(current) }
       else if (key === 's') { event.preventDefault(); star(current) }
       else if (key === 'e') { event.preventDefault(); edit(current) }
-      else if (key === 'm' && spell) { event.preventDefault(); switchMode() }
-      else if (key === 'h' && spell) { event.preventDefault(); void run('hint') }
-      else if (key === 'backspace' && spell && mode === 'tiles') { event.preventDefault(); setPicked((ids) => ids.slice(0, -1)) }
-      else if (key === 'enter' && spell && input.trim()) { event.preventDefault(); void run('check', input) }
+      else if (key === 'm' && spell && !state.spellPassed) { event.preventDefault(); switchMode() }
+      else if (key === 'h' && spell && !state.spellPassed) { event.preventDefault(); void run('hint') }
+      else if (key === 'backspace' && spell && !state.spellPassed && mode === 'tiles') { event.preventDefault(); setPicked((ids) => ids.slice(0, -1)) }
+      else if ((key === 'enter' || event.code === 'Space') && state.spellPassed) { event.preventDefault(); void run('next') }
+      else if (key === 'enter' && spell && !state.spellPassed && input.trim()) { event.preventDefault(); void run('check', input) }
     }
     document.addEventListener('keydown', handler)
     return () => document.removeEventListener('keydown', handler)
@@ -93,22 +94,22 @@ export function Study({ state, deck, speak, star, edit, exit, action }: {
       </article> : <article className="study-card-desktop">
         <div className="index-card-head">
           <span><Hole /> {recognition ? '认词' : spell?.isJapanese ? '日语默写' : '英语默写'} · 剩 {state.remaining}</span>
-          <span>{state.correcting ? '纠错' : recognition ? 'FSRS-6' : mode === 'tiles' ? '拼块模式' : '键盘模式'}</span>
+          <span>{state.spellPassed ? '✓ 拼写正确' : state.correcting ? '纠错' : recognition ? 'FSRS-6' : mode === 'tiles' ? '拼块模式' : '键盘模式'}</span>
         </div>
         <div className="study-card-body">
           <div className={`dict-word-row ${recognition && !state.revealed ? 'front-only' : ''}`}>
-            {recognition ? <div className="dictionary-word">
+            {recognition || state.spellPassed ? <div className="dictionary-word">
               <h1 className="dict-word">{displayText(current.front)}</h1>
-              {state.revealed && detail?.reading && <div className="dict-meta"><span className="dict-kana">{detail.reading}</span></div>}
+              {(state.revealed || state.spellPassed) && detail?.reading && <div className="dict-meta"><span className="dict-kana">{detail.reading}</span></div>}
             </div> : <div><div className="sec-label">根据释义回想拼写</div><div className="dict-def">{spell?.meaning}</div></div>}
             <div className="inline-actions">
-              {spell && <button className="pill" onClick={switchMode}>{mode === 'tiles' ? '改用键盘' : '改用拼块'} <Key>M</Key></button>}
+              {spell && !state.spellPassed && <button className="pill" onClick={switchMode}>{mode === 'tiles' ? '改用键盘' : '改用拼块'} <Key>M</Key></button>}
               <Actions card={current} speak={speak} star={star} />
             </div>
           </div>
-          {recognition && state.revealed && <DictionaryBody card={current} detail={detail} />}
+          {(recognition && state.revealed || state.spellPassed) && <DictionaryBody card={current} detail={detail} />}
           {recognition && !state.revealed && <p className="view-sub">按空格查看释义与例句</p>}
-          {spell && <>
+          {spell && !state.spellPassed && <>
             {mode === 'tiles' ? <>
               <div className="spell-picked-row"><div className="spell-picked-chars" aria-label="已选拼块">
                 {picked.map((id) => <button type="button" className="picked-chip" key={id} onClick={() => setPicked((ids) => ids.filter((i) => i !== id))}>{spell.tiles[id]}</button>)}
@@ -127,6 +128,7 @@ export function Study({ state, deck, speak, star, edit, exit, action }: {
           <button className="card-rate-btn" key={id} disabled={busy} onClick={() => void run('rate', id)}>
             <strong><Key>{i + 1}</Key> {label}</strong><span>{state.intervals[i]}</span></button>,
         )}</div> : <button className="card-foot-reveal" disabled={busy} onClick={() => void run('reveal')}>显示答案 <Key>Space</Key></button> :
+          state.spellPassed ? <button className="card-foot-reveal" disabled={busy} onClick={() => void run('next')}>下一题 <Key>Enter</Key></button> :
           <div className="spell-foot-2"><button className="spell-foot-btn" disabled={busy} onClick={() => void run('hint')}>不会，看答案 <Key>H</Key></button>
             <button className="spell-foot-btn solid" disabled={busy || !input.trim()} onClick={() => void run('check', input)}>检查 <Key>Enter</Key></button></div>}
       </article>}

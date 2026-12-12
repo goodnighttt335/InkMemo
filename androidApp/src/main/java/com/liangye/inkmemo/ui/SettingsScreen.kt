@@ -88,7 +88,7 @@ fun SettingsScreen(
                 headerLeft = { Text("学习与同步", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = EinkPalette.Ink) },
                 headerRight = { Text("STUDY & SYNC", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = EinkPalette.InkMuted) },
             ) {
-                SettingsSwitchRow("翻面后自动朗读", settings.autoPronounce) {
+                SettingsSwitchRow("翻面/拼对后自动朗读", settings.autoPronounce) {
                     onUpdateSettings { it.copy(autoPronounce = !it.autoPronounce) }
                 }
                 EinkDashedDivider()

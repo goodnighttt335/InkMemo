@@ -178,6 +178,7 @@ internal class BridgeStudy(text: String, options: String, time: Double) {
     private var session = LearningSession(queue(library(text)))
     private var revealed = false
     private var correcting = false
+    private var spellPassedCardId: String? = null
     private var undo: StudyUndo? = null
     private var tiles: List<String> = emptyList()
     private var tileTarget: String? = null
@@ -187,6 +188,7 @@ internal class BridgeStudy(text: String, options: String, time: Double) {
         val previousSession = session
         val previousReveal = revealed
         val previousCorrection = correcting
+        val previousSpellPassed = spellPassedCardId
         val previousUndo = undo
         val previousTiles = tiles
         val previousTarget = tileTarget
@@ -195,6 +197,7 @@ internal class BridgeStudy(text: String, options: String, time: Double) {
             session = previousSession
             revealed = previousReveal
             correcting = previousCorrection
+            spellPassedCardId = previousSpellPassed
             undo = previousUndo
             tiles = previousTiles
             tileTarget = previousTarget
@@ -229,26 +232,29 @@ internal class BridgeStudy(text: String, options: String, time: Double) {
             revealed = false
             correcting = false
         }
-        val task = session.queue.firstOrNull()
-        val card = task?.let { byId[it.cardId] }
-        val spell = if (task?.kind == StudyKind.SPELLING) card?.spellPrompt() else null
-        if (tileTarget != spell?.target) {
+        val passedCard = spellPassedCardId?.let { byId[it] }
+        if (spellPassedCardId != null && passedCard == null) spellPassedCardId = null
+        val task = if (passedCard == null) session.queue.firstOrNull() else null
+        val card = passedCard ?: task?.let { byId[it.cardId] }
+        val spell = if (passedCard != null || task?.kind == StudyKind.SPELLING) card?.spellPrompt() else null
+        if (passedCard == null && tileTarget != spell?.target) {
             tileTarget = spell?.target
             tiles = spell?.let { buildSpellTiles(it.target) }.orEmpty()
         }
         return Json.stringify(mapOf(
             "library" to LibraryCodec.encode(data),
             "card" to card?.view(),
-            "kind" to task?.kind?.name,
-            "revealed" to revealed,
+            "kind" to if (passedCard != null) StudyKind.SPELLING.name else task?.kind?.name,
+            "revealed" to (revealed || passedCard != null),
             "correcting" to correcting,
+            "spellPassed" to (passedCard != null),
             "notice" to notice,
             "speak" to spoken,
             "rated" to rated,
             "free" to (free || practiceSpelling),
             "remaining" to session.queue.size,
             "completed" to completed,
-            "paused" to session.paused,
+            "paused" to (passedCard == null && session.paused),
             "section" to session.section.description,
             "canUndo" to (undo != null),
             "intervals" to if (card == null) emptyList() else Rating.entries.map { Fsrs.formatInterval((fsrs.next(card.review, it, now).due - now).coerceAtLeast(60_000L)) },
@@ -263,7 +269,14 @@ internal class BridgeStudy(text: String, options: String, time: Double) {
         val now = time.toLong()
         if (command == "state") return state(data, now)
         if (command == "continue") {
+            spellPassedCardId = null
             session = session.continueSection()
+            return state(data, now)
+        }
+        if (command == "next" && spellPassedCardId != null) {
+            spellPassedCardId = null
+            correcting = false
+            tileTarget = null
             return state(data, now)
         }
         if (command == "undo") {
@@ -276,6 +289,7 @@ internal class BridgeStudy(text: String, options: String, time: Double) {
             revealed = true
             return state(restored, now)
         }
+        if (spellPassedCardId != null) return state(data, now)
         if (session.paused) return state(data, now)
         val task = session.queue.firstOrNull() ?: return state(data, now)
         val card = data.cards.firstOrNull { it.id == task.cardId } ?: return state(data, now)
@@ -313,7 +327,8 @@ internal class BridgeStudy(text: String, options: String, time: Double) {
             correcting = false
             undo = null
             tileTarget = null
-            return state(data, now, rated = !free && !practiceSpelling && step.rating != null)
+            spellPassedCardId = card.id
+            return state(data, now, notice = "✓ 拼写正确", spoken = card.id, rated = !free && !practiceSpelling && step.rating != null)
         }
         return state(data, now)
     }

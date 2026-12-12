@@ -34,7 +34,7 @@ export function Settings({ snapshot, settings, saveDav, sync, busy, importFiles,
               value={limit} onChange={(event) => setLimit(event.target.value)} /><button className="btn sm">保存</button></div>
           </form>
           {toggle('shuffle', '随机学习顺序', '在共享内核的复习分桶内打乱')}
-          {toggle('autoPronounce', '翻面后自动朗读', '优先播放本地录音')}
+          {toggle('autoPronounce', '翻面 / 拼对后自动朗读', '优先播放本地录音')}
         </IndexCard>
         <IndexCard title="文件、备份与音频维护" stamp="FILES">
           <button className="opt-row opt-button" onClick={importFiles}><span><strong>导入词库 / 离线音频包</strong><span className="opt-desc">.apkg / .txt / .csv / library.json / word-audio.zip</span></span><span className="pill">打开 →</span></button>

@@ -23,7 +23,7 @@ export interface CardDescription {
 export interface StudyOptions { decks?: string[]; filters?: string[]; free?: boolean; spelling?: boolean }
 export type StudyCard = Pick<Card, 'id' | 'deck' | 'front' | 'back' | 'star'>
 export interface StudyState {
-  card: StudyCard | null; kind: 'RECOGNITION' | 'SPELLING' | null; revealed: boolean; correcting: boolean;
+  card: StudyCard | null; kind: 'RECOGNITION' | 'SPELLING' | null; revealed: boolean; correcting: boolean; spellPassed?: boolean;
   notice: string | null; speak: string | null; free: boolean; remaining: number; completed: number; paused: boolean;
   section: string; canUndo: boolean; intervals: string[]; spell: { meaning: string; isJapanese: boolean; length: number; tiles: string[] } | null
 }

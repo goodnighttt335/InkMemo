@@ -15,6 +15,7 @@ private struct StudyState: Decodable {
     let kind: String?
     let revealed: Bool
     let correcting: Bool
+    let spellPassed: Bool?
     let notice: String?
     let speak: String?
     let rated: Bool
@@ -79,7 +80,9 @@ struct StudyView: View {
                     summary(state)
                 } else if let card = state.card {
                     Group {
-                        if let spell = state.spell {
+                        if state.spellPassed == true {
+                            spellPassedCard(state, card: card)
+                        } else if let spell = state.spell {
                             spelling(state, card: card, spell: spell)
                         } else {
                             recognition(state, card: card)
@@ -241,6 +244,40 @@ struct StudyView: View {
             } else {
                 footer(solid: true, action: { act("reveal") }) { Text("显示答案").inkFont(14.5, .heavy) }
             }
+        }
+        .inkCard(radius: 14, width: 2)
+    }
+
+    private func spellPassedCard(_ state: StudyState, card: Card) -> some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 6) {
+                Hole()
+                Text("✓ 拼写正确").inkFont(11.5, .heavy)
+                Spacer()
+                cardMenu(card)
+            }
+            .padding(.horizontal, 12).padding(.vertical, 7)
+            InkRule(dashed: true, width: 1.5)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack(alignment: .top, spacing: 10) {
+                        Text(store.plain(card.front)).inkFont(28, .black, .serif)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer()
+                        HStack(spacing: 5) {
+                            CardTools(card: card)
+                        }
+                    }
+                    .padding(.bottom, 10)
+                    InkRule(width: 1.5)
+                    DictionaryBody(card: card).id(card.id)
+                }
+                .padding(14)
+                .frame(maxWidth: .infinity, alignment: .topLeading)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            InkRule(width: 2)
+            footer(solid: true, action: { act("next") }) { Text("下一题").inkFont(14.5, .heavy) }
         }
         .inkCard(radius: 14, width: 2)
     }

@@ -124,6 +124,7 @@ fun StudyScreen(
     var spellFeedback by remember { mutableStateOf<String?>(null) }
     var spellHintUsed by remember { mutableStateOf(false) }
     var isCorrecting by remember { mutableStateOf(false) }
+    var spellPassedNextSession by remember { mutableStateOf<LearningSession?>(null) }
     var cardPanel by rememberSaveable(deckId) { mutableStateOf<CardPanel?>(null) }
     var editingId by rememberSaveable(deckId) { mutableStateOf<String?>(null) }
     var lastRating by remember { mutableStateOf<LastRating?>(null) }
@@ -146,6 +147,14 @@ fun StudyScreen(
         spellFeedback = null
         spellHintUsed = false
         isCorrecting = false
+        spellPassedNextSession = null
+    }
+
+    fun advanceSpellPassed() {
+        val next = spellPassedNextSession ?: return
+        playback?.stop()
+        session = next
+        resetAnswer()
     }
 
     LaunchedEffect(task, card == null, spellingPrompt != null) {
@@ -258,9 +267,18 @@ fun StudyScreen(
         }
     }
 
-    DisposableEffect(renderedSession, revealed, cardPanel, settings.volumeKeyStudy, settings.autoPronounce) {
-        if (!settings.volumeKeyStudy || session.paused || cardPanel != null || task == null || task.kind != StudyKind.RECOGNITION) {
+    DisposableEffect(renderedSession, revealed, spellPassedNextSession, cardPanel, settings.volumeKeyStudy, settings.autoPronounce) {
+        if (!settings.volumeKeyStudy || session.paused || cardPanel != null || task == null ||
+            (task.kind != StudyKind.RECOGNITION && spellPassedNextSession == null)
+        ) {
             onRegisterKeyHandler(null)
+        } else if (spellPassedNextSession != null) {
+            onRegisterKeyHandler(
+                StudyKeyCallbacks(
+                    onPrimary = ::advanceSpellPassed,
+                    onAgain = ::advanceSpellPassed,
+                ),
+            )
         } else {
             onRegisterKeyHandler(
                 StudyKeyCallbacks(
@@ -425,6 +443,27 @@ fun StudyScreen(
                             onRate = ::rateRecognition,
                         )
                     }
+                } else if (spellPassedNextSession != null) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "✓ 拼写正确",
+                            fontSize = EinkType.Secondary,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = EinkPalette.Ink,
+                            modifier = Modifier.padding(start = 16.dp, top = 12.dp),
+                        )
+                        RecognitionBackView(
+                            card = card,
+                            bg = bg,
+                            modifier = Modifier.weight(1f),
+                            onPlay = onPlayCard,
+                            onToggleStar = onToggleStarCard,
+                        )
+                    }
+                    CardFooterRevealButton(
+                        text = "下一题",
+                        onClick = ::advanceSpellPassed,
+                    )
                 } else {
                     val prompt = spellingPrompt
                     if (prompt != null) {
@@ -452,6 +491,7 @@ fun StudyScreen(
                                 if (session !== renderedSession) return@submit
                                 lastRating = null
                                 if (isSpellCorrect(spellInput, target)) {
+                                    if (settings.autoPronounce) playback?.play(card)
                                     if (isCorrecting) {
                                         val res = session.spellingCorrected()
                                         val committedRating = res.rating
@@ -459,7 +499,7 @@ fun StudyScreen(
                                             val now = System.currentTimeMillis()
                                             onUpdateLibrary { it.applyStudyResult(task, committedRating, committedRating, now) }
                                         }
-                                        session = res.session
+                                        spellPassedNextSession = res.session
                                         spellInput = ""
                                         spellFeedback = null
                                         isCorrecting = false
@@ -470,7 +510,7 @@ fun StudyScreen(
                                             val now = System.currentTimeMillis()
                                             onUpdateLibrary { it.applyStudyResult(task, committedRating, committedRating, now) }
                                         }
-                                        session = res.session
+                                        spellPassedNextSession = res.session
                                         spellInput = ""
                                         spellFeedback = null
                                         spellHintUsed = false
