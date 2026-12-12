@@ -80,7 +80,6 @@ private struct HeatmapCell: View {
                     hatch.addLine(to: CGPoint(x: x + size.height, y: 0))
                     x += step
                 }
-                context.clipToLayer { _ in }
                 context.stroke(hatch, with: .color(Ink.black), lineWidth: level == 1 ? 1 : 1.5)
             }
             context.stroke(shape, with: .color(Ink.black), lineWidth: 1)

@@ -161,6 +161,7 @@ final class AppStore: ObservableObject {
     private(set) var canWriteSettings = true
     private var toastTask: Task<Void, Never>?
     private var cachedAudio: [String: Data]?
+    private var descriptionCache: [String: CardDescription] = [:]
 
     var libraryURL: URL { directory.appendingPathComponent("library.json") }
     var audioURL: URL { directory.appendingPathComponent("word-audio.zip") }
@@ -237,13 +238,20 @@ final class AppStore: ObservableObject {
     func currentCard(_ id: String) -> Card? { library.cards.first { $0.id == id } }
 
     func description(_ card: Card) -> CardDescription? {
-        try? readJSON(call("describe", ["front": card.front, "back": card.back]))
+        let key = "\(card.front)\u{0}\(card.back)"
+        if let cached = descriptionCache[key] { return cached }
+        guard let parsed: CardDescription = try? readJSON(call("describe", text: "", ["front": card.front, "back": card.back])) else {
+            return nil
+        }
+        if descriptionCache.count > 2000 { descriptionCache.removeAll(keepingCapacity: true) }
+        descriptionCache[key] = parsed
+        return parsed
     }
 
     func plain(_ text: String) -> String { (try? call("plain", text: text)) ?? text }
 
     func day(_ time: Double = nowMillis()) -> Int {
-        (try? call("day", time: time)).flatMap { Int($0) } ?? 0
+        (try? call("day", text: "", time: time)).flatMap { Int($0) } ?? 0
     }
 
     func activity(through today: Int) -> [Int: Set<String>] {
@@ -299,7 +307,7 @@ final class AppStore: ObservableObject {
     }
 
     func play(_ card: Card, manual: Bool = true) {
-        let key = try? call("audioEntry", ["front": card.front, "back": card.back])
+        let key = try? call("audioEntry", text: "", ["front": card.front, "back": card.back])
         let clip = key.flatMap { try? audioEntries()[$0] }
         let info = description(card)
         let english = card.front.range(of: "[A-Za-z]", options: .regularExpression) != nil
