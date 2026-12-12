@@ -11,13 +11,23 @@ android {
         applicationId = "com.liangye.inkmemo"
         minSdk = 29
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
+    }
+
+    signingConfigs {
+        create("distribution") {
+            storeFile = rootProject.file("build/distribution.jks")
+            storePassword = System.getenv("STORE_PASSWORD")
+            keyAlias = System.getenv("KEY_ALIAS")
+            keyPassword = System.getenv("KEY_PASSWORD")
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
+            if (System.getenv("STORE_PASSWORD") != null) signingConfig = signingConfigs.getByName("distribution")
         }
     }
 

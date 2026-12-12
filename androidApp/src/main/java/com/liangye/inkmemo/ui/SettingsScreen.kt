@@ -39,6 +39,7 @@ fun SettingsScreen(
     onOpenWebDav: () -> Unit,
     onImport: () -> Unit,
     onExportBackup: () -> Unit,
+    onCheckUpdates: () -> Unit = {},
     backupBusy: Boolean = false,
     backupMessage: String? = null,
     onDismissToast: () -> Unit = {},
@@ -105,6 +106,8 @@ fun SettingsScreen(
                     value = if (webDavConfig.isConfigured) "${webDavConfig.provider} · 已配置 →" else "未配置 →",
                     onClick = onOpenWebDav,
                 )
+                EinkDashedDivider()
+                SettingsRow("检查更新", "GitHub →", onClick = onCheckUpdates)
             }
 
             EinkIndexCard(

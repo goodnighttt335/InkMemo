@@ -76,6 +76,8 @@ class MainActivity : ComponentActivity() {
 
             val now = System.currentTimeMillis()
             EinkWindow(EinkPalette.background(settings.pureWhiteBg), settings.fontScale) {
+                var checkUpdates by remember { mutableStateOf(false) }
+                com.liangye.inkmemo.ui.UpdateDialog(checkUpdates) { checkUpdates = false }
                 when (val r = route) {
                     is Route.Tab -> when (r.tab) {
                         MainTab.LIBRARY -> LibraryScreen(
@@ -119,6 +121,7 @@ class MainActivity : ComponentActivity() {
                             webDavConfig = webDavConfig,
                             statusMessage = statusMessage,
                             onUpdateSettings = { settingsStore.update(it) },
+                            onCheckUpdates = { checkUpdates = true },
                             onOpenWebDav = { route = Route.WebDav() },
                             onImport = { pickImport(false) },
                             onExportBackup = model::exportBackup,
