@@ -13,26 +13,32 @@ class IosBridge {
 
     @Throws(Exception::class)
     fun call(operation: String, text: String, payload: String, time: Double): String {
-        val args = Json.parse(payload) as? Map<*, *> ?: error("参数格式无效")
-        fun value(key: String) = args[key] as? String
-        fun required(key: String) = requireNotNull(value(key)) { "缺少参数：$key" }
-        return when (operation) {
-            "validate" -> bridgeValidateLibrary(text)
-            "search" -> bridgeSearchLibrary(text, required("query"))
-            "describe" -> bridgeDescribeCard(required("front"), required("back"))
-            "plain" -> bridgePlainText(text)
-            "ankiText" -> RichText.plain(AnkiText.toText(text, html = null))
-            "edit" -> bridgeEditLibrary(text, required("operation"), Json.stringify(args["fields"]), time)
-            "importFiles" -> bridgeImportDeckFiles(text, Json.stringify(args["files"]), time)
-            "mergeLibrary" -> LibraryCodec.encode(mergeLibraries(LibraryCodec.decode(text, true), LibraryCodec.decode(required("remote"), true)).merged)
-            "split" -> bridgeSplitLibrary(text)
-            "mergeSplit" -> bridgeMergeSplitLibrary(text, value("catalog"), value("progress"), value("legacy"))
-            "deckText" -> bridgeDeckTextExport(text, required("id"))
-            "audioEntry" -> bridgeAudioEntry(required("front"), required("back"))
-            "audioEntries" -> Json.stringify(bridgeAudioEntries(text).toList())
-            "hash" -> platformSha256Hex(text.encodeToByteArray())
-            "day" -> studyDay(time.toLong()).toString()
-            else -> error("未知内核操作：$operation")
+        try {
+            val args = Json.parse(payload) as? Map<*, *> ?: error("参数格式无效")
+            fun value(key: String) = args[key] as? String
+            fun required(key: String) = requireNotNull(value(key)) { "缺少参数：$key" }
+            return when (operation) {
+                "validate" -> bridgeValidateLibrary(text)
+                "search" -> bridgeSearchLibrary(text, required("query"))
+                "describe" -> bridgeDescribeCard(required("front"), required("back"))
+                "plain" -> bridgePlainText(text)
+                "ankiText" -> RichText.plain(AnkiText.toText(text, html = null))
+                "edit" -> bridgeEditLibrary(text, required("operation"), Json.stringify(args["fields"]), time)
+                "importFiles" -> bridgeImportDeckFiles(text, Json.stringify(args["files"]), time)
+                "mergeLibrary" -> LibraryCodec.encode(mergeLibraries(LibraryCodec.decode(text, true), LibraryCodec.decode(required("remote"), true)).merged)
+                "split" -> bridgeSplitLibrary(text)
+                "mergeSplit" -> bridgeMergeSplitLibrary(text, value("catalog"), value("progress"), value("legacy"))
+                "deckText" -> bridgeDeckTextExport(text, required("id"))
+                "audioEntry" -> bridgeAudioEntry(required("front"), required("back"))
+                "audioEntries" -> Json.stringify(bridgeAudioEntries(text).toList())
+                "hash" -> platformSha256Hex(text.encodeToByteArray())
+                "day" -> studyDay(time.toLong()).toString()
+                else -> error("未知内核操作：$operation")
+            }
+        } catch (e: Exception) {
+            throw e
+        } catch (t: Throwable) {
+            throw IllegalStateException(t.message ?: t::class.simpleName ?: "内核异常")
         }
     }
 
