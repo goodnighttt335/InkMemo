@@ -193,4 +193,9 @@ jobs:
       - uses: softprops/action-gh-release@v2
         with:
           generate_release_notes: true
+          body: |
+            ### macOS 首次打开说明
+            由于未使用付费 Apple 开发者证书公证，首次打开若提示「Apple 无法验证」，请任选一种方式放行：
+            1. **系统设置（推荐）**：弹窗点「完成」→ 打开 **系统设置 → 隐私与安全性** → 拉到底部点 **「仍要打开」**。
+            2. **终端命令**：拖入「应用程序」后执行 `xattr -cr /Applications/InkMemo.app`。
           files: artifacts/*

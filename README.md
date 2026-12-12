@@ -73,7 +73,9 @@
 
 - **Android（阅星瞳 S4 等墨水屏设备）**：下载 `InkMemo-*-android.apk` 直接安装。
 - **Windows**：下载 `InkMemo-*-win-x64-portable.exe`（免安装便携版）或 `InkMemo-*-win-x64-setup.exe`（安装版）。
-- **macOS（Apple Silicon）**：下载 `InkMemo-*-arm64.dmg` 拖入「应用程序」。
+- **macOS（Apple Silicon）**：下载 `InkMemo-*-arm64.dmg` 拖入「应用程序」。由于未使用付费 Apple 开发者证书公证，首次打开若提示「Apple 无法验证」，请任选一种方式放行：
+  - **系统设置（推荐）**：弹窗点「完成」→ 打开 **系统设置 → 隐私与安全性** → 拉到底部点 **「仍要打开」**。
+  - **终端命令**：拖入「应用程序」后执行 `xattr -cr /Applications/InkMemo.app`。
 - **iOS 16.0+** 下载 `InkMemo-*-ios-unsigned.ipa`，使用 SideStore 自签安装。分支验证产物可在 [Actions](https://github.com/goodnighttt335/InkMemo/actions/workflows/release.yml) 对应运行的 `ios-unsigned-ipa` 中下载。
 
 ---

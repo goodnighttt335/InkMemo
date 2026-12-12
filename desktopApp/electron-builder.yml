@@ -33,3 +33,17 @@ mac:
   identity: "-"
   hardenedRuntime: false
   gatekeeperAssess: false
+dmg:
+  background: assets/dmg-background.png
+  iconSize: 84
+  window:
+    width: 540
+    height: 380
+  contents:
+    - x: 145
+      y: 162
+      type: file
+    - x: 395
+      y: 162
+      type: link
+      path: /Applications
