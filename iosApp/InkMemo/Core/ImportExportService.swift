@@ -239,7 +239,7 @@ enum ImportExportService {
             decksCSV[path.isEmpty ? "Anki" : path, default: ["front,back"]].append("\(quote(front)),\(quote(back))")
             if let reference = firstSound(fields["VocabAudio"] ?? "") ?? raw.lazy.compactMap(firstSound).first,
                let name = media[reference], let clip = entries[name], (1...clipLimit).contains(clip.count) {
-                let key = try store.call("audioEntry", ["front": front, "back": back])
+                let key = try store.call("audioEntry", text: "", ["front": front, "back": back])
                 if audio[key] == nil { audio[key] = clip }
             }
         }

@@ -162,6 +162,7 @@ final class AppStore: ObservableObject {
     private var toastTask: Task<Void, Never>?
     private var cachedAudio: [String: Data]?
     private var descriptionCache: [String: CardDescription] = [:]
+    private var plainCache: [String: String] = [:]
 
     var libraryURL: URL { directory.appendingPathComponent("library.json") }
     var audioURL: URL { directory.appendingPathComponent("word-audio.zip") }
@@ -248,7 +249,16 @@ final class AppStore: ObservableObject {
         return parsed
     }
 
-    func plain(_ text: String) -> String { (try? call("plain", text: text)) ?? text }
+    func plain(_ text: String) -> String {
+        if let cached = plainCache[text] { return cached }
+        if !text.contains("<") && !text.contains("&") && !text.contains("\n") && !text.contains("\r") {
+            return text
+        }
+        let result = (try? call("plain", text: text)) ?? text
+        if plainCache.count > 2000 { plainCache.removeAll(keepingCapacity: true) }
+        plainCache[text] = result
+        return result
+    }
 
     func day(_ time: Double = nowMillis()) -> Int {
         (try? call("day", text: "", time: time)).flatMap { Int($0) } ?? 0
