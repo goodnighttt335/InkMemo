@@ -155,14 +155,16 @@ private struct DeckRow: View {
         let cards = store.library.cards.filter { $0.deck == deck.id }
         let now = nowMillis()
         let due = cards.filter { $0.isDue(at: now) }.count
+        let spellDue = deck.spell == true ? cards.filter { $0.isSpellDue(at: now) }.count : 0
         let new = cards.filter { ($0.reps ?? 0) == 0 }.count
         let learned = store.library.newStudyDay == store.day(now) ? store.library.newCardsStudiedByDeck?[deck.id] ?? 0 : 0
         let goal = store.settings.limits?[deck.id] ?? store.settings.dailyLimit ?? 20
         let beyondGoal = goal > 0 && learned >= goal
         let allowance = goal == 0 ? new : beyondGoal ? goal : goal - learned
-        let count = due + min(new, allowance)
+        let count = due + spellDue + min(new, allowance)
         let goalText = goal == 0 ? "\(learned)" : "\(learned)/\(goal)"
-        let action = beyondGoal && new > 0 ? "加学" : learned > 0 ? "继续" : "开始"
+        let action = beyondGoal && due == 0 && spellDue == 0 && new > 0 ? "加学" : (learned > 0 || due > 0 || spellDue > 0) ? "继续" : "开始"
+        let spellText = spellDue > 0 ? " · 默写 \(spellDue)" : (deck.spell == true ? " · 默写已开" : "")
         VStack(alignment: .leading, spacing: 7) {
             HStack(spacing: 6) {
                 Button {
@@ -176,7 +178,7 @@ private struct DeckRow: View {
                 }
                 .buttonStyle(.plain)
                 if count > 0 {
-                    Chip(title: "\(action) \(count)", solid: due > 0) {
+                    Chip(title: "\(action) \(count)", solid: due > 0 || spellDue > 0) {
                         nav.presentStudy(StudyRequest(title: deck.name, decks: [deck.id]))
                     }.fixedSize()
                 } else {
@@ -187,14 +189,14 @@ private struct DeckRow: View {
             Button {
                 nav.screen = .deck(deck.id)
             } label: {
-                Text("新学 \(goalText) · 复习 \(due)" + (deck.spell == true ? " · 默写已开" : ""))
+                Text("新学 \(goalText) · 复习 \(due)\(spellText)")
                     .inkFont(11.5, .medium).foregroundStyle(Ink.sub)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             .buttonStyle(.plain)
         }
         .padding(.horizontal, 12).padding(.vertical, 11)
-        .inkCard(radius: 13, width: due > 0 ? 2 : 1.5)
+        .inkCard(radius: 13, width: (due > 0 || spellDue > 0) ? 2 : 1.5)
     }
 }
 

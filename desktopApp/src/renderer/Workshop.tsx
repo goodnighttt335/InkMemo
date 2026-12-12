@@ -55,12 +55,13 @@ export function Workshop({ snapshot, deck, initialCard, speak, review, change, c
   }
   const completed = snapshot.library.newStudyDay === snapshot.today ? snapshot.library.newCardsStudiedByDeck[deck.id] ?? 0 : 0
   const limit = snapshot.settings.dailyLimits[deck.id] ?? snapshot.settings.dailyLimit
+  const spellDue = deck.spell ? cards.filter((card) => card.spellReview && card.spellReview.due <= now).length : 0
 
   return <section className="workshop-layout">
     <div className="workshop-main">
       <header className="deck-banner">
         <div><div className="deck-path">{folderPath(snapshot, deck.folder)}</div><h1 className="view-title"><Hole />{deck.name}</h1>
-          <p className="view-sub">总计 {cards.length} 张 · 到期 {reviewCount(cards)} · 今日新学 {completed}/{limit || '不限'}</p></div>
+          <p className="view-sub">总计 {cards.length} 张 · 到期 {reviewCount(cards, now)}{spellDue > 0 ? ` · 默写 ${spellDue}` : ''} · 今日新学 {completed}/{limit || '不限'}</p></div>
         <div className="header-actions">
           <button className={`pill ${deck.spell ? 'solid' : ''}`} onClick={() => void change('deckSpelling', { id: deck.id, enabled: !deck.spell })}>
             学习中默写：{deck.spell ? '开' : '关'}</button>

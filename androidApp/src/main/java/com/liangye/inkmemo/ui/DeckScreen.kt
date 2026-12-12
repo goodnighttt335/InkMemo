@@ -272,8 +272,9 @@ internal fun DeckScreen(
                         color = EinkPalette.Ink,
                     )
                     Spacer(Modifier.height(6.dp))
+                    val spellDue = if (deck.spellEnabled) cards.count { it.spellReview != null && it.spellReview!!.due <= now } else 0
                     Text(
-                        text = "已学 $masteredCount · 待复习 $dueCount\n今日新学 $studiedNew/${if (deckLimit == 0) "不限" else deckLimit} · $nextLabel",
+                        text = "已学 $masteredCount · 待复习 $dueCount${if (spellDue > 0) " · 默写 $spellDue" else ""}\n今日新学 $studiedNew/${if (deckLimit == 0) "不限" else deckLimit} · $nextLabel",
                         fontSize = EinkType.Secondary,
                         lineHeight = 20.sp,
                         color = EinkPalette.InkSub,

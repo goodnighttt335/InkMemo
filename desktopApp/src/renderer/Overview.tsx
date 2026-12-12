@@ -99,11 +99,13 @@ export function Overview({ snapshot, open, start, spell, importFiles }: {
   const learned = library.newStudyDay === today ? library.newCardsStudied : 0
   const spellDecks = new Set(library.decks.filter((deck) => deck.spell).map((deck) => deck.id))
   const now = Date.now()
-  const due = reviewCount(library.cards, now) + library.cards.filter((card) => card.spellReview && card.spellReview.due <= now &&
+  const reviewDue = reviewCount(library.cards, now)
+  const spellDue = library.cards.filter((card) => card.spellReview && card.spellReview.due <= now &&
     spellDecks.has(card.deck)).length
+  const relearnCount = library.cards.filter((c) => c.relearn).length
   const stats = [
     ['今日新学', settings.dailyLimit ? `${learned} / ${settings.dailyLimit}` : String(learned), settings.dailyLimit ? `距目标 ${Math.max(0, settings.dailyLimit - learned)} 张` : '每日新卡不限'],
-    ['待复习（含到期默写）', String(due), `重学 ${library.cards.filter((c) => c.relearn).length} 张`],
+    ['待复习', String(reviewDue), spellDue > 0 ? `重学 ${relearnCount} · 另默写到期 ${spellDue}` : `重学 ${relearnCount} 张`],
     ['已掌握卡片', String(library.cards.filter((c) => c.reps > 0 && c.s > 21).length), '稳定性超过 21 天'],
     ['连续打卡', `${streak} 天`, activity[today] ? '今日已打卡' : '今日待打卡'],
   ]
@@ -121,11 +123,12 @@ export function Overview({ snapshot, open, start, spell, importFiles }: {
         const owned = perDeck.get(deck.id) ?? []
         const limit = settings.dailyLimits[deck.id] ?? settings.dailyLimit
         const used = library.newStudyDay === today ? library.newCardsStudiedByDeck[deck.id] ?? 0 : 0
+        const deckSpellDue = deck.spell ? owned.filter((card) => card.spellReview && card.spellReview.due <= now).length : 0
         return <article className="deck-card" key={deck.id} onClick={() => open(deck.id)}>
           <div className="deck-card-top"><div><button className="deck-title text-button" onClick={(e) => { e.stopPropagation(); open(deck.id) }}><Hole />{deck.name}</button>
             <div className="deck-path">{folderPath(snapshot, deck.folder)} / {owned.length} 张卡片</div></div>
             <button className="pill solid" disabled={!owned.length} onClick={(e) => { e.stopPropagation(); start(deck.id) }}>学习 →</button></div>
-          <div className="deck-meta"><span>新学 {used}/{limit || '不限'} · 复习 {reviewCount(owned)} · 默写{deck.spell ? '已开' : '未开'}</span>
+          <div className="deck-meta"><span>新学 {used}/{limit || '不限'} · 复习 {reviewCount(owned, now)}{deckSpellDue > 0 ? ` · 默写 ${deckSpellDue}` : deck.spell ? ' · 默写已开' : ' · 默写未开'}</span>
             <div className="inline-actions"><button className="pill" disabled={!owned.length} onClick={(e) => { e.stopPropagation(); spell(deck.id) }}>拼写自测</button>
               <button className="pill" onClick={(e) => { e.stopPropagation(); open(deck.id) }}>管理</button></div></div>
         </article>

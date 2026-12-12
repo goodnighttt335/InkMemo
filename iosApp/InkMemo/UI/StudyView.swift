@@ -348,9 +348,12 @@ struct StudyView: View {
                         selected.append(index)
                         store.triggerHaptic()
                     } label: {
-                        Text(tileLabel(spell.tiles[index])).inkFont(16, .heavy, .monospaced).frame(maxWidth: .infinity)
+                        Text(used ? "·" : tileLabel(spell.tiles[index]))
+                            .inkFont(16, .heavy, .monospaced)
+                            .foregroundStyle(used ? Ink.muted : Ink.black)
+                            .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(InkButtonStyle(solid: used, compact: false))
+                    .buttonStyle(InkButtonStyle(solid: false, compact: false))
                     .disabled(used)
                     .accessibilityLabel(spell.tiles[index] == " " ? "空格" : spell.tiles[index])
                 }

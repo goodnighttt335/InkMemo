@@ -39,7 +39,7 @@ struct SettingsView: View {
                             store.updateSettings { $0.shuffle = $0.shuffle == false }
                         }
                         InkRule(dashed: true, width: 1.5)
-                        SettingRow(title: "翻面／拼对后自动朗读", value: store.settings.autoSpeak == false ? "已关闭" : "已开启", pill: true, solid: store.settings.autoSpeak != false) {
+                        SettingRow(title: "翻面后自动朗读", value: store.settings.autoSpeak == false ? "已关闭" : "已开启", pill: true, solid: store.settings.autoSpeak != false) {
                             store.updateSettings { $0.autoSpeak = $0.autoSpeak == false }
                         }
                     }

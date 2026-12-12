@@ -115,7 +115,7 @@ export function Study({ state, deck, speak, star, edit, exit, action }: {
                 {picked.length === 0 && <span className="view-sub">点击下方拼块作答（{spell.length} 格）</span>}
               </div><IconButton icon="backspace" label="退格" onClick={() => setPicked((ids) => ids.slice(0, -1))} /></div>
               <div className="spell-tiles">{spell.tiles.map((letter, id) => <button type="button" className="spell-tile" key={id}
-                disabled={picked.includes(id) || busy} onClick={() => setPicked((ids) => [...ids, id])}>{picked.includes(id) ? ' ' : letter}</button>)}</div>
+                disabled={picked.includes(id) || busy} onClick={() => setPicked((ids) => [...ids, id])}>{picked.includes(id) ? '·' : letter}</button>)}</div>
             </> : <form onSubmit={(event) => { event.preventDefault(); if (typed.trim()) void run('check', typed) }}>
               <input className="ink-input spell-input" aria-label="默写答案" autoComplete="off" spellCheck={false}
                 placeholder={spell.isJapanese ? '输入假名读音…' : '输入英文拼写…'} value={typed} onChange={(event) => setTyped(event.target.value)} />

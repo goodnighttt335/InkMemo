@@ -313,7 +313,7 @@ internal class BridgeStudy(text: String, options: String, time: Double) {
             correcting = false
             undo = null
             tileTarget = null
-            return state(data, now, spoken = card.id, rated = !free && !practiceSpelling && step.rating != null)
+            return state(data, now, rated = !free && !practiceSpelling && step.rating != null)
         }
         return state(data, now)
     }

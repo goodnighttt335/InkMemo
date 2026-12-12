@@ -452,7 +452,6 @@ fun StudyScreen(
                                 if (session !== renderedSession) return@submit
                                 lastRating = null
                                 if (isSpellCorrect(spellInput, target)) {
-                                    if (settings.autoPronounce) playback?.play(card)
                                     if (isCorrecting) {
                                         val res = session.spellingCorrected()
                                         val committedRating = res.rating
@@ -887,26 +886,33 @@ private fun SpellingView(
 
                 Spacer(Modifier.height(14.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    val remaining = tiles.indices.filter { it !in pickedIndices }
-                    remaining.chunked(4).forEach { rowIndices ->
+                    tiles.indices.toList().chunked(4).forEach { rowIndices ->
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                             rowIndices.forEach { tileIdx ->
+                                val picked = tileIdx in pickedIndices
                                 val ch = tiles[tileIdx]
                                 Box(
                                     modifier = Modifier
                                         .weight(1f)
                                         .clip(EinkShapes.Button)
-                                        .border(1.5.dp, EinkPalette.Ink, EinkShapes.Button)
+                                        .border(1.5.dp, if (picked) EinkPalette.InkMuted else EinkPalette.Ink, EinkShapes.Button)
                                         .background(EinkPalette.PureWhite)
-                                        .einkClickable {
-                                            val next = pickedIndices + tileIdx
-                                            pickedIndices = next
-                                            onInputChange(next.joinToString("") { tiles.getOrNull(it).orEmpty() })
-                                        }
+                                        .then(
+                                            if (picked) Modifier else Modifier.einkClickable {
+                                                val next = pickedIndices + tileIdx
+                                                pickedIndices = next
+                                                onInputChange(next.joinToString("") { tiles.getOrNull(it).orEmpty() })
+                                            },
+                                        )
                                         .padding(vertical = 10.dp),
                                     contentAlignment = Alignment.Center,
                                 ) {
-                                    Text(ch, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = EinkPalette.Ink)
+                                    Text(
+                                        text = if (picked) "·" else ch,
+                                        fontSize = 17.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (picked) EinkPalette.InkMuted else EinkPalette.Ink,
+                                    )
                                 }
                             }
                             repeat(4 - rowIndices.size) {
