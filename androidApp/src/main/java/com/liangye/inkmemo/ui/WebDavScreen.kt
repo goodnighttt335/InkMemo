@@ -24,6 +24,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.liangye.inkmemo.data.SyncProvider
 import com.liangye.inkmemo.data.InkMemoSettings
 import com.liangye.inkmemo.data.WebDavConfig
 
@@ -31,6 +32,7 @@ import com.liangye.inkmemo.data.WebDavConfig
 internal fun WebDavScreen(
     settings: InkMemoSettings,
     webDavConfig: WebDavConfig,
+    profile: (SyncProvider) -> WebDavConfig,
     syncBusy: Boolean,
     syncMessage: String?,
     onBack: () -> Unit,
@@ -40,18 +42,25 @@ internal fun WebDavScreen(
     onClearSyncStatus: () -> Unit,
 ) {
     val bg = EinkPalette.background(settings.pureWhiteBg)
-    var server by remember(webDavConfig) { mutableStateOf(webDavConfig.serverUrl) }
-    var username by remember(webDavConfig) { mutableStateOf(webDavConfig.username) }
-    var password by remember(webDavConfig) { mutableStateOf(webDavConfig.password) }
-    var folder by remember(webDavConfig) { mutableStateOf(webDavConfig.remoteFolder) }
+    var provider by remember { mutableStateOf(webDavConfig.provider) }
+    val selected = remember(provider, webDavConfig) { profile(provider) }
+    val s3 = provider == SyncProvider.S3
+    var bucket by remember(selected) { mutableStateOf(selected.bucket) }
+    var region by remember(selected) { mutableStateOf(selected.region) }
+    var server by remember(selected) { mutableStateOf(selected.serverUrl) }
+    var username by remember(selected) { mutableStateOf(selected.username) }
+    var password by remember(selected) { mutableStateOf(selected.password) }
+    var folder by remember(selected) { mutableStateOf(selected.remoteFolder) }
     var configError by remember { mutableStateOf<String?>(null) }
     var savedNotice by remember { mutableStateOf<String?>(null) }
     var confirmAudioSync by rememberSaveable { mutableStateOf(false) }
 
+    val draft = WebDavConfig(server, username, password, folder, provider, bucket, region)
+    val ready = draft == webDavConfig && webDavConfig.isConfigured
     if (confirmAudioSync) {
         EinkConfirmDialog(
             title = "同步离线音频包",
-            body = "离线音频包体积较大，将从 WebDAV 下载或上传缺失录音文件，确定现在同步吗？",
+            body = "离线音频包体积较大，将从 $provider 下载或上传缺失录音文件，确定现在同步吗？",
             confirmLabel = "开始同步",
             bg = bg,
             onConfirm = onSyncAudio,
@@ -65,7 +74,7 @@ internal fun WebDavScreen(
             .background(bg),
     ) {
         EinkTopBar(
-            title = "WebDAV 云同步",
+            title = "云同步 · $provider",
             bg = bg,
             left = {
                 Text(
@@ -89,35 +98,45 @@ internal fun WebDavScreen(
                 EinkIndexCard(
                     borderWidth = 1.5.dp,
                     headerLeft = { Text("服务器与账号配置", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = EinkPalette.Ink) },
-                    headerRight = { Text(if (webDavConfig.isConfigured) "已配置" else "未配置", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = EinkPalette.InkMuted) },
+                    headerRight = { Text(if (ready) "已启用" else "请保存后同步", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = EinkPalette.InkMuted) },
                 ) {
                     Column(
                         modifier = Modifier.padding(14.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
+                        EinkBlockButton(if (s3) "切换到 WebDAV" else "切换到 S3", solid = false, enabled = !syncBusy) {
+                            provider = if (s3) SyncProvider.WebDAV else SyncProvider.S3
+                            savedNotice = null
+                            configError = null
+                            onClearSyncStatus()
+                        }
+                        if (s3) {
+                            EinkInput("桶名 Bucket", bucket) { bucket = it.trim(); configError = null }
+                            EinkInput("区域 Region", region) { region = it.trim(); configError = null }
+                        }
                         EinkInput(
-                            "服务器地址",
+                            if (s3) "HTTPS 端点（不含桶名）" else "服务器地址",
                             server,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
                         ) { server = it; configError = null; savedNotice = null }
                         EinkInput(
-                            "账号",
+                            if (s3) "Access Key ID" else "账号",
                             username,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, autoCorrectEnabled = false),
                         ) { username = it; configError = null; savedNotice = null }
                         EinkInput(
-                            "第三方应用密码",
+                            if (s3) "Secret Key" else "第三方应用密码",
                             password,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                             visualTransformation = PasswordVisualTransformation(),
                         ) { password = it; configError = null; savedNotice = null }
                         EinkInput("远端目录", folder) { folder = it; configError = null; savedNotice = null }
                         configError?.let { Text(it, fontSize = EinkType.Secondary, color = EinkPalette.Ink) }
-                        savedNotice?.let { Text(it, fontSize = EinkType.Secondary, fontWeight = FontWeight.Bold, color = EinkPalette.Ink) }
-                        EinkBlockButton("保存同步配置", solid = true, enabled = !syncBusy) {
-                            runCatching { onSaveWebDavConfig(WebDavConfig(server, username, password, folder)) }
+                        if (ready) savedNotice?.let { Text(it, fontSize = EinkType.Secondary, fontWeight = FontWeight.Bold, color = EinkPalette.Ink) }
+                        EinkBlockButton("保存并启用 $provider", solid = true, enabled = !syncBusy) {
+                            runCatching { onSaveWebDavConfig(draft) }
                                 .onSuccess { savedNotice = "同步配置已保存" }
-                                .onFailure { error -> configError = error.message ?: "无法保存同步配置" }
+                                .onFailure { error -> configError = error.message ?: "无法保存并启用 $provider" }
                         }
                     }
                 }
@@ -135,14 +154,14 @@ internal fun WebDavScreen(
                             text = if (syncBusy) "同步中…" else "1. 同步词库与进度",
                             trailing = "秒级 →",
                             solid = true,
-                            enabled = !syncBusy,
+                            enabled = !syncBusy && ready,
                             onClick = onSyncLibrary,
                         )
                         EinkBlockButton(
                             text = "2. 同步离线音频包",
                             trailing = "需确认 →",
                             solid = false,
-                            enabled = !syncBusy,
+                            enabled = !syncBusy && ready,
                             onClick = { confirmAudioSync = true },
                         )
                     }

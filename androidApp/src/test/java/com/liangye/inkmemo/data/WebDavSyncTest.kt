@@ -183,6 +183,25 @@ class WebDavSyncTest {
         return bytes.toByteArray()
     }
 
+    private val s3 = WebDavConfig("https://example.org", "key", "secret", "墨 记/+%", SyncProvider.S3, "demo")
+
+    @Test fun s3RejectsUnsafeEndpoints() {
+        assertThrows(IllegalArgumentException::class.java) { s3.copy(serverUrl = "http://example.org").validated() }
+        assertThrows(IllegalArgumentException::class.java) { s3.copy(remoteFolder = "../data").validated() }
+    }
+
+    @Test fun s3UsesEncodedKeysAndConditionalWritesWithoutMkcol() {
+        val server = TestDav()
+        val client = server.client(s3)
+        client.ensureFolder()
+        val version = client.put("progress.json.gz", gzipBody("one"), null)
+        assertEquals("/demo/%E5%A2%A8%20%E8%AE%B0/%2B%25/progress.json.gz", server.requests.single().url.encodedPath)
+        assertEquals("one", client.get("progress.json.gz") { it.readGzipText() }!!.value)
+        client.put("progress.json.gz", gzipBody("two"), version)
+        assertThrows(WebDavConflict::class.java) { client.put("progress.json.gz", gzipBody("stale"), version) }
+        assertTrue(server.requests.all { it.header("Authorization")!!.startsWith("AWS4-HMAC-SHA256 ") })
+    }
+
     private class TestDav {
         private data class Resource(val bytes: ByteArray, val etag: String)
         private val files = mutableMapOf<String, Resource>()
@@ -198,13 +217,13 @@ class WebDavSyncTest {
 
         fun writes() = requests.filter { it.method == "PUT" }.map { it.url.pathSegments.last() }
 
-        fun client(): WebDavClient {
+        fun client(config: WebDavConfig? = null): WebDavClient {
             val http = OkHttpClient.Builder().addInterceptor { chain ->
                 val request = chain.request()
                 requests += request
                 respond(request)
             }.build()
-            return WebDavClient(WebDavConfig("https://dav.example.test/dav/", "account", "secret", "备份/墨记"), http)
+            return WebDavClient(config ?: WebDavConfig("https://dav.example.test/dav/", "account", "secret", "备份/墨记"), http)
         }
 
         private fun respond(request: Request): Response {

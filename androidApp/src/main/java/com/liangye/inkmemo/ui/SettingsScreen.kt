@@ -101,8 +101,8 @@ fun SettingsScreen(
                 }
                 EinkDashedDivider()
                 SettingsRow(
-                    title = "WebDAV 云同步",
-                    value = if (webDavConfig.isConfigured) "坚果云 · 已配置 →" else "未配置 →",
+                    title = "云同步",
+                    value = if (webDavConfig.isConfigured) "${webDavConfig.provider} · 已配置 →" else "未配置 →",
                     onClick = onOpenWebDav,
                 )
             }
