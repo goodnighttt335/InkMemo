@@ -18,7 +18,7 @@ struct LibraryView: View {
                 IconButton(icon: .search, label: "搜索词卡", small: true) { nav.screen = .search }
                 Chip(title: store.syncing ? "同步中" : "同步词库") {
                     if store.settings.dav == nil { nav.screen = .webdav }
-                    else { Task { await SyncService.run(.both, store: store) } }
+                    else { Task { await SyncService.run(.library, store: store) } }
                 }
                 .disabled(store.syncing)
                 Menu {
