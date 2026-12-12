@@ -4,6 +4,23 @@ import kotlin.test.*
 import kotlin.test.Test
 
 class LearningTest {
+    @Test fun summaryMatchesActualTasksAndNextDue() {
+        val ids = setOf("d")
+        for (enabled in listOf(true, false)) {
+            var data = library(enabled)
+            for (i in 0..5) {
+                val rating = if (i % 2 == 0) Rating.GOOD else Rating.AGAIN
+                data = data.applyStudyResult(StudyTask(i.toString()), rating, rating, now)
+                for (time in listOf(now, now + DAY_MS * 30)) {
+                    val summary = data.studySummaries(time).getValue("d")
+                    assertEquals(data.nextDue(ids, time), summary.next)
+                    for (limit in listOf(0, 1, Int.MAX_VALUE))
+                        assertEquals(data.studyTasks(ids, time, limit).size, summary.tasks(limit))
+                }
+            }
+        }
+    }
+
     private val now = 1700000000000L
     private val task = StudyTask("0")
     private fun library(enabled: Boolean = true) = LibraryData(

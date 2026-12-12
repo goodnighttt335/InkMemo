@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -59,7 +58,6 @@ internal fun EinkDialog(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color(0xD9FFFFFF))
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -72,12 +70,6 @@ internal fun EinkDialog(
                     .widthIn(max = 460.dp)
                     .fillMaxWidth(0.9f),
             ) {
-                Box(
-                    modifier = Modifier
-                        .matchParentSize()
-                        .offset(x = 5.dp, y = 6.dp)
-                        .background(EinkPalette.Ink),
-                )
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()

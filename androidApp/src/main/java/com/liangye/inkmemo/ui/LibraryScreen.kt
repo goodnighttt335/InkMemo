@@ -33,7 +33,6 @@ import app.kompakt.flashcards.core.Folder
 import app.kompakt.flashcards.core.Fsrs
 import app.kompakt.flashcards.core.LibraryData
 import app.kompakt.flashcards.core.ReviewState
-import app.kompakt.flashcards.core.cardsOf
 import app.kompakt.flashcards.core.deck
 import app.kompakt.flashcards.core.folder
 import app.kompakt.flashcards.core.decksUnder
@@ -44,11 +43,10 @@ import com.liangye.inkmemo.OperationStatus
 import com.liangye.inkmemo.data.LibraryExport
 import app.kompakt.flashcards.core.deleteDeck
 import app.kompakt.flashcards.core.newCardsStudiedOn
-import app.kompakt.flashcards.core.nextDue
 import app.kompakt.flashcards.core.remainingNewCards
 import app.kompakt.flashcards.core.sessionNewLimit
 import app.kompakt.flashcards.core.studyDay
-import app.kompakt.flashcards.core.studyTasks
+import app.kompakt.flashcards.core.studySummaries
 import app.kompakt.flashcards.core.todayStudied
 import com.liangye.inkmemo.data.InkMemoSettings
 
@@ -103,8 +101,8 @@ internal fun LibraryScreen(
     val day = studyDay(now)
     val studiedToday = library.todayStudied(day)
     val totalToday = studiedToday.learned.size + studiedToday.reviewed.size
-    val allIds = library.decks.map { it.id }.toSet()
-    val totalDue = library.cards.count { it.deckId in allIds && !it.review.isNew && it.review.due <= now }
+    val summaries = remember(library, now) { library.studySummaries(now) }
+    val totalDue = summaries.values.sumOf { it.due }
     val mastered = library.cards.count { it.review.reps > 0 && !it.review.relearning }
     var collapsed by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
     val rows = remember(library.folders, library.decks, collapsed) { library.visibleRows(collapsed.toSet()) }
@@ -209,17 +207,18 @@ internal fun LibraryScreen(
                 val ids = setOf(deck.id)
                 val deckLimit = settings.dailyNewLimitFor(deck.id)
                 val newLimit = library.sessionNewLimit(day, ids, settings::dailyNewLimitFor)
-                val tasks = library.studyTasks(ids, now, newLimit, shuffle = false)
+                val summary = summaries.getValue(deck.id)
+                val taskCount = summary.tasks(newLimit)
                 val studiedNew = library.newCardsStudiedOn(day, ids)
                 val newRemaining = library.remainingNewCards(deckLimit, day, ids)
                 val goalReached = deckLimit > 0 && newRemaining == 0
-                val dueCount = library.cards.count { it.deckId == deck.id && !it.review.isNew && it.review.due <= now }
-                val spellDue = if (deck.spellEnabled) library.cards.count { it.deckId == deck.id && it.spellReview != null && it.spellReview!!.due <= now } else 0
+                val dueCount = summary.due
+                val spellDue = summary.spelling
                 val todayDone = goalReached && dueCount == 0 && spellDue == 0
-                val next = library.nextDue(ids, now)
+                val next = summary.next
 
                 val subText = buildString {
-                    if (deckLimit > 0) append("今日新学 $studiedNew/$deckLimit") else append("共 ${library.cardsOf(deck.id).size} 词")
+                    if (deckLimit > 0) append("今日新学 $studiedNew/$deckLimit") else append("共 ${summary.total} 词")
                     if (dueCount > 0) append(" · 复习 $dueCount")
                     if (spellDue > 0) append(" · 默写 $spellDue")
                     if (todayDone) {
@@ -230,13 +229,13 @@ internal fun LibraryScreen(
                     }
                 }
                 val ctaLabel = when {
-                    todayDone && tasks.isNotEmpty() -> "加学 ${tasks.size}"
+                    todayDone && taskCount > 0 -> "加学 $taskCount"
                     todayDone -> "已完成 ✓"
-                    tasks.isNotEmpty() && (studiedNew > 0 || dueCount > 0) -> "继续 ${tasks.size}"
-                    tasks.isNotEmpty() -> "开始 ${tasks.size}"
+                    taskCount > 0 && (studiedNew > 0 || dueCount > 0) -> "继续 $taskCount"
+                    taskCount > 0 -> "开始 $taskCount"
                     else -> "暂无"
                 }
-                val featured = tasks.isNotEmpty() && !todayDone
+                val featured = taskCount > 0 && !todayDone
 
                 Column(
                     modifier = Modifier
@@ -270,7 +269,7 @@ internal fun LibraryScreen(
                         EinkActionChip(
                             label = ctaLabel,
                             solid = featured,
-                            onClick = { if (tasks.isNotEmpty()) onStartStudy(deck.id) else onOpenDeck(deck.id) },
+                            onClick = { if (taskCount > 0) onStartStudy(deck.id) else onOpenDeck(deck.id) },
                         )
                     }
                     EinkDashedDivider(modifier = Modifier.padding(vertical = 8.dp))

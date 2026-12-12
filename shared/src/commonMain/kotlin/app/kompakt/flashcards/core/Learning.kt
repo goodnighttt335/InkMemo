@@ -16,17 +16,16 @@ fun LibraryData.interleaveSpelling(
     val enabled = decks.filter { it.id in deckIds && it.spellEnabled }.mapTo(hashSetOf()) { it.id }
     val spells = cards.filter { it.deckId in enabled && it.spellReview?.due?.let { due -> due <= now } == true && it.spellPrompt() != null }
         .orderByDueBuckets(now, shuffle, random) { it.spellReview!! }
-    var dueTasks = recognition.filter { !it.review.isNew }.map { StudyTask(it.id) }
+    val dueTasks = recognition.filter { !it.review.isNew }.mapTo(ArrayList()) { StudyTask(it.id) }
     val newTasks = recognition.filter { it.review.isNew }.map { StudyTask(it.id) }
     spells.forEachIndexed { i, c ->
         val sibling = StudyTask(c.id)
-        val hadSibling = sibling in dueTasks
-        dueTasks = dueTasks.filterNot { it == sibling }
+        val hadSibling = dueTasks.remove(sibling)
         val at = (i * 3).coerceAtMost(dueTasks.size)
-        dueTasks = dueTasks.take(at) + StudyTask(c.id, StudyKind.SPELLING) + dueTasks.drop(at)
+        dueTasks.add(at, StudyTask(c.id, StudyKind.SPELLING))
         if (hadSibling) {
             val recognitionAt = (at + 5).coerceAtMost(dueTasks.size)
-            dueTasks = dueTasks.take(recognitionAt) + sibling + dueTasks.drop(recognitionAt)
+            dueTasks.add(recognitionAt, sibling)
         }
     }
     return dueTasks + newTasks
@@ -72,4 +71,41 @@ fun LibraryData.undoRecognitionRating(before: Card, applied: Card, day: Long, no
         spellOverrideAt = if (spellChanged) spellUndoAt else current.spellOverrideAt,
         newStudyUndo = if (undoNew) NewStudyUndo(day, applied.deckId, reviewUndoAt) else current.newStudyUndo,
     ))
+}
+
+/** Count normal study tasks without sorting, allocating a queue or interleaving siblings. */
+class StudySummary {
+    var total = 0
+        private set
+    var fresh = 0
+        private set
+    var due = 0
+        private set
+    var spelling = 0
+        private set
+    var next: Long? = null
+        private set
+
+    fun tasks(newLimit: Int) = due + spelling + minOf(fresh, newLimit.coerceAtLeast(0))
+
+    internal fun add(card: Card, enabled: Boolean, now: Long) {
+        total++
+        if (card.review.isNew) fresh++ else {
+            if (card.isDue(now)) due++
+            val time = if (card.review.relearning) now else card.review.due
+            next = minOf(next ?: time, time)
+        }
+        val spell = card.spellReview
+        if (enabled && spell != null && card.spellPrompt() != null) {
+            if (spell.due <= now) spelling++
+            next = minOf(next ?: spell.due, spell.due)
+        }
+    }
+}
+
+fun LibraryData.studySummaries(now: Long): Map<String, StudySummary> {
+    val summaries = decks.associate { it.id to StudySummary() }
+    val enabled = decks.filter { it.spellEnabled }.mapTo(hashSetOf()) { it.id }
+    for (card in cards) summaries[card.deckId]?.add(card, card.deckId in enabled, now)
+    return summaries
 }
