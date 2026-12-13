@@ -83,7 +83,6 @@ data class StudyKeyCallbacks(
     val onAgain: () -> Unit,
 )
 
-private enum class CardPanel { ACTIONS, NEW, EDIT }
 private data class LastRating(val session: LearningSession, val before: Card, val applied: Card?, val day: Long)
 
 @Composable
@@ -127,21 +126,17 @@ fun StudyScreen(
     var spellHintUsed by remember { mutableStateOf(false) }
     var isCorrecting by remember { mutableStateOf(false) }
     var spellPassedNextSession by remember { mutableStateOf<LearningSession?>(null) }
-    var cardPanel by rememberSaveable(deckId) { mutableStateOf<CardPanel?>(null) }
-    var editingId by rememberSaveable(deckId) { mutableStateOf<String?>(null) }
     var lastRating by remember { mutableStateOf<LastRating?>(null) }
     var undoMessage by remember { mutableStateOf<String?>(null) }
 
     val renderedSession = session
     val task = renderedSession.queue.firstOrNull()
     val card = task?.let { t -> library.cards.firstOrNull { it.id == t.cardId && (deckId == null || it.deckId == deckId) } }
-    val editingCard = library.cards.firstOrNull { editingId != null && it.id == editingId }
     val spellingPrompt = if (task?.kind == StudyKind.SPELLING) card?.spellPrompt() else null
     val totalInitial = remember(initialQueue) { initialQueue.size.coerceAtLeast(1) }
     val doneCount = session.section.total
     val fsrs = remember { Fsrs() }
     val playback = rememberCardPlayback()
-    val editorDeckId = card?.deckId ?: deckId
 
     fun resetAnswer() {
         revealed = false
@@ -164,49 +159,6 @@ fun StudyScreen(
             session = session.copy(queue = session.queue.filterNot { if (card == null) it.cardId == task.cardId else it == task })
             resetAnswer()
         }
-    }
-
-    fun closeCardPanel() {
-        cardPanel = null
-        editingId = null
-    }
-
-    LaunchedEffect(cardPanel, editingCard) {
-        if (cardPanel == CardPanel.EDIT && editingCard == null) closeCardPanel()
-    }
-
-    when (cardPanel) {
-        CardPanel.ACTIONS -> EinkDialog("管理卡片", bg, ::closeCardPanel) {
-            if (editorDeckId != null) EinkBlockButton("新建卡片") { cardPanel = CardPanel.NEW }
-            if (card != null) {
-                EinkBlockButton("编辑当前卡片") {
-                    editingId = card.id
-                    cardPanel = CardPanel.EDIT
-                }
-            }
-            EinkBlockButton("取消", onClick = ::closeCardPanel)
-        }
-        CardPanel.NEW -> editorDeckId?.let { CardEditor(bg, it, null, onUpdateLibrary, ::closeCardPanel) }
-        CardPanel.EDIT -> editingCard?.let { editing ->
-            CardEditor(
-                bg, editing.deckId, editing, onUpdateLibrary, ::closeCardPanel,
-                onEdited = {
-                    playback?.stop()
-                    resetAnswer()
-                },
-                onDeleted = { id ->
-                    playback?.stop()
-                    lastRating = null
-                    session = session.copy(
-                        queue = session.queue.filterNot { it.cardId == id },
-                        attempts = session.attempts.filterKeys { it.cardId != id },
-                    )
-                    resetAnswer()
-                },
-                library = library,
-            )
-        }
-        null -> Unit
     }
 
     fun revealRecognition() {
@@ -269,8 +221,8 @@ fun StudyScreen(
         }
     }
 
-    DisposableEffect(renderedSession, revealed, spellPassedNextSession, cardPanel, settings.volumeKeyStudy, settings.autoPronounce) {
-        if (!settings.volumeKeyStudy || session.paused || cardPanel != null || task == null ||
+    DisposableEffect(renderedSession, revealed, spellPassedNextSession, settings.volumeKeyStudy, settings.autoPronounce) {
+        if (!settings.volumeKeyStudy || session.paused || task == null ||
             (task.kind != StudyKind.RECOGNITION && spellPassedNextSession == null)
         ) {
             onRegisterKeyHandler(null)
@@ -324,15 +276,6 @@ fun StudyScreen(
                         )
                     }
                     if (lastRating != null) EinkActionChip("撤销", onClick = ::undoRating)
-                    if (editorDeckId != null) Text(
-                        text = if (card == null) "+ 新建" else "⋯",
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Black,
-                        color = EinkPalette.Ink,
-                        modifier = Modifier.einkClickable {
-                            cardPanel = if (card == null) CardPanel.NEW else CardPanel.ACTIONS
-                        }.padding(horizontal = 4.dp),
-                    )
                 }
             },
         )
@@ -393,11 +336,12 @@ fun StudyScreen(
 
             EinkIndexCard(
                 modifier = Modifier.weight(1f),
+                headerMinHeight = 46.dp,
                 headerLeft = {
                     EinkHole()
                     Text("$phaseLabel · 剩 ${session.queue.size}", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = EinkPalette.Ink)
                 },
-                headerRight = if (task.kind == StudyKind.SPELLING && spellingPrompt != null) {
+                headerRight = if (task.kind == StudyKind.SPELLING && spellingPrompt != null && spellPassedNextSession == null) {
                     {
                         EinkSpeakerIconButton(size = 28.dp, onClick = onPlayCard)
                         EinkStarIconButton(starred = card.starred, size = 28.dp, onClick = onToggleStarCard)
@@ -435,7 +379,7 @@ fun StudyScreen(
                         )
                         val now = System.currentTimeMillis()
                         RatingBar(
-                            intervals = listOf(Rating.AGAIN to "重来", Rating.HARD to "困难", Rating.GOOD to "记得", Rating.EASY to "很熟").map { (r, label) ->
+                            intervals = listOf(Rating.AGAIN to "不认识", Rating.HARD to "模糊", Rating.GOOD to "认识").map { (r, label) ->
                                 val interval = if (scheduled) {
                                     val preview = fsrs.next(card.review, r, now)
                                     Fsrs.formatInterval((preview.due - now).coerceAtLeast(60_000L))
@@ -531,6 +475,7 @@ fun StudyScreen(
                                         spellInput = ""
                                         spellFeedback = "答案：$target（请照着输入一遍）"
                                     } else {
+                                        spellInput = ""
                                         spellFeedback = "还未一致，请照答案输入：$target"
                                     }
                                 }
@@ -1128,10 +1073,9 @@ private fun StudyBackPreview() {
                 )
                 RatingBar(
                     intervals = listOf(
-                        Triple(Rating.AGAIN, "重来", "10分钟"),
-                        Triple(Rating.HARD, "困难", "1天"),
-                        Triple(Rating.GOOD, "记得", "4天"),
-                        Triple(Rating.EASY, "很熟", "9天"),
+                        Triple(Rating.AGAIN, "不认识", "10分钟"),
+                        Triple(Rating.HARD, "模糊", "1天"),
+                        Triple(Rating.GOOD, "认识", "4天"),
                     ),
                     onRate = {},
                 )

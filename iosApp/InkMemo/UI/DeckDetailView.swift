@@ -60,9 +60,6 @@ struct DeckDetailView: View {
                 Spacer(minLength: 0)
             }
             HStack {
-                Chip(title: "学习中默写", solid: deck.spell == true) {
-                    store.perform { try store.edit("deckSpelling", ["id": deck.id, "enabled": deck.spell != true]) }
-                }
                 Spacer()
                 Chip(title: "新增词卡") { nav.modal = .edit(nil, deck.id) }
             }
@@ -71,6 +68,9 @@ struct DeckDetailView: View {
 
     private func manage(_ deck: Deck) -> some View {
         Menu {
+            Button(deck.spell == true ? "关闭学习中默写" : "开启学习中默写") {
+                store.perform { try store.edit("deckSpelling", ["id": deck.id, "enabled": deck.spell != true]) }
+            }
             Button("重命名") {
                 nav.modal = .name(NameRequest(title: "重命名牌组", operation: "renameDeck", id: deck.id, name: deck.name))
             }

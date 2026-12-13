@@ -138,6 +138,7 @@ fun EinkDashedDivider(
 fun EinkIndexCard(
     modifier: Modifier = Modifier,
     borderWidth: Dp = 2.dp,
+    headerMinHeight: Dp = 0.dp,
     headerLeft: (@Composable RowScope.() -> Unit)? = null,
     headerRight: (@Composable RowScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
@@ -153,7 +154,13 @@ fun EinkIndexCard(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 9.dp),
+                    .then(
+                        if (headerMinHeight > 0.dp) {
+                            Modifier.heightIn(min = headerMinHeight).padding(horizontal = 14.dp, vertical = 4.dp)
+                        } else {
+                            Modifier.padding(horizontal = 14.dp, vertical = 9.dp)
+                        },
+                    ),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {

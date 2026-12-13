@@ -63,8 +63,6 @@ export function Workshop({ snapshot, deck, initialCard, speak, review, change, c
         <div><div className="deck-path">{folderPath(snapshot, deck.folder)}</div><h1 className="view-title"><Hole />{deck.name}</h1>
           <p className="view-sub">总计 {cards.length} 张 · 到期 {reviewCount(cards, now)}{spellDue > 0 ? ` · 默写 ${spellDue}` : ''} · 今日新学 {completed}/{limit || '不限'}</p></div>
         <div className="header-actions">
-          <button className={`pill ${deck.spell ? 'solid' : ''}`} onClick={() => void change('deckSpelling', { id: deck.id, enabled: !deck.spell })}>
-            学习中默写：{deck.spell ? '开' : '关'}</button>
           <button className="btn" disabled={!cards.length} onClick={practice}>自由练习</button>
           <button className="btn" disabled={!cards.length} onClick={() => start(true)}>拼写自测</button>
           <button className="btn solid" disabled={!cards.length} onClick={() => start()}>继续学习</button>

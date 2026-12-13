@@ -122,6 +122,7 @@ internal fun DeckScreen(
     when (deckPanel) {
         DeckDetailPanel.ACTIONS -> EinkDialog(deck.name, bg, { deckPanel = null }) {
             EinkBlockButton("新建卡片") { deckPanel = null; addingCard = true }
+            EinkBlockButton("学习中默写", trailing = if (deck.spellEnabled) "已开启" else "已关闭") { onToggleSpell() }
             EinkBlockButton("重命名牌组") { deckPanel = DeckDetailPanel.RENAME }
             EinkBlockButton("移动到文件夹") { moveError = null; deckPanel = DeckDetailPanel.MOVE }
             EinkBlockButton("重置学习进度", enabled = cards.isNotEmpty()) { deckPanel = DeckDetailPanel.RESET }
@@ -304,18 +305,6 @@ internal fun DeckScreen(
                 headerLeft = { Text("牌组选项", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = EinkPalette.Ink) },
                 headerRight = { Text("OPTIONS", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = EinkPalette.InkMuted) },
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .einkClickable { onToggleSpell() }
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text("学习中默写", fontSize = EinkType.Body, fontWeight = FontWeight.Bold, color = EinkPalette.Ink)
-                    EinkActionChip(label = if (deck.spellEnabled) "已开启" else "已关闭", solid = deck.spellEnabled, onClick = onToggleSpell)
-                }
-                EinkDashedDivider()
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()

@@ -2,17 +2,18 @@ import React, { useEffect, useRef, useState } from 'react'
 import type { StudyCard, StudyState } from '../shared/api'
 import { Actions, DictionaryBody, Hole, IconButton, Key, displayText, useDescription } from './ui'
 
-const ratings = [['AGAIN', '重来'], ['HARD', '困难'], ['GOOD', '记得'], ['EASY', '很熟']] as const
+const ratings = [['AGAIN', '不认识'], ['HARD', '模糊'], ['GOOD', '认识']] as const
 
-export function Study({ state, deck, speak, star, edit, exit, action }: {
+export function Study({ state, deck, speak, star, exit, action }: {
   state: StudyState; deck: string; speak: (card: StudyCard) => void; star: (card: StudyCard) => void;
-  edit: (card: StudyCard) => void; exit: () => void; action: (cmd: string, input?: string) => Promise<StudyState | undefined>;
+  exit: () => void; action: (cmd: string, input?: string) => Promise<StudyState | undefined>;
 }) {
   const { card, spell } = state
   const detail = useDescription(card)
   const [mode, setMode] = useState<'tiles' | 'keyboard'>(spell?.isJapanese ? 'tiles' : 'keyboard')
   const [typed, setTyped] = useState('')
   const [picked, setPicked] = useState<number[]>([])
+  const [hideNotice, setHideNotice] = useState(false)
   const pending = useRef(false)
   const [busy, setBusy] = useState(false)
   const input = mode === 'keyboard' ? typed : picked.map((id) => spell?.tiles[id]).join('')
@@ -22,6 +23,7 @@ export function Study({ state, deck, speak, star, edit, exit, action }: {
   function clearInput() { setTyped(''); setPicked([]) }
   useEffect(() => {
     clearInput()
+    setHideNotice(false)
     setMode(spell?.isJapanese ? 'tiles' : 'keyboard')
   }, [card?.id, state.kind, spell?.isJapanese])
 
@@ -45,7 +47,10 @@ export function Study({ state, deck, speak, star, edit, exit, action }: {
     setBusy(true)
     try {
       const result = await action(command, value)
-      if (result && (command === 'check' || command === 'hint')) clearInput()
+      if (result && (command === 'check' || command === 'hint')) {
+        clearInput()
+        setHideNotice(false)
+      }
     } finally {
       pending.current = false
       setBusy(false)
@@ -61,10 +66,9 @@ export function Study({ state, deck, speak, star, edit, exit, action }: {
       if (key === 'enter' && state.paused) { event.preventDefault(); if (state.remaining) void run('continue'); else exit(); return }
       if (!current) return
       if (event.code === 'Space' && recognition && !state.revealed) { event.preventDefault(); void run('reveal') }
-      else if (recognition && state.revealed && /^[1-4]$/.test(key)) { event.preventDefault(); void run('rate', ratings[Number(key) - 1][0]) }
+      else if (recognition && state.revealed && /^[1-3]$/.test(key)) { event.preventDefault(); void run('rate', ratings[Number(key) - 1][0]) }
       else if (key === 'r') { event.preventDefault(); speak(current) }
       else if (key === 's') { event.preventDefault(); star(current) }
-      else if (key === 'e') { event.preventDefault(); edit(current) }
       else if (key === 'm' && spell && !state.spellPassed) { event.preventDefault(); switchMode() }
       else if (key === 'h' && spell && !state.spellPassed) { event.preventDefault(); void run('hint') }
       else if (key === 'backspace' && spell && !state.spellPassed && mode === 'tiles') { event.preventDefault(); setPicked((ids) => ids.slice(0, -1)) }
@@ -80,14 +84,17 @@ export function Study({ state, deck, speak, star, edit, exit, action }: {
       <div className="inline-actions"><button className="btn sm" onClick={exit}>← 返回词库 <Key>Esc</Key></button>
         <strong>{deck}</strong><span className="pill">{state.free ? '自由练习' : '正常排期'}</span></div>
       <div className="inline-actions"><button className="btn sm" disabled={!state.canUndo || busy} onClick={() => void run('undo')}>↶ 撤销评分 <Key>Z</Key></button>
-        {card && <button className="btn sm" onClick={() => edit(card)}>编辑 <Key>E</Key></button>}
         <span className="pill solid">{state.completed} 已完成 · {state.remaining} 待做</span></div>
     </header>
 
     <div className="study-stage">
       {!current ? <article className="study-card-desktop">
         <div className="index-card-head"><span><Hole /> {state.remaining ? '阶段小结' : '学习结束'}</span><span>FSRS-6</span></div>
-        <div className="study-card-body"><h1 className="dict-word">{state.completed ? `已完成 ${state.completed} 项` : '当前没有待学卡片'}</h1>
+        <div className="study-card-body" onClick={(event) => {
+          if (recognition && !state.revealed && !busy && !(event.target instanceof HTMLElement && event.target.closest('button'))) {
+            void run('reveal')
+          }
+        }}><h1 className="dict-word">{state.completed ? `已完成 ${state.completed} 项` : '当前没有待学卡片'}</h1>
           {state.completed > 0 && <p>{state.section}</p>}</div>
         <button className="card-foot-reveal" onClick={() => state.remaining ? void run('continue') : exit()}>
           {state.remaining ? '继续学习' : '返回词库'} <Key>Enter</Key></button>
@@ -96,7 +103,11 @@ export function Study({ state, deck, speak, star, edit, exit, action }: {
           <span><Hole /> {recognition ? '认词' : spell?.isJapanese ? '日语默写' : '英语默写'} · 剩 {state.remaining}</span>
           <span>{state.spellPassed ? '✓ 拼写正确' : state.correcting ? '纠错' : recognition ? 'FSRS-6' : mode === 'tiles' ? '拼块模式' : '键盘模式'}</span>
         </div>
-        <div className="study-card-body">
+        <div className="study-card-body" onClick={(event) => {
+          if (recognition && !state.revealed && !busy && !(event.target instanceof HTMLElement && event.target.closest('button'))) {
+            void run('reveal')
+          }
+        }}>
           <div className={`dict-word-row ${recognition && !state.revealed ? 'front-only' : ''}`}>
             {recognition || state.spellPassed ? <div className="dictionary-word">
               <h1 className="dict-word">{displayText(current.front)}</h1>
@@ -116,12 +127,16 @@ export function Study({ state, deck, speak, star, edit, exit, action }: {
                 {picked.length === 0 && <span className="view-sub">点击下方拼块作答（{spell.length} 格）</span>}
               </div><IconButton icon="backspace" label="退格" onClick={() => setPicked((ids) => ids.slice(0, -1))} /></div>
               <div className="spell-tiles">{spell.tiles.map((letter, id) => <button type="button" className="spell-tile" key={id}
-                disabled={picked.includes(id) || busy} onClick={() => setPicked((ids) => [...ids, id])}>{picked.includes(id) ? '·' : letter}</button>)}</div>
+                disabled={picked.includes(id) || busy} onClick={() => { setPicked((ids) => [...ids, id]); setHideNotice(true) }}>{picked.includes(id) ? '·' : letter}</button>)}</div>
             </> : <form onSubmit={(event) => { event.preventDefault(); if (typed.trim()) void run('check', typed) }}>
               <input className="ink-input spell-input" aria-label="默写答案" autoComplete="off" spellCheck={false}
-                placeholder={spell.isJapanese ? '输入假名读音…' : '输入英文拼写…'} value={typed} onChange={(event) => setTyped(event.target.value)} />
+                placeholder={spell.isJapanese ? '输入假名读音…' : '输入英文拼写…'} value={typed} onChange={(event) => {
+                  const value = event.target.value
+                  setTyped(value)
+                  if (value) setHideNotice(true)
+                }} />
             </form>}
-            {state.notice && <div className="spell-feedback" role="status">{state.notice}</div>}
+            {state.notice && !hideNotice && <div className="spell-feedback" role="status">{state.notice}</div>}
           </>}
         </div>
         {recognition ? state.revealed ? <div className="card-foot-ratings">{ratings.map(([id, label], i) =>
@@ -133,8 +148,8 @@ export function Study({ state, deck, speak, star, edit, exit, action }: {
             <button className="spell-foot-btn solid" disabled={busy || !input.trim()} onClick={() => void run('check', input)}>检查 <Key>Enter</Key></button></div>}
       </article>}
     </div>
-    <div className="shortcut-bar"><span><Key>Space</Key> 翻面</span><span><Key>1–4</Key> 评分</span><span><Key>R</Key> 朗读</span>
-      <span><Key>S</Key> 收藏</span><span><Key>M</Key> 默写切换</span><span><Key>Z</Key> 撤销</span><span><Key>E</Key> 编辑</span>
+    <div className="shortcut-bar"><span><Key>Space</Key> 翻面</span><span><Key>1–3</Key> 评分</span><span><Key>R</Key> 朗读</span>
+      <span><Key>S</Key> 收藏</span><span><Key>M</Key> 默写切换</span><span><Key>Z</Key> 撤销</span>
       <span><Key>Esc</Key> 返回</span></div>
   </section>
 }

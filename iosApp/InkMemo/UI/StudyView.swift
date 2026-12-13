@@ -42,6 +42,7 @@ struct StudyView: View {
     @State private var editedTiles = false
     @State private var failedToStart = false
     @State private var undoEvent: (id: String, time: Double)?
+    @State private var hideNotice = false
     @FocusState private var inputFocus: Bool
 
     var body: some View {
@@ -60,16 +61,31 @@ struct StudyView: View {
                 Text(request.title).inkFont(14, .black).lineLimit(1)
                 Spacer(minLength: 4)
                 if state?.canUndo == true {
-                    Chip(title: "撤销") { act("undo") }
+                    Button {
+                        act("undo")
+                    } label: {
+                        Text("撤销")
+                            .inkFont(12, .heavy)
+                            .foregroundStyle(Ink.black)
+                            .padding(.horizontal, 10)
+                            .frame(height: 28)
+                            .background(Ink.white, in: Capsule())
+                            .overlay(Capsule().strokeBorder(Ink.black, lineWidth: 1.5))
+                    }
+                    .buttonStyle(.plain)
+                    .fixedSize()
                 }
                 if let state {
                     let total = state.completed + state.remaining
                     let current = state.card == nil ? state.completed : min(total, state.completed + 1)
                     Text("\(current) / \(total)")
-                        .inkFont(11.5, .heavy)
-                        .padding(.horizontal, 10).padding(.vertical, 3)
+                        .inkFont(12, .heavy)
+                        .foregroundStyle(Ink.black)
+                        .padding(.horizontal, 10)
+                        .frame(height: 28)
                         .background(Ink.white, in: Capsule())
                         .overlay(Capsule().strokeBorder(Ink.black, lineWidth: 1.5))
+                        .fixedSize()
                 }
             }
             .padding(.horizontal, 13).padding(.top, 6).padding(.bottom, 6)
@@ -140,6 +156,7 @@ struct StudyView: View {
                 throw error
             }
             state = next
+            hideNotice = false
             if next.kind != previous?.kind || next.card?.id != previous?.card?.id || next.spell?.tiles != previous?.spell?.tiles {
                 keyboardMode = next.spell?.isJapanese == false
                 clearInput()
@@ -169,33 +186,35 @@ struct StudyView: View {
         if !keepFocus { inputFocus = false }
     }
 
-    private func cardMenu(_ card: Card) -> some View {
-        Menu {
-            Button("编辑词卡") { nav.modal = .edit(card.id, card.deck) }
-            Button("新增词卡") { nav.modal = .edit(nil, card.deck) }
-            Button("删除词卡", role: .destructive) {
-                nav.modal = .confirm(Confirmation(title: "删除词卡", message: "删除「\(store.plain(card.front))」？") {
-                    try store.edit("deleteCards", ["ids": [card.id]])
-                })
-            }
-        } label: {
-            Image(systemName: "ellipsis").font(.system(size: 13, weight: .bold))
-                .frame(width: 24, height: 20).contentShape(Rectangle())
-        }
-        .accessibilityLabel("词卡管理")
-    }
-
     private func recognition(_ state: StudyState, card: Card) -> some View {
         VStack(spacing: 0) {
             HStack(spacing: 6) {
                 Hole()
                 Text("\(state.free ? "自由练习" : "复习") · 剩 \(state.remaining)").inkFont(11.5, .heavy)
                 Spacer()
-                cardMenu(card)
             }
-            .padding(.horizontal, 12).padding(.vertical, 7)
+            .padding(.horizontal, 12).frame(height: 44)
             InkRule(dashed: true, width: 1.5)
-            ScrollView {
+            if state.revealed {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 12) {
+                        HStack(alignment: .top, spacing: 10) {
+                            Text(store.plain(card.front)).inkFont(28, .black, .serif)
+                                .fixedSize(horizontal: false, vertical: true)
+                            Spacer()
+                            HStack(spacing: 5) {
+                                CardTools(card: card)
+                            }
+                        }
+                        .padding(.bottom, 10)
+                        InkRule(width: 1.5)
+                        DictionaryBody(card: card).id(card.id)
+                    }
+                    .padding(14)
+                    .frame(maxWidth: .infinity, alignment: .topLeading)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
                 VStack(alignment: .leading, spacing: 12) {
                     HStack(alignment: .top, spacing: 10) {
                         Text(store.plain(card.front)).inkFont(28, .black, .serif)
@@ -205,35 +224,25 @@ struct StudyView: View {
                             CardTools(card: card)
                         }
                     }
-                    .padding(.bottom, state.revealed ? 10 : 0)
-                    if state.revealed {
-                        InkRule(width: 1.5)
-                        DictionaryBody(card: card).id(card.id)
-                    } else {
-                        Button {
-                            act("reveal")
-                        } label: {
-                            Text("轻触卡片显示答案").inkFont(12, .medium).foregroundStyle(Ink.muted)
-                                .frame(maxWidth: .infinity, minHeight: 140, alignment: .bottom)
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                    }
+                    Spacer(minLength: 0)
+                    Text("轻触卡片显示答案").inkFont(12, .medium).foregroundStyle(Ink.muted)
+                        .frame(maxWidth: .infinity, alignment: .center)
                 }
                 .padding(14)
-                .frame(maxWidth: .infinity, alignment: .topLeading)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .contentShape(Rectangle())
+                .onTapGesture { act("reveal") }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
             InkRule(width: 2)
             if state.revealed {
                 HStack(spacing: 0) {
-                    ForEach(0..<4) { index in
+                    ForEach(0..<3) { index in
                         if index > 0 { Rectangle().fill(.black).frame(width: 1.5, height: 52) }
                         footer(solid: false, action: {
-                            act("rate", ["AGAIN", "HARD", "GOOD", "EASY"][index])
+                            act("rate", ["AGAIN", "HARD", "GOOD"][index])
                         }) {
                             VStack(spacing: 2) {
-                                Text(["重来", "困难", "记得", "很熟"][index]).inkFont(13, .heavy)
+                                Text(["不认识", "模糊", "认识"][index]).inkFont(13, .heavy)
                                 if !state.free, state.intervals.indices.contains(index) {
                                     Text(state.intervals[index]).inkFont(10.5, .bold).foregroundStyle(Ink.muted)
                                 }
@@ -254,9 +263,8 @@ struct StudyView: View {
                 Hole()
                 Text("✓ 拼写正确").inkFont(11.5, .heavy)
                 Spacer()
-                cardMenu(card)
             }
-            .padding(.horizontal, 12).padding(.vertical, 7)
+            .padding(.horizontal, 12).frame(height: 44)
             InkRule(dashed: true, width: 1.5)
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
@@ -301,7 +309,7 @@ struct StudyView: View {
                 }
                 .fixedSize()
             }
-            .padding(.horizontal, 12).padding(.vertical, 7)
+            .padding(.horizontal, 12).frame(height: 44)
             InkRule(dashed: true, width: 1.5)
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
@@ -318,6 +326,9 @@ struct StudyView: View {
                                 .textInputAutocapitalization(.never).autocorrectionDisabled()
                                 .keyboardType(spell.isJapanese ? .default : .asciiCapable)
                                 .submitLabel(.done).focused($inputFocus)
+                                .onChange(of: text) { value in
+                                    if !value.isEmpty { hideNotice = true }
+                                }
                                 .onSubmit { act("check", text) }
                                 .inkField()
                             IconButton(icon: .hideKeyboard, label: "收起键盘") { inputFocus = false }
@@ -325,7 +336,7 @@ struct StudyView: View {
                     } else {
                         tileGrid(spell)
                     }
-                    if let notice = state.notice, state.correcting {
+                    if let notice = state.notice, state.correcting, !hideNotice {
                         Text(notice).inkFont(14, .heavy).inkPadding()
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .overlay(Rectangle().strokeBorder(.black, lineWidth: 2))
@@ -383,6 +394,7 @@ struct StudyView: View {
                     Button {
                         editedTiles = true
                         selected.append(index)
+                        hideNotice = true
                         store.triggerHaptic()
                     } label: {
                         Text(used ? "·" : tileLabel(spell.tiles[index]))

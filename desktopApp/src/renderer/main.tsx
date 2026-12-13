@@ -240,7 +240,9 @@ function App() {
     }} />
     return <Modal title={item.name} close={close}>
       <button className="btn sharp" onClick={() => setPanel({ ...panel, type: 'rename' })}>重命名</button>
-      {!panel.folder && <>
+      {!panel.folder && 'spell' in item && <>
+        <button className="btn sharp" onClick={() => void change('deckSpelling', { id: item.id, enabled: !item.spell })}>
+          学习中默写：{item.spell ? '已开启' : '已关闭'}</button>
         <button className="btn sharp" onClick={() => setPanel({ ...panel, type: 'move' })}>移动牌组</button>
         <button className="btn sharp" onClick={() => setPanel({ ...panel, type: 'limit' })}>每日新卡目标</button>
         <button className="btn sharp" onClick={() => confirm('重置进度', '清除该牌组的认词及默写排期？', () => void change('resetDeck', { id: item.id }))}>重置进度</button>
@@ -280,7 +282,7 @@ function App() {
           speak={speak} review={(id) => setPanel({ type: 'review', id })} change={change} confirm={confirm} start={(spelling) => start({ decks: [deck.id], spelling })}
           practice={() => setPanel({ type: 'practice' })} more={() => setPanel({ type: 'item', id: deck.id })} />}
         {view === 'study' && study && <Study state={study} deck={deck?.name ?? '全库学习'} speak={speak} star={star}
-          edit={(card) => openDeck(card.deck, card.id)} exit={() => navigate('home')} action={studyAction} />}
+          exit={() => navigate('home')} action={studyAction} />}
         {(view === 'today' || view === 'starred' || view === 'all') && <WordViews key={view} view={view} snapshot={snapshot} speak={speak}
           review={(id) => setPanel({ type: 'review', id })} practice={() => start({ free: true, filters: ['STARRED'] })} />}
         {view === 'settings' && <Settings snapshot={snapshot} settings={saveSettings} saveDav={saveDav} sync={(track) =>
