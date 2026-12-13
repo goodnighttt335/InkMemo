@@ -337,7 +337,7 @@
     border: none; border-top: 2px solid var(--ink); background: var(--ink); color: var(--pure);
     padding: 13px; font-size: 14.5px; font-weight: 800; cursor: pointer; font-family: inherit;
   }
-  .card-foot-4 { border-top: 2px solid var(--ink); display: grid; grid-template-columns: repeat(4, 1fr); }
+  .card-foot-4 { border-top: 2px solid var(--ink); display: grid; grid-template-columns: repeat(3, 1fr); }
   .card-rate-btn {
     border: none; border-right: 1.5px solid var(--ink); background: var(--pure); color: var(--ink);
     padding: 10px 2px; cursor: pointer; font-family: inherit; display: flex; flex-direction: column; align-items: center;
@@ -629,7 +629,7 @@
 
           <!-- Front -->
           <div id="ios-st-front" class="study-card">
-            <div class="card-head"><span><span class="hole" style="margin-right:5px;"></span>复习 · 剩 19</span><span>⋯</span></div>
+            <div class="card-head" style="height:44px;"><span><span class="hole" style="margin-right:5px;"></span>复习 · 剩 19</span></div>
             <div class="card-body" onclick="iosStudy('back')">
               <div class="dict-word-row front-only">
                 <div>
@@ -648,7 +648,7 @@
 
           <!-- Back -->
           <div id="ios-st-back" class="study-card hidden">
-            <div class="card-head"><span><span class="hole" style="margin-right:5px;"></span>复习 · 剩 19</span><span>⋯</span></div>
+            <div class="card-head" style="height:44px;"><span><span class="hole" style="margin-right:5px;"></span>复习 · 剩 19</span></div>
             <div class="card-body">
               <div class="dict-word-row">
                 <div>
@@ -672,16 +672,15 @@
               </div>
             </div>
             <div class="card-foot-4">
-              <button class="card-rate-btn" onclick="iosStudy('spell-jp')"><strong>重来</strong><span>10分</span></button>
-              <button class="card-rate-btn" onclick="iosStudy('spell-jp')"><strong>困难</strong><span>1天</span></button>
-              <button class="card-rate-btn" onclick="iosStudy('spell-jp')"><strong>记得</strong><span>4天</span></button>
-              <button class="card-rate-btn" onclick="iosStudy('spell-jp')"><strong>很熟</strong><span>9天</span></button>
+              <button class="card-rate-btn" onclick="iosStudy('spell-jp')"><strong>不认识</strong><span>10分</span></button>
+              <button class="card-rate-btn" onclick="iosStudy('spell-jp')"><strong>模糊</strong><span>1天</span></button>
+              <button class="card-rate-btn" onclick="iosStudy('spell-jp')"><strong>认识</strong><span>4天</span></button>
             </div>
           </div>
 
           <!-- Spelling (JP / EN + Tiles / Keyboard + Dismiss Key) -->
           <div id="ios-st-spell" class="study-card hidden">
-            <div class="card-head">
+            <div class="card-head" style="height:44px;">
               <span><span class="hole" style="margin-right:5px;"></span><span id="iosSpellHead">默写 · 英语</span></span>
               <div style="display:flex;gap:5px;align-items:center;">
                 <button class="icon-btn sm" onclick="iosToast('▶ 播放发音')"><svg><use href="#ic-speaker"/></svg></button>
@@ -977,7 +976,6 @@
               </div>
               <div style="display:flex;align-items:center;gap:7px;">
                 <button class="btn sm" onclick="macToast('已撤销上次评分')">↶ 撤销 <span class="kbd">Z</span></button>
-                <button class="btn sm" onclick="openMacEditor('町民')">✎ 编辑 <span class="kbd">E</span></button>
                 <span class="pill solid">12 / 41</span>
               </div>
             </div>
@@ -1003,18 +1001,16 @@
                 </div>
               </div>
               <div class="card-foot-4">
-                <button class="card-rate-btn" onclick="macToast('重来 · 10分')"><strong><span class="kbd">1</span> 重来</strong><span>10分</span></button>
-                <button class="card-rate-btn" onclick="macToast('困难 · 1天')"><strong><span class="kbd">2</span> 困难</strong><span>1天</span></button>
-                <button class="card-rate-btn" onclick="macToast('记得 · 4天')"><strong><span class="kbd">3</span> 记得</strong><span>4天</span></button>
-                <button class="card-rate-btn" onclick="macToast('很熟 · 9天')"><strong><span class="kbd">4</span> 很熟</strong><span>9天</span></button>
+                <button class="card-rate-btn" onclick="macToast('不认识 · 10分')"><strong><span class="kbd">1</span> 不认识</strong><span>10分</span></button>
+                <button class="card-rate-btn" onclick="macToast('模糊 · 1天')"><strong><span class="kbd">2</span> 模糊</strong><span>1天</span></button>
+                <button class="card-rate-btn" onclick="macToast('认识 · 4天')"><strong><span class="kbd">3</span> 认识</strong><span>4天</span></button>
               </div>
             </div>
             <div class="shortcut-bar">
               <span><span class="kbd">Space</span> 翻面</span>
-              <span><span class="kbd">1</span>~<span class="kbd">4</span> 评分</span>
+              <span><span class="kbd">1</span>~<span class="kbd">3</span> 评分</span>
               <span><span class="kbd">R</span> 朗读</span>
               <span><span class="kbd">S</span> 收藏</span>
-              <span><span class="kbd">E</span> 弹窗编辑</span>
               <span><span class="kbd">⌘ K</span> 快搜</span>
             </div>
           </section>

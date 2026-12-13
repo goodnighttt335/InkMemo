@@ -475,7 +475,7 @@
   .card-foot-ratings {
     border-top: 2px solid var(--ink);
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(3, 1fr);
     flex-shrink: 0;
   }
 
@@ -879,7 +879,6 @@
               <div style="font-size:12.5px; color:var(--ink-sub); margin-top:4px; font-weight:700;" id="wsDeckStats"></div>
             </div>
             <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-              <button class="pill solid" id="wsSpellToggle" onclick="toggleDeckSpell(this)">学习中默写：开</button>
               <button class="btn" onclick="openConfirm('自由练习模式', '选择自由练习范围（全部 / 到期 / 新词 / 已收藏）。不写入 FSRS 排期，也不计入今日新学。', () => startStudy('front', true))">自由练习</button>
               <button class="btn" onclick="startStudy(currentDeckId==='ielts' ? 'spell-en' : 'spell-jp')">拼写自测</button>
               <button class="btn solid" onclick="startStudy('front')">继续学习 41</button>
@@ -934,7 +933,6 @@
           </div>
           <div style="display:flex; align-items:center; gap:8px;">
             <button class="btn sm" onclick="undoLastRating()">↶ 撤销评分 <span class="kbd">Z</span></button>
-            <button class="btn sm" onclick="openDeck(CARDS[studyCardIdx % CARDS.length].deck, CARDS[studyCardIdx % CARDS.length].id)">✎ 编辑 <span class="kbd">E</span></button>
             <span class="pill solid" id="studyProgressPill">12 / 41</span>
           </div>
         </div>
@@ -1002,10 +1000,9 @@
               </div>
             </div>
             <div class="card-foot-ratings">
-              <button class="card-rate-btn" onclick="rateStudyCard(1, this)"><strong><span class="kbd">1</span> 重来</strong><span>10分 · 隔3项</span></button>
-              <button class="card-rate-btn" onclick="rateStudyCard(2, this)"><strong><span class="kbd">2</span> 困难</strong><span>1天</span></button>
-              <button class="card-rate-btn" onclick="rateStudyCard(3, this)"><strong><span class="kbd">3</span> 记得</strong><span>4天 · 解锁默写</span></button>
-              <button class="card-rate-btn" onclick="rateStudyCard(4, this)"><strong><span class="kbd">4</span> 很熟</strong><span>9天 · 次日默写</span></button>
+              <button class="card-rate-btn" onclick="rateStudyCard(1, this)"><strong><span class="kbd">1</span> 不认识</strong><span>10分 · 隔3项</span></button>
+              <button class="card-rate-btn" onclick="rateStudyCard(2, this)"><strong><span class="kbd">2</span> 模糊</strong><span>1天</span></button>
+              <button class="card-rate-btn" onclick="rateStudyCard(3, this)"><strong><span class="kbd">3</span> 认识</strong><span>4天 · 解锁默写</span></button>
             </div>
           </div>
 
@@ -1071,12 +1068,11 @@
 
         <div class="shortcut-bar">
           <span><span class="kbd">Space</span> 显示答案</span>
-          <span><span class="kbd">1</span><span class="kbd">2</span><span class="kbd">3</span><span class="kbd">4</span> 评分</span>
+          <span><span class="kbd">1</span><span class="kbd">2</span><span class="kbd">3</span> 评分</span>
           <span><span class="kbd">R</span> 朗读</span>
           <span><span class="kbd">S</span> 收藏</span>
           <span><span class="kbd">M</span> 切拼块/键盘</span>
           <span><span class="kbd">Z</span> 撤销</span>
-          <span><span class="kbd">E</span> 编辑</span>
         </div>
       </section>
 
@@ -1279,8 +1275,10 @@
     document.getElementById('wsDeckTitle').textContent = d.title;
     document.getElementById('wsDeckStats').textContent = `总计 ${d.total.toLocaleString()} 词 · 已掌握 ${d.mastered} · 待复习 ${d.due} · 今日新学 ${d.newDone}/${d.newLimit}`;
     const spellBtn = document.getElementById('wsSpellToggle');
-    spellBtn.classList.toggle('solid', d.spell);
-    spellBtn.textContent = d.spell ? '学习中默写：开' : '学习中默写：关';
+    if (spellBtn) {
+      spellBtn.classList.toggle('solid', d.spell);
+      spellBtn.textContent = d.spell ? '学习中默写：开' : '学习中默写：关';
+    }
 
     checkedCardIds.clear();
     updateBatchBar();
@@ -1709,6 +1707,7 @@
     document.getElementById('modalHeadRight').innerHTML = '';
     document.getElementById('modalBody').innerHTML = `
       <div style="display:flex; flex-direction:column; gap:8px;">
+        <button class="btn" style="justify-content:space-between;" onclick="DECKS[currentDeckId].spell = !DECKS[currentDeckId].spell; openDeckMoreModal(); showToast('学习中默写已' + (DECKS[currentDeckId].spell ? '开启' : '关闭'))"><span>学习中默写</span><span>${d.spell ? '已开启' : '已关闭'}</span></button>
         <button class="btn" style="justify-content:space-between;" onclick="closeModal(); showToast('已打开重命名/移动')"><span>重命名 / 移动文件夹</span><span>→</span></button>
         <button class="btn" style="justify-content:space-between;" onclick="closeModal(); showToast('已导出 TXT / ZIP')"><span>导出牌组（TXT / ZIP）</span><span>→</span></button>
         <button class="btn" style="justify-content:space-between;" onclick="openConfirm('重置进度确认', '确定重置全部认词与默写进度？')"><span>重置认词与默写进度</span><span>⚠</span></button>
@@ -1774,11 +1773,10 @@
     }
     if (isTyping || currentView !== 'study') return;
     if (e.code === 'Space' && studyState === 'front') { e.preventDefault(); revealStudyCard(); }
-    else if (studyState === 'back' && ['1', '2', '3', '4'].includes(e.key)) { e.preventDefault(); rateStudyCard(Number(e.key)); }
+    else if (studyState === 'back' && ['1', '2', '3'].includes(e.key)) { e.preventDefault(); rateStudyCard(Number(e.key)); }
     else if (e.key.toLowerCase() === 'r') playAudioDemo();
     else if (e.key.toLowerCase() === 's') toggleStudyStar();
     else if (e.key.toLowerCase() === 'z') undoLastRating();
-    else if (e.key.toLowerCase() === 'e') openDeck(CARDS[studyCardIdx % CARDS.length].deck, CARDS[studyCardIdx % CARDS.length].id);
     else if (e.key.toLowerCase() === 'm' && (studyState === 'spell-jp' || studyState === 'spell-en')) toggleDesktopSpellMode();
     else if (e.key.toLowerCase() === 'h' && (studyState === 'spell-jp' || studyState === 'spell-en')) showSpellHint();
     else if (e.key === 'Enter' && studyState === 'summary') nextStudyCard();

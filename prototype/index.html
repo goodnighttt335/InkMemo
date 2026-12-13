@@ -460,7 +460,7 @@
   .card-foot-actions {
     border-top: 2px solid var(--ink);
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(3, 1fr);
     flex-shrink: 0;
   }
 
@@ -888,7 +888,6 @@
 
             <div class="index-card" style="border-width:1.5px;">
               <div class="index-card-head"><span>牌组选项</span><span>OPTIONS</span></div>
-              <div class="opt-row" onclick="toggleSpellSwitch()"><strong>学习中默写</strong><span class="pill solid" id="deckSpellSwitch">已开启</span></div>
               <div class="opt-row"><strong>每日新卡目标</strong><span>20 张</span></div>
               <div class="opt-row"><strong>浏览全部卡片</strong><span>1,500 →</span></div>
             </div>
@@ -908,9 +907,8 @@
 
           <!-- 3A. RECOGNITION FRONT (All actions inside card! Word left-aligned + icons top-right + footer reveal) -->
           <div id="study-front" class="study-card">
-            <div class="index-card-head">
+            <div class="index-card-head" style="min-height:44px;">
               <span><span class="hole" style="margin-right:5px;"></span>复习 · 剩 19</span>
-              <span style="font-size:12px;">⋯</span>
             </div>
             <div class="study-card-body" onclick="revealCard()">
               <div class="dict-word-row front-only">
@@ -932,11 +930,10 @@
             <button class="card-foot-reveal" onclick="revealCard()">显示答案</button>
           </div>
 
-          <!-- 3B. RECOGNITION BACK (Style A Dictionary Layout + Integrated 4-Button Rating Bar) -->
+          <!-- 3B. RECOGNITION BACK (Style A Dictionary Layout + Integrated 3-Button Rating Bar) -->
           <div id="study-back" class="study-card hidden">
-            <div class="index-card-head">
+            <div class="index-card-head" style="min-height:44px;">
               <span><span class="hole" style="margin-right:5px;"></span>复习 · 剩 19</span>
-              <span style="font-size:12px;">⋯</span>
             </div>
             <div class="study-card-body">
               <div class="dict-word-row">
@@ -968,16 +965,15 @@
               </div>
             </div>
             <div class="card-foot-actions">
-              <button class="card-rate-btn" onclick="rateCard(this)"><strong>重来</strong><span>10分</span></button>
-              <button class="card-rate-btn" onclick="rateCard(this)"><strong>困难</strong><span>1天</span></button>
-              <button class="card-rate-btn" onclick="rateCard(this)"><strong>记得</strong><span>4天</span></button>
-              <button class="card-rate-btn" onclick="rateCard(this)"><strong>很熟</strong><span>9天</span></button>
+              <button class="card-rate-btn" onclick="rateCard(this)"><strong>不认识</strong><span>10分</span></button>
+              <button class="card-rate-btn" onclick="rateCard(this)"><strong>模糊</strong><span>1天</span></button>
+              <button class="card-rate-btn" onclick="rateCard(this)"><strong>认识</strong><span>4天</span></button>
             </div>
           </div>
 
           <!-- 3C. SPELLING CARD (BOTH JP & EN support Tiles + Keyboard, AND explicit Soft Keyboard Dismiss!) -->
           <div id="study-spell" class="study-card hidden">
-            <div class="index-card-head">
+            <div class="index-card-head" style="min-height:44px;">
               <span><span class="hole" style="margin-right:5px;"></span><span id="spellHeadLabel">默写 · 日语</span></span>
               <div style="display:flex; align-items:center; gap:5px;">
                 <button class="icon-btn" style="width:28px; height:28px;" title="朗读提示" onclick="flashBtn(this)"><svg style="width:15px;height:15px;"><use href="#ic-speaker"/></svg></button>
