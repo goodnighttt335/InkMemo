@@ -56,6 +56,10 @@ struct SettingsView: View {
                         InkRule(dashed: true, width: 1.5)
                         SettingRow(title: "清理废弃离线音频", value: "扫描 →") { scanAudio() }
                             .disabled(store.syncing || !store.canWriteLibrary)
+                        InkRule(dashed: true, width: 1.5)
+                        SettingRow(title: "检查软件更新", value: "v\(ReleaseUpdate.currentVersion) →") {
+                            Task { await ReleaseUpdate.checkAndPrompt(nav: nav, store: store, manual: true) }
+                        }
                     }
                 }
                 .padding(.horizontal, 13).padding(.vertical, 8)

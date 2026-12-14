@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import type { DavConfig, ExportRequest, PublicSettings, Snapshot, StudyCard, StudyOptions, StudyState } from '../shared/api'
+import type { DavConfig, ExportRequest, PublicSettings, ReleaseUpdateInfo, Snapshot, StudyCard, StudyOptions, StudyState } from '../shared/api'
 import { Overview, Sidebar, WordViews, type View } from './Overview'
 import { Settings } from './Settings'
 import { Study } from './Study'
@@ -12,6 +12,7 @@ type Panel =
   | { type: 'search' | 'new' | 'import' | 'practice' }
   | { type: 'item' | 'rename' | 'move' | 'review' | 'limit'; id: string; folder?: boolean }
   | { type: 'confirm'; title: string; text: string; action: () => void }
+  | { type: 'update'; info: ReleaseUpdateInfo }
 
 function App() {
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null)
@@ -48,7 +49,12 @@ function App() {
     try { return await operation() } catch (error) { toast(messageOf(error)); return undefined }
   }
   useEffect(() => {
-    void refresh().then((data) => { if (data.recovery) toast(data.recovery) }).catch((error) => setFatal(messageOf(error)))
+    void refresh().then((data) => {
+      if (data.recovery) toast(data.recovery)
+      void api.checkUpdate().then((info) => {
+        if (info.hasUpdate) setPanel((current) => current ?? { type: 'update', info })
+      }).catch(() => {})
+    }).catch((error) => setFatal(messageOf(error)))
     return () => { window.clearTimeout(toastTimer.current) }
   }, [])
   useEffect(() => {
@@ -207,6 +213,18 @@ function App() {
         <button className="btn sharp" onClick={close}>取消</button>
         <button className="btn sharp solid" onClick={() => { close(); panel.action() }}>确认</button></div>
     </Modal>
+    if (panel.type === 'update') return <Modal key="update" title="发现新版本" close={close}>
+      <div className="modal-body">
+        <div>当前版本 v{panel.info.currentVersion} → {panel.info.latestTag}</div>
+        {panel.info.notes && <div style={{ marginTop: 8, whiteSpace: 'pre-wrap' }}>{panel.info.notes}</div>}
+      </div>
+      <div className="modal-actions">
+        <button className="btn sharp" onClick={close}>稍后</button>
+        <button className="btn sharp solid" onClick={() => {
+          close(); void attempt(() => api.openExternal(panel.info.downloadUrl))
+        }}>前往下载</button>
+      </div>
+    </Modal>
     if (panel.type === 'search') return <Search close={close} openDeck={openDeck} review={(id) => setPanel({ type: 'review', id })} speak={(card) => speak(card)} />
     if (panel.type === 'import') return <Modal title="导入词库与发音" close={close}>
       <button className="import-drop-box" onClick={() => void importFlow()}><strong>拖入文件，或点击选择</strong>
@@ -287,7 +305,12 @@ function App() {
           review={(id) => setPanel({ type: 'review', id })} practice={() => start({ free: true, filters: ['STARRED'] })} />}
         {view === 'settings' && <Settings snapshot={snapshot} settings={saveSettings} saveDav={saveDav} sync={(track) =>
           track === 'audio' ? confirm('同步离线音频', '与坚果云合并缺少的录音，保留本机已有的同键录音。', () => sync(track)) : sync(track)}
-          busy={busy} importFiles={importPanel} backup={() => exportFiles({ kind: 'backup' })} cleanup={cleanup} />}
+          busy={busy} importFiles={importPanel} backup={() => exportFiles({ kind: 'backup' })} cleanup={cleanup}
+          checkUpdate={() => void attempt(async () => {
+            const info = await api.checkUpdate()
+            if (info.hasUpdate) setPanel({ type: 'update', info })
+            else toast(`当前已是最新版 v${info.currentVersion}`)
+          })} />}
         {message && <div className="toast-bar" role="status"><span>{message}</span><button className="toast-close" aria-label="关闭提示" onClick={() => setMessage('')}>✕</button></div>}
       </main>
     </div>

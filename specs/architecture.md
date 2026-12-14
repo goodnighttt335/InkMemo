@@ -41,3 +41,8 @@
 Android 标签发布需在 GitHub Actions 配置 ANDROID_KEYSTORE_BASE64、ANDROID_STORE_PASSWORD、ANDROID_KEY_ALIAS、ANDROID_KEY_PASSWORD 四个 Secrets。使用固定私钥，禁止提交密钥文件。公开发布建议独立正式密钥。旧安装只有同签名才能覆盖，请先备份。每次提高 androidApp/build.gradle.kts 的 versionCode、versionName，标签必须对应 v主.次.修。变量 ANDROID_MIN_VERSION_CODE 默认 1，可设为本次版本号强制旧版升级。工作流生成 version.json（版本号、最低版本号、标签、SHA256、更新说明）及签名 APK。仅支持已带检查器的版本。
 
 启动异步检查 GitHub 最新稳定发布，网络失败沿用缓存的最低版本，首次离线可学习。可重新检查以获取降低门槛的新策略。下载上限 150 MiB，校验哈希、包名、版本和签名后调用系统安装器。
+
+### 桌面端与 iOS 轻量更新检查
+
+- **桌面端（Electron）**：启动后静默检查并在设置页提供手动检查入口，读取同一份 `version.json` 对比当前版本号；发现新版时弹窗展示更新说明，点击「前往下载」调用系统浏览器打开对应 Release 页面覆盖安装。
+- **iOS 端（SwiftUI）**：按分发渠道隔离实现。默认侧载构建（`#if !APP_STORE`）读取 `version.json` 并在发现新版时提示跳转 Release 下载；未来上架 App Store（`#if APP_STORE`）时编译裁剪掉所有 GitHub / 侧载入口，仅查询商店版本并跳转 `itms-apps://` 商店页。

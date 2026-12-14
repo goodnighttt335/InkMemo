@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, safeStorage, type IpcMainInvokeEvent } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, safeStorage, shell, type IpcMainInvokeEvent } from 'electron'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { AudioPack, names } from './audioPack'
@@ -6,6 +6,7 @@ import { core, fromJson } from './core'
 import { Importer } from './importer'
 import { atomicWrite, DesktopStore } from './store'
 import { syncAudio, syncLibrary } from './sync'
+import { fetchLatestUpdate } from './update'
 import { validateDav, WebDav } from './webdav'
 import type { DavConfig, ExportRequest, Library, PublicSettings, StudyOptions, StudyState } from '../shared/api'
 
@@ -192,6 +193,11 @@ function register(store: DesktopStore, audio: AudioPack) {
     } finally {
       syncBusy = false
     }
+  })
+  handle('check-update', () => fetchLatestUpdate(app.getVersion()))
+  handle('open-external', async (url: string) => {
+    if (!url.startsWith('https://github.com/goodnighttt335/InkMemo/releases')) throw new Error('不支持的下载链接。')
+    await shell.openExternal(url)
   })
   handle('window', (action: 'minimize' | 'maximize' | 'close') => {
     if (action === 'minimize') win?.minimize()

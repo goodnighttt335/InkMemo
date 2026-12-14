@@ -17,6 +17,8 @@ const api: DesktopApi = {
   saveSettings: (settings) => ipcRenderer.invoke('save-settings', settings),
   saveDav: (config) => ipcRenderer.invoke('save-dav', config),
   sync: (track) => ipcRenderer.invoke('sync', track),
+  checkUpdate: () => ipcRenderer.invoke('check-update'),
+  openExternal: (url) => ipcRenderer.invoke('open-external', url),
   window: (action) => ipcRenderer.invoke('window', action),
 }
 contextBridge.exposeInMainWorld('inkMemo', api)

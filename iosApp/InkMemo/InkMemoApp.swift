@@ -112,6 +112,9 @@ struct RootView: View {
         .sheet(item: $nav.export) { file in
             ExportSheet(url: file.url)
         }
+        .task {
+            await ReleaseUpdate.checkAndPrompt(nav: nav, store: store, manual: false)
+        }
     }
 
     private func importURL(_ url: URL) throws {

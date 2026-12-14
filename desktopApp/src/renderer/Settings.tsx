@@ -2,10 +2,10 @@ import React, { useState } from 'react'
 import type { DavConfig, PublicSettings, Snapshot } from '../shared/api'
 import { Header, IndexCard } from './ui'
 
-export function Settings({ snapshot, settings, saveDav, sync, busy, importFiles, backup, cleanup }: {
+export function Settings({ snapshot, settings, saveDav, sync, busy, importFiles, backup, cleanup, checkUpdate }: {
   snapshot: Snapshot; settings: (patch: Partial<PublicSettings>) => void; saveDav: (config: DavConfig) => Promise<boolean>;
   sync: (track: 'library' | 'audio') => void; busy: 'library' | 'audio' | null;
-  importFiles: () => void; backup: () => void; cleanup: () => void;
+  importFiles: () => void; backup: () => void; cleanup: () => void; checkUpdate: () => void;
 }) {
   const prefs = snapshot.settings
   const [dav, setDav] = useState<DavConfig>({ ...prefs.dav, password: '' })
@@ -40,6 +40,7 @@ export function Settings({ snapshot, settings, saveDav, sync, busy, importFiles,
           <button className="opt-row opt-button" onClick={importFiles}><span><strong>导入词库 / 离线音频包</strong><span className="opt-desc">.apkg / .txt / .csv / library.json / word-audio.zip</span></span><span className="pill">打开 →</span></button>
           <button className="opt-row opt-button" onClick={backup}><span><strong>导出完整备份 ZIP</strong><span className="opt-desc">library.json 与 word-audio.zip</span></span><span className="pill">导出 →</span></button>
           <button className="opt-row opt-button" onClick={cleanup}><span><strong>清理废弃离线音频</strong><span className="opt-desc">本地录音 {snapshot.recordings} 条</span></span><span className="pill">扫描清理</span></button>
+          <button className="opt-row opt-button" onClick={checkUpdate}><span><strong>检查软件更新</strong><span className="opt-desc">读取 GitHub Releases 最新版本</span></span><span className="pill">检查 →</span></button>
         </IndexCard>
       </div>
       <div className="panel-stack">

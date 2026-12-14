@@ -28,6 +28,10 @@ export interface StudyState {
   section: string; canUndo: boolean; intervals: string[]; spell: { meaning: string; isJapanese: boolean; length: number; tiles: string[] } | null
 }
 export type ExportRequest = { kind: 'backup' } | { kind: 'txt' | 'deck' | 'folder'; id: string }
+export interface ReleaseUpdateInfo {
+  currentVersion: string; latestTag: string; latestVersion: string;
+  hasUpdate: boolean; notes: string; downloadUrl: string;
+}
 export interface DesktopApi {
   snapshot(): Promise<Snapshot>;
   change(operation: string, payload: Record<string, unknown>): Promise<string>;
@@ -44,5 +48,7 @@ export interface DesktopApi {
   saveSettings(settings: Partial<Pick<PublicSettings, 'pureWhite' | 'fontScale' | 'shuffle' | 'autoPronounce' | 'dailyLimit' | 'dailyLimits'>>): Promise<void>;
   saveDav(settings: DavConfig): Promise<void>;
   sync(track: 'library' | 'audio'): Promise<string>;
+  checkUpdate(): Promise<ReleaseUpdateInfo>;
+  openExternal(url: string): Promise<void>;
   window(action: 'minimize' | 'maximize' | 'close'): Promise<void>;
 }
