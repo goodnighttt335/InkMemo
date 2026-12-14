@@ -89,13 +89,14 @@ export function Study({ state, deck, speak, star, exit, action }: {
 
     <div className="study-stage">
       {!current ? <article className="study-card-desktop">
-        <div className="index-card-head"><span><Hole /> {state.remaining ? '阶段小结' : '学习结束'}</span><span>FSRS-6</span></div>
-        <div className="study-card-body" onClick={(event) => {
-          if (recognition && !state.revealed && !busy && !(event.target instanceof HTMLElement && event.target.closest('button'))) {
-            void run('reveal')
-          }
-        }}><h1 className="dict-word">{state.completed ? `已完成 ${state.completed} 项` : '当前没有待学卡片'}</h1>
-          {state.completed > 0 && <p>{state.section}</p>}</div>
+        <div className="index-card-head"><span><Hole /> {state.remaining ? '阶段小结' : '学习结束'}</span><span>{state.remaining ? '阶段印章' : '本轮完成'}</span></div>
+        <div className="study-card-body">
+          {state.completed > 0 && <div className="study-stamp">
+            {state.remaining ? `✓ 阶段印章 · 完成 ${state.completed} 项` : `✓ 本轮印章 · 完成 ${state.completed} 项`}
+          </div>}
+          <h1 className="dict-word">{state.completed ? (state.remaining ? '这一组背完了' : '本轮学习已完成') : '当前没有待学卡片'}</h1>
+          {state.completed > 0 && <p className="study-summary-meta">{state.section}</p>}
+        </div>
         <button className="card-foot-reveal" onClick={() => state.remaining ? void run('continue') : exit()}>
           {state.remaining ? '继续学习' : '返回词库'} <Key>Enter</Key></button>
       </article> : <article className="study-card-desktop">

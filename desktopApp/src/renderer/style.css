@@ -331,6 +331,28 @@
     flex-direction: column;
   }
 
+  .study-stamp {
+    align-self: flex-start;
+    display: inline-flex;
+    align-items: center;
+    padding: 6px 14px;
+    margin-bottom: 18px;
+    border: 2px solid var(--ink);
+    outline: 1px solid var(--ink);
+    outline-offset: 2px;
+    background: var(--pure);
+    color: var(--ink);
+    font-size: 13px;
+    font-weight: 900;
+    letter-spacing: 0.05em;
+  }
+
+  .study-summary-meta {
+    margin-top: 10px;
+    color: var(--ink-muted);
+    font-size: 14px;
+  }
+
   /* Style A Dictionary Interior */
   .dict-word-row {
     display: flex;
