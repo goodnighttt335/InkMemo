@@ -48,6 +48,7 @@ internal fun UpdateDialog(manual: Boolean, close: () -> Unit) {
     EinkDialog(if (forced) "必须更新才能继续" else "软件更新", EinkPalette.PureWhite, dismiss) {
         Text("当前版本 ${BuildConfig.VERSION_NAME}" + (update?.let { " → ${it.tag}" } ?: ""))
         Text(message)
+        if (!update?.notes.isNullOrBlank()) Text(update.notes)
         if (update != null) {
             EinkBlockButton("下载并安装", solid = true, enabled = !busy) {
                 busy = true

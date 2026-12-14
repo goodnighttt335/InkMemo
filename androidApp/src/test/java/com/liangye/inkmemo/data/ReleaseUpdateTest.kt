@@ -6,14 +6,21 @@ import org.junit.Test
 class ReleaseUpdateTest {
     private val hash = "a".repeat(64)
     @Test fun forceBoundary() {
-        val policy = ReleaseUpdate.parse("4 3 v1.2.0 $hash")
+        val policy = ReleaseUpdate.parse("""{"versionCode":4,"minVersionCode":3,"tag":"v1.2.0","sha256":"$hash","notes":"优化同步","extra":true}""")
         assertTrue(policy.required(2))
         assertFalse(policy.required(3))
+        assertEquals("优化同步", policy.notes)
     }
 
     @Test fun rejectsInvalidPolicy() {
-        for (bad in listOf("4 5 v1.2.0 $hash", "4 2 ../test $hash", "4 2 v1.2.0 broken")) {
-            assertThrows(IllegalArgumentException::class.java) { ReleaseUpdate.parse(bad) }
+        val bad = listOf(
+            """{"versionCode":4,"minVersionCode":5,"tag":"v1.2.0","sha256":"$hash"}""",
+            """{"versionCode":4,"minVersionCode":2,"tag":"../test","sha256":"$hash"}""",
+            """{"versionCode":4,"minVersionCode":2,"tag":"v1.2.0","sha256":"broken"}""",
+            "not json"
+        )
+        for (item in bad) {
+            assertThrows(IllegalArgumentException::class.java) { ReleaseUpdate.parse(item) }
         }
     }
 }

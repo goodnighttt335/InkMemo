@@ -38,6 +38,6 @@
 
 ### Android 应用内更新
 
-Android 标签发布需在 GitHub Actions 配置 ANDROID_KEYSTORE_BASE64、ANDROID_STORE_PASSWORD、ANDROID_KEY_ALIAS、ANDROID_KEY_PASSWORD 四个 Secrets。使用固定私钥，禁止提交密钥文件。公开发布建议独立正式密钥。旧安装只有同签名才能覆盖，请先备份。每次提高 androidApp/build.gradle.kts 的 versionCode、versionName，标签必须对应 v主.次.修。变量 ANDROID_MIN_VERSION_CODE 默认 1，可设为本次版本号强制旧版升级。工作流生成 android.txt（版本号、最低版本号、标签、SHA256）及签名 APK。仅支持已带检查器的版本。
+Android 标签发布需在 GitHub Actions 配置 ANDROID_KEYSTORE_BASE64、ANDROID_STORE_PASSWORD、ANDROID_KEY_ALIAS、ANDROID_KEY_PASSWORD 四个 Secrets。使用固定私钥，禁止提交密钥文件。公开发布建议独立正式密钥。旧安装只有同签名才能覆盖，请先备份。每次提高 androidApp/build.gradle.kts 的 versionCode、versionName，标签必须对应 v主.次.修。变量 ANDROID_MIN_VERSION_CODE 默认 1，可设为本次版本号强制旧版升级。工作流生成 version.json（版本号、最低版本号、标签、SHA256、更新说明）及签名 APK。仅支持已带检查器的版本。
 
 启动异步检查 GitHub 最新稳定发布，网络失败沿用缓存的最低版本，首次离线可学习。可重新检查以获取降低门槛的新策略。下载上限 150 MiB，校验哈希、包名、版本和签名后调用系统安装器。

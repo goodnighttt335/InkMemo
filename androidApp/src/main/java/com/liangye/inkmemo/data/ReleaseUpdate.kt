@@ -2,6 +2,7 @@ package com.liangye.inkmemo.data
 
 import android.content.Context
 import android.content.pm.PackageManager
+import app.kompakt.flashcards.core.Json
 import com.liangye.inkmemo.BuildConfig
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -13,22 +14,26 @@ import java.util.concurrent.TimeUnit
 private const val releases = "https://github.com/goodnighttt335/InkMemo/releases"
 private val http by lazy { OkHttpClient.Builder().followSslRedirects(false).callTimeout(180, TimeUnit.SECONDS).build() }
 
-internal data class ReleaseUpdate(val code: Int, val minimum: Int, val tag: String, val hash: String) {
+internal data class ReleaseUpdate(val code: Int, val minimum: Int, val tag: String, val hash: String, val notes: String = "") {
     fun required(current: Int) = current < minimum
 
     companion object {
-        fun parse(line: String): ReleaseUpdate {
-            val parts = line.trim().split(" ")
-            require(parts.size == 4)
-            val (code, minimum, tag, hash) = parts
+        fun parse(text: String): ReleaseUpdate {
+            val obj = Json.parse(text.trim()) as? Map<*, *> ?: throw IllegalArgumentException("Invalid version.json")
+            val codeLong = (obj["versionCode"] as? Number)?.toLong() ?: throw IllegalArgumentException("Missing versionCode")
+            val minLong = (obj["minVersionCode"] as? Number)?.toLong() ?: throw IllegalArgumentException("Missing minVersionCode")
+            val tag = obj["tag"] as? String ?: throw IllegalArgumentException("Missing tag")
+            val hash = obj["sha256"] as? String ?: throw IllegalArgumentException("Missing sha256")
+            val notes = (obj["notes"] as? String)?.trim().orEmpty()
+            require(codeLong in 1L..Int.MAX_VALUE)
             require(tag.matches(Regex("v[0-9]+[.][0-9]+[.][0-9]+")))
             require(hash.matches(Regex("[0-9a-f]{64}")))
-            require(minimum.toInt() in 1..code.toInt())
-            return ReleaseUpdate(code.toInt(), minimum.toInt(), tag, hash)
+            require(minLong in 1L..codeLong)
+            return ReleaseUpdate(codeLong.toInt(), minLong.toInt(), tag, hash, notes)
         }
 
         fun latest(): String = java.io.ByteArrayOutputStream().use {
-            fetch("$releases/latest/download/android.txt", 1024, it)
+            fetch("$releases/latest/download/version.json", 16 * 1024, it)
             it.toString("UTF-8")
         }
 

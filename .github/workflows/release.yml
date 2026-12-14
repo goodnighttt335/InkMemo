@@ -85,14 +85,19 @@ jobs:
           apk="InkMemo-$tag-android.apk"
           cp "$dir/androidApp-release.apk" "$apk"
           rm InkMemo-preview-android.apk
-          echo "$code $MIN_CODE $tag $(sha256sum "$apk" | cut -d' ' -f1)" > android.txt
+          jq -n \
+            --argjson code "$code" \
+            --argjson min "$MIN_CODE" \
+            --arg tag "$tag" \
+            --arg sha "$(sha256sum "$apk" | cut -d' ' -f1)" \
+            '{versionCode: $code, minVersionCode: $min, tag: $tag, sha256: $sha, notes: ""}' > version.json
 
       - uses: actions/upload-artifact@v4
         with:
           name: android-apk
           path: |
             InkMemo-*-android.apk
-            android.txt
+            version.json
 
   desktop-win:
     if: (github.event_name == 'workflow_dispatch' && inputs.desktop_win) || (github.event_name != 'workflow_dispatch' && github.ref != 'refs/heads/feat/ios-scaffold')
