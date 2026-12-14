@@ -20,6 +20,7 @@ async function run() {
   const source = process.argv[2]
   if (!source) throw new Error('Pass the path to the packaged portable EXE.')
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'inkmemo-portable-'))
+  fs.mkdirSync(path.join(dir, 'InkMemoData'))
   const executable = path.join(dir, 'InkMemo-test.exe')
   fs.copyFileSync(source, executable)
   const port = await reservePort()

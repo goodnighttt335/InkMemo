@@ -28,7 +28,7 @@
 
 - Kotlin/JS 复用 PATH 中的 Node.js 和 npm。Windows 本仓库可临时设置 `$env:JAVA_HOME = "D:\Program Files\Android\Android Studio\jbr"`。
 - 在 `desktopApp/` 执行 `npm ci` 和 `npm exec install-electron`，再执行 `npm start`。本地检查使用 `npm test`、`npm run build`、`npm run test:electron`。Electron 测试以独立临时词库和模拟 WebDAV 响应覆盖导入、编辑、评分、撤销、默写、同步、导出。
-- Windows 便携版用 `npm run dist:portable` 构建，安装版用 `npm run dist:installer`，产物位于 `desktopApp/release/`。便携版同目录的 `InkMemoData/` 存放数据。
+- Windows 便携版用 `npm run dist:portable` 构建，安装版用 `npm run dist:installer`，产物位于 `desktopApp/release/`。便携版默认与安装版共用系统用户数据目录（`%APPDATA%/inkmemo-desktop`）；仅当同目录已存在 `InkMemoData/` 时优先使用该便携目录。
 
 ### Requirement: iOS 构建与无签名分发
 

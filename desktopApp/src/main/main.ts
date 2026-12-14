@@ -1,4 +1,5 @@
 import { app, BrowserWindow, dialog, ipcMain, safeStorage, shell, type IpcMainInvokeEvent } from 'electron'
+import fs from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { AudioPack, names } from './audioPack'
@@ -13,7 +14,8 @@ import type { DavConfig, ExportRequest, Library, PublicSettings, StudyOptions, S
 const testData = process.env.INKMEMO_TEST_DATA
 if (testData && !app.isPackaged) app.setPath('userData', path.resolve(testData))
 else if (process.env.PORTABLE_EXECUTABLE_DIR) {
-  app.setPath('userData', path.join(process.env.PORTABLE_EXECUTABLE_DIR, 'InkMemoData'))
+  const portableData = path.join(process.env.PORTABLE_EXECUTABLE_DIR, 'InkMemoData')
+  if (fs.existsSync(portableData)) app.setPath('userData', portableData)
 }
 
 const renderer = path.resolve(__dirname, '../renderer/index.html')
