@@ -12,7 +12,22 @@ import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 
 private const val releases = "https://github.com/goodnighttt335/InkMemo/releases"
-private val http by lazy { OkHttpClient.Builder().followSslRedirects(false).callTimeout(180, TimeUnit.SECONDS).build() }
+private val checkHttp by lazy {
+    OkHttpClient.Builder()
+        .followSslRedirects(false)
+        .connectTimeout(8, TimeUnit.SECONDS)
+        .readTimeout(10, TimeUnit.SECONDS)
+        .callTimeout(15, TimeUnit.SECONDS)
+        .build()
+}
+private val downloadHttp by lazy {
+    OkHttpClient.Builder()
+        .followSslRedirects(false)
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(30, TimeUnit.SECONDS)
+        .callTimeout(180, TimeUnit.SECONDS)
+        .build()
+}
 
 internal data class ReleaseUpdate(val code: Int, val minimum: Int, val tag: String, val hash: String, val notes: String = "") {
     fun required(current: Int) = current < minimum
@@ -33,13 +48,13 @@ internal data class ReleaseUpdate(val code: Int, val minimum: Int, val tag: Stri
         }
 
         fun latest(): String = java.io.ByteArrayOutputStream().use {
-            fetch("$releases/latest/download/version.json", 16 * 1024, it)
+            fetch(checkHttp, "$releases/latest/download/version.json", 16 * 1024, it)
             it.toString("UTF-8")
         }
 
-        private fun fetch(url: String, limit: Int, output: OutputStream) {
+        private fun fetch(client: OkHttpClient, url: String, limit: Int, output: OutputStream) {
             val request = Request.Builder().url(url).header("Cache-Control", "no-cache").build()
-            http.newCall(request).execute().use { response ->
+            client.newCall(request).execute().use { response ->
                 check(response.code == 200)
                 val input = response.body.byteStream()
                 val buffer = ByteArray(32768)
@@ -63,7 +78,7 @@ internal data class ReleaseUpdate(val code: Int, val minimum: Int, val tag: Stri
         try {
             val digest = MessageDigest.getInstance("SHA-256")
             java.security.DigestOutputStream(tmp.outputStream(), digest).use {
-                fetch("$releases/download/$tag/InkMemo-$tag-android.apk", 150 * 1024 * 1024, it)
+                fetch(downloadHttp, "$releases/download/$tag/InkMemo-$tag-android.apk", 150 * 1024 * 1024, it)
             }
             check(digest.digest().joinToString("") { "%02x".format(it) } == hash)
             val pm = context.packageManager

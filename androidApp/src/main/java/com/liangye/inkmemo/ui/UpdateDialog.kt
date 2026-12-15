@@ -44,7 +44,7 @@ internal fun UpdateDialog(manual: Boolean, close: () -> Unit) {
     val update = release
     val forced = update?.required(BuildConfig.VERSION_CODE) == true
     if (!manual && update == null) return
-    val dismiss = { if (!forced && !busy) { release = null; close() } }
+    val dismiss = { if (!forced) { release = null; close() } }
     EinkDialog(if (forced) "必须更新才能继续" else "软件更新", EinkPalette.PureWhite, dismiss) {
         Text("当前版本 ${BuildConfig.VERSION_NAME}" + (update?.let { " → ${it.tag}" } ?: ""))
         Text(message)
@@ -75,6 +75,6 @@ internal fun UpdateDialog(manual: Boolean, close: () -> Unit) {
             }
         }
         EinkBlockButton("重新检查", enabled = !busy) { revision++ }
-        if (!forced) EinkBlockButton("关闭", enabled = !busy) { dismiss() }
+        if (!forced) EinkBlockButton("关闭", onClick = dismiss)
     }
 }
