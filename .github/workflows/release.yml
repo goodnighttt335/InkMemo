@@ -46,6 +46,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-java@v4
         with:
@@ -85,12 +87,16 @@ jobs:
           apk="InkMemo-$tag-android.apk"
           cp "$dir/androidApp-release.apk" "$apk"
           rm InkMemo-preview-android.apk
+          prev=$(git describe --tags --abbrev=0 --match 'v*' "${GITHUB_REF_NAME}^" 2>/dev/null || true)
+          range="${prev:+${prev}..}HEAD"
+          notes=$(git log "$range" --no-merges --pretty=format:'- %s' | head -n 20)
           jq -n \
             --argjson code "$code" \
             --argjson min "$MIN_CODE" \
             --arg tag "$tag" \
             --arg sha "$(sha256sum "$apk" | cut -d' ' -f1)" \
-            '{versionCode: $code, minVersionCode: $min, tag: $tag, sha256: $sha, notes: ""}' > version.json
+            --arg notes "$notes" \
+            '{versionCode: $code, minVersionCode: $min, tag: $tag, sha256: $sha, notes: $notes}' > version.json
 
       - uses: actions/upload-artifact@v4
         with:
@@ -104,6 +110,8 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-java@v4
         with:
@@ -134,6 +142,8 @@ jobs:
     runs-on: ${{ github.event_name == 'workflow_dispatch' && inputs.mac_runner || 'macos-latest' }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-java@v4
         with:
@@ -164,6 +174,8 @@ jobs:
     runs-on: ${{ github.event_name == 'workflow_dispatch' && inputs.mac_runner || (github.event_name == 'push' && github.ref == 'refs/heads/feat/ios-scaffold' && 'macos-26-intel' || 'macos-latest') }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-java@v4
         with:
@@ -217,17 +229,55 @@ jobs:
       contents: write
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
       - uses: actions/download-artifact@v4
         with:
           path: artifacts
           merge-multiple: true
 
+      - name: Generate release notes
+        shell: bash
+        run: |
+          set -eu
+          prev=$(git describe --tags --abbrev=0 --match 'v*' "${GITHUB_REF_NAME}^" 2>/dev/null || true)
+          range="${prev:+${prev}..}HEAD"
+          feats=$(git log "$range" --no-merges --pretty=format:'- %s' | grep -E '^- feat(\(|:)' || true)
+          fixes=$(git log "$range" --no-merges --pretty=format:'- %s' | grep -E '^- fix(\(|:)' || true)
+          others=$(git log "$range" --no-merges --pretty=format:'- %s' | grep -Ev '^- (feat|fix)(\(|:)' || true)
+          {
+            echo "## 更新日志"
+            echo ""
+            if [ -n "$feats" ]; then
+              echo "### ✨ 新功能"
+              echo "$feats"
+              echo ""
+            fi
+            if [ -n "$fixes" ]; then
+              echo "### 🐛 修复"
+              echo "$fixes"
+              echo ""
+            fi
+            if [ -n "$others" ]; then
+              echo "### 🎨 优化与维护"
+              echo "$others"
+              echo ""
+            fi
+            if [ -n "$prev" ]; then
+              echo "**完整对比**：https://github.com/${GITHUB_REPOSITORY}/compare/${prev}...${GITHUB_REF_NAME}"
+              echo ""
+            fi
+            cat <<'EOF'
+          ### macOS 首次打开说明
+          由于未使用付费 Apple 开发者证书公证，首次打开若提示「Apple 无法验证」，请任选一种方式放行：
+          1. **系统设置（推荐）**：弹窗点「完成」→ 打开 **系统设置 → 隐私与安全性** → 拉到底部点 **「仍要打开」**。
+          2. **终端命令**：拖入「应用程序」后执行 `xattr -cr /Applications/InkMemo.app`。
+          EOF
+          } > release-notes.md
+
       - uses: softprops/action-gh-release@v2
         with:
-          generate_release_notes: true
-          body: |
-            ### macOS 首次打开说明
-            由于未使用付费 Apple 开发者证书公证，首次打开若提示「Apple 无法验证」，请任选一种方式放行：
-            1. **系统设置（推荐）**：弹窗点「完成」→ 打开 **系统设置 → 隐私与安全性** → 拉到底部点 **「仍要打开」**。
-            2. **终端命令**：拖入「应用程序」后执行 `xattr -cr /Applications/InkMemo.app`。
+          body_path: release-notes.md
           files: artifacts/*
