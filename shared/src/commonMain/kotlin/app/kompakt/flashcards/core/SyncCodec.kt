@@ -27,6 +27,8 @@ data class ProgressEntry(
     val reviewOverrideAt: Long = 0L,
     val spellOverrideAt: Long = 0L,
     val newStudyUndo: NewStudyUndo? = null,
+    val mastered: Boolean = false,
+    val masteredChangedAt: Long = 0L,
 )
 
 data class ProgressSnapshot(
@@ -47,6 +49,7 @@ fun LibraryData.toCatalogSnapshot(): CatalogSnapshot = CatalogSnapshot(
 
 internal fun Card.toProgressEntry() = ProgressEntry(
     id, review, starred, spellReview, starChangedAt, reviewOverrideAt, spellOverrideAt, newStudyUndo,
+    mastered, masteredChangedAt,
 )
 
 fun LibraryData.toProgressSnapshot(): ProgressSnapshot = ProgressSnapshot(
@@ -55,8 +58,8 @@ fun LibraryData.toProgressSnapshot(): ProgressSnapshot = ProgressSnapshot(
     newCardsStudiedByDeck = newCardsStudiedByDeck,
     entries = cards
         .filter {
-            !it.review.isNew || it.starred || it.spellReview != null || it.starChangedAt != 0L ||
-                it.reviewOverrideAt != 0L || it.spellOverrideAt != 0L
+            !it.review.isNew || it.starred || it.mastered || it.spellReview != null || it.starChangedAt != 0L ||
+                it.masteredChangedAt != 0L || it.reviewOverrideAt != 0L || it.spellOverrideAt != 0L
         }
         .map(Card::toProgressEntry),
 )
@@ -201,6 +204,11 @@ internal fun mergeProgressEntry(local: ProgressEntry, remote: ProgressEntry): Pr
         review == remote.review -> remote.starred
         else -> local.starred
     }
+    val mastered = when {
+        local.masteredChangedAt > remote.masteredChangedAt -> local.mastered
+        remote.masteredChangedAt > local.masteredChangedAt -> remote.mastered
+        else -> local.mastered || remote.mastered
+    }
     return local.copy(
         review = review,
         starred = star,
@@ -209,6 +217,8 @@ internal fun mergeProgressEntry(local: ProgressEntry, remote: ProgressEntry): Pr
         reviewOverrideAt = maxOf(local.reviewOverrideAt, remote.reviewOverrideAt),
         spellOverrideAt = maxOf(local.spellOverrideAt, remote.spellOverrideAt),
         newStudyUndo = if ((remote.newStudyUndo?.at ?: 0) > (local.newStudyUndo?.at ?: 0)) remote.newStudyUndo else local.newStudyUndo,
+        mastered = mastered,
+        masteredChangedAt = maxOf(local.masteredChangedAt, remote.masteredChangedAt),
     )
 }
 
@@ -230,6 +240,8 @@ fun assembleLibrary(catalog: CatalogSnapshot, progress: ProgressSnapshot): Libra
             reviewOverrideAt = p?.reviewOverrideAt ?: 0L,
             spellOverrideAt = p?.spellOverrideAt ?: 0L,
             newStudyUndo = p?.newStudyUndo,
+            mastered = p?.mastered ?: false,
+            masteredChangedAt = p?.masteredChangedAt ?: 0L,
         )
     }
     return LibraryData(
@@ -299,8 +311,10 @@ object SyncCodec {
                     "reps" to r.reps, "lapses" to r.lapses, "last" to r.lastReview,
                     "relearn" to r.relearning, "firstDay" to r.firstStudyDay,
                     "star" to it.starred,
-                ) + (it.spellReview?.let { r -> mapOf("spellReview" to r.jsonFields()) } ?: emptyMap()) +
-                    timestampFields("starAt" to it.starChangedAt, "reviewOverrideAt" to it.reviewOverrideAt,
+                ) + (if (it.mastered) mapOf("mastered" to true) else emptyMap()) +
+                    (it.spellReview?.let { r -> mapOf("spellReview" to r.jsonFields()) } ?: emptyMap()) +
+                    timestampFields("starAt" to it.starChangedAt, "masteredAt" to it.masteredChangedAt,
+                        "reviewOverrideAt" to it.reviewOverrideAt,
                         "spellOverrideAt" to it.spellOverrideAt) + (it.newStudyUndo?.jsonFields() ?: emptyMap())
             },
         ),
@@ -335,6 +349,8 @@ object SyncCodec {
                     reviewOverrideAt = it.long("reviewOverrideAt"),
                     spellOverrideAt = it.long("spellOverrideAt"),
                     newStudyUndo = decodeNewStudyUndo(it["newStudyUndo"]),
+                    mastered = it["mastered"] == true,
+                    masteredChangedAt = it.long("masteredAt"),
                 )
             },
         )

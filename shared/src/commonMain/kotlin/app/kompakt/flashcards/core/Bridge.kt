@@ -1,7 +1,7 @@
 package app.kompakt.flashcards.core
 
 private fun library(text: String) = LibraryCodec.decode(text, requireLibrary = true)
-private fun Card.view() = mapOf("id" to id, "deck" to deckId, "front" to front, "back" to back, "star" to starred)
+private fun Card.view() = mapOf("id" to id, "deck" to deckId, "front" to front, "back" to back, "star" to starred, "mastered" to mastered)
 
 @Suppress("UNCHECKED_CAST")
 private fun obj(text: String) = Json.parse(text) as Map<String, Any?>
@@ -114,10 +114,12 @@ internal fun bridgeEditLibrary(text: String, operation: String, payload: String,
             }
         }
         "star" -> data.toggleStar(id, whenEdited)
-        "deleteCards", "moveCards", "starCards" -> p.strings("ids").distinct().fold(data) { next, cardId ->
+        "master" -> data.toggleMastered(id, whenEdited)
+        "deleteCards", "moveCards", "starCards", "masterCards" -> p.strings("ids").distinct().fold(data) { next, cardId ->
             when (operation) {
                 "deleteCards" -> next.deleteCard(cardId)
                 "moveCards" -> next.moveCard(cardId, deck, whenEdited)
+                "masterCards" -> next.setMastered(cardId, true, whenEdited)
                 else -> if (next.cards.any { it.id == cardId && !it.starred }) next.toggleStar(cardId, whenEdited) else next
             }
         }
@@ -167,7 +169,7 @@ internal fun bridgeMergeSplitLibrary(text: String, catalog: String?, progress: S
     ))
 }
 
-private data class StudyUndo(val session: LearningSession, val before: Card, val after: Card, val day: Long, val completed: Int)
+private data class StudyUndo(val session: LearningSession, val before: Card, val after: Card, val day: Long, val completed: Int, val mastered: Boolean = false)
 
 internal class BridgeStudy(text: String, options: String, time: Double) {
     private val settings = obj(options)
@@ -228,7 +230,7 @@ internal class BridgeStudy(text: String, options: String, time: Double) {
         val byId = data.cards.associateBy { it.id }
         val queue = session.queue.dropWhile { task ->
             val card = byId[task.cardId]
-            card == null || task.kind == StudyKind.SPELLING && card.spellPrompt() == null
+            card == null || card.mastered || task.kind == StudyKind.SPELLING && card.spellPrompt() == null
         }
         if (queue.size != session.queue.size) {
             session = session.copy(queue = queue)
@@ -287,6 +289,18 @@ internal class BridgeStudy(text: String, options: String, time: Double) {
         }
         if (command == "undo") {
             val last = undo ?: return state(data, now)
+            if (last.mastered) {
+                val restored = data.setMastered(last.before.id, last.before.mastered, now)
+                undo = null
+                session = last.session
+                completed = last.completed
+                revealed = false
+                correcting = false
+                spellHintUsed = false
+                spellPassedCardId = null
+                tileTarget = null
+                return state(restored, now, "已撤销斩词，恢复「${last.before.front.lineSequence().firstOrNull().orEmpty()}」")
+            }
             val restored = if (free) data else data.undoRecognitionRating(last.before, last.after, last.day, now)
             if (!free && restored === data && last.before != last.after) return state(data, now, "卡片已有更新，无法撤销此次评分。")
             undo = null
@@ -294,6 +308,22 @@ internal class BridgeStudy(text: String, options: String, time: Double) {
             completed = last.completed
             revealed = true
             return state(restored, now)
+        }
+        if (command == "master") {
+            val activeCard = spellPassedCardId?.let { id -> data.cards.firstOrNull { it.id == id } }
+                ?: session.queue.firstOrNull()?.let { t -> data.cards.firstOrNull { it.id == t.cardId } }
+                ?: return state(data, now)
+            val beforeSession = session
+            val nextData = data.setMastered(activeCard.id, true, now)
+            val afterCard = nextData.cards.firstOrNull { it.id == activeCard.id } ?: activeCard
+            undo = StudyUndo(beforeSession, activeCard, afterCard, studyDay(now), completed, mastered = true)
+            session = session.copy(queue = session.queue.filter { it.cardId != activeCard.id })
+            revealed = false
+            correcting = false
+            spellHintUsed = false
+            spellPassedCardId = null
+            tileTarget = null
+            return state(nextData, now, "已斩「${activeCard.front.lineSequence().firstOrNull().orEmpty()}」")
         }
         if (spellPassedCardId != null) return state(data, now)
         if (session.paused) return state(data, now)

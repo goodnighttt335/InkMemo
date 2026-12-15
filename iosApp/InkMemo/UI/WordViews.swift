@@ -108,8 +108,14 @@ struct ModalHost: View {
                 } content: {
                     VStack(alignment: .leading, spacing: 12) {
                         DictionaryBody(card: card)
-                        Button("编辑词卡") { nav.modal = .edit(id, card.deck) }
+                        HStack(spacing: 8) {
+                            Button(card.mastered == true ? "恢复学习" : "斩（已掌握）") {
+                                store.perform { try store.edit("master", ["id": card.id]) }
+                            }
                             .buttonStyle(InkButtonStyle(radius: 0))
+                            Button("编辑词卡") { nav.modal = .edit(id, card.deck) }
+                                .buttonStyle(InkButtonStyle(solid: true, radius: 0))
+                        }
                     }
                 }
             } else {

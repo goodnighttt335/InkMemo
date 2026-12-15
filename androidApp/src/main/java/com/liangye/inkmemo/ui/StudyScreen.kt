@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
@@ -27,6 +28,8 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
@@ -74,6 +77,7 @@ import app.kompakt.flashcards.core.sessionNewLimit
 import app.kompakt.flashcards.core.spellPrompt
 import app.kompakt.flashcards.core.studyDay
 import app.kompakt.flashcards.core.studyTasks
+import app.kompakt.flashcards.core.setMastered
 import app.kompakt.flashcards.core.toggleStar
 import app.kompakt.flashcards.core.undoRecognitionRating
 import com.liangye.inkmemo.data.InkMemoSettings
@@ -83,7 +87,7 @@ data class StudyKeyCallbacks(
     val onAgain: () -> Unit,
 )
 
-private data class LastRating(val session: LearningSession, val before: Card, val applied: Card?, val day: Long)
+private data class LastRating(val session: LearningSession, val before: Card, val applied: Card?, val day: Long, val mastered: Boolean = false)
 
 @Composable
 fun StudyScreen(
@@ -109,7 +113,7 @@ fun StudyScreen(
                 .let { if (settings.shuffle) it.shuffled() else it }
                 .map { StudyTask(it.id) }
             spellingOnly -> library.cardsOf(requireNotNull(deckId))
-                .filter { it.spellPrompt() != null }
+                .filter { !it.mastered && it.spellPrompt() != null }
                 .let { if (settings.shuffle) it.shuffled() else it }
                 .map { StudyTask(it.id, StudyKind.SPELLING) }
             else -> {
@@ -128,6 +132,7 @@ fun StudyScreen(
     var spellPassedNextSession by remember { mutableStateOf<LearningSession?>(null) }
     var lastRating by remember { mutableStateOf<LastRating?>(null) }
     var undoMessage by remember { mutableStateOf<String?>(null) }
+    var menuExpanded by remember { mutableStateOf(false) }
 
     val renderedSession = session
     val task = renderedSession.queue.firstOrNull()
@@ -199,10 +204,28 @@ fun StudyScreen(
         resetAnswer()
     }
 
+    fun masterCurrentCard() {
+        val before = card ?: return
+        playback?.stop()
+        val now = System.currentTimeMillis()
+        onUpdateLibrary { it.setMastered(before.id, true, now) }
+        lastRating = LastRating(renderedSession, before, null, studyDay(now), mastered = true)
+        session = renderedSession.copy(queue = renderedSession.queue.filterNot { it.cardId == before.id })
+        resetAnswer()
+        undoMessage = "已斩「${RichText.plain(before.front).lineSequence().firstOrNull().orEmpty()}」"
+    }
+
     fun undoRating() {
         val rating = lastRating ?: return
         lastRating = null
         playback?.stop()
+        if (rating.mastered) {
+            onUpdateLibrary { it.setMastered(rating.before.id, rating.before.mastered, System.currentTimeMillis()) }
+            session = rating.session
+            resetAnswer()
+            undoMessage = null
+            return
+        }
         val applied = rating.applied
         var restored = applied == null
         if (applied != null) {
@@ -266,7 +289,7 @@ fun StudyScreen(
                 )
             },
             right = {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (task != null) {
                         Text(
                             text = "${(doneCount + 1).coerceAtMost(totalInitial)} / $totalInitial",
@@ -275,7 +298,45 @@ fun StudyScreen(
                             color = EinkPalette.Ink,
                         )
                     }
-                    if (lastRating != null) EinkActionChip("撤销", onClick = ::undoRating)
+                    if (card != null || lastRating != null) {
+                        Box {
+                            Box(
+                                modifier = Modifier
+                                    .size(30.dp)
+                                    .border(1.5.dp, EinkPalette.Ink, EinkShapes.Button)
+                                    .background(if (menuExpanded) EinkPalette.Ink else EinkPalette.PureWhite, EinkShapes.Button)
+                                    .einkClickable { menuExpanded = !menuExpanded },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = "☰",
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Black,
+                                    color = if (menuExpanded) EinkPalette.PureWhite else EinkPalette.Ink,
+                                )
+                            }
+                            DropdownMenu(
+                                expanded = menuExpanded,
+                                onDismissRequest = { menuExpanded = false },
+                                modifier = Modifier
+                                    .background(EinkPalette.PureWhite)
+                                    .border(2.dp, EinkPalette.Ink, EinkShapes.Button),
+                            ) {
+                                if (card != null) {
+                                    DropdownMenuItem(
+                                        text = { Text("斩（已掌握）", fontWeight = FontWeight.Bold, color = EinkPalette.Ink) },
+                                        onClick = { menuExpanded = false; masterCurrentCard() },
+                                    )
+                                }
+                                if (lastRating != null) {
+                                    DropdownMenuItem(
+                                        text = { Text("撤销上次操作", fontWeight = FontWeight.Bold, color = EinkPalette.Ink) },
+                                        onClick = { menuExpanded = false; undoRating() },
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             },
         )

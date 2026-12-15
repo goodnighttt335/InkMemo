@@ -42,6 +42,7 @@ import app.kompakt.flashcards.core.SearchScope
 import app.kompakt.flashcards.core.deckPath
 import app.kompakt.flashcards.core.search
 import app.kompakt.flashcards.core.starredCards
+import app.kompakt.flashcards.core.toggleMastered
 import app.kompakt.flashcards.core.toggleStar
 import com.liangye.inkmemo.data.OfflineCardPlayback
 
@@ -219,6 +220,9 @@ internal fun CardReviewDialog(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                EinkBlockButton(if (card.mastered) "恢复学习" else "斩", modifier = Modifier.weight(1f)) {
+                    onUpdateLibrary { it.toggleMastered(card.id, System.currentTimeMillis()) }
+                }
                 EinkBlockButton("编辑", modifier = Modifier.weight(1f)) { editing = true }
                 EinkBlockButton("关闭", solid = true, modifier = Modifier.weight(1f), onClick = onDismiss)
             }

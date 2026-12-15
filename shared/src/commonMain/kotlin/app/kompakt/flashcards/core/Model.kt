@@ -25,6 +25,8 @@ data class Card(
     val reviewOverrideAt: Long = 0L,
     val spellOverrideAt: Long = 0L,
     val newStudyUndo: NewStudyUndo? = null,
+    val mastered: Boolean = false,
+    val masteredChangedAt: Long = 0L,
 )
 
 data class NewStudyUndo(val day: Long, val deckId: String, val at: Long)

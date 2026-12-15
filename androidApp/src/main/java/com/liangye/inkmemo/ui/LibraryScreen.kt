@@ -103,7 +103,7 @@ internal fun LibraryScreen(
     val totalToday = studiedToday.learned.size + studiedToday.reviewed.size
     val summaries = remember(library, now) { library.studySummaries(now) }
     val totalDue = summaries.values.sumOf { it.due }
-    val mastered = library.cards.count { it.review.reps > 0 && !it.review.relearning }
+    val mastered = library.cards.count { it.mastered || (it.review.reps > 0 && !it.review.relearning) }
     var collapsed by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
     val rows = remember(library.folders, library.decks, collapsed) { library.visibleRows(collapsed.toSet()) }
     var panel by rememberSaveable { mutableStateOf<DeckPanel?>(null) }

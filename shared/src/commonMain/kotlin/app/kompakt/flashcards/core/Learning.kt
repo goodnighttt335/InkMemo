@@ -14,7 +14,7 @@ fun LibraryData.interleaveSpelling(
     random: kotlin.random.Random = kotlin.random.Random.Default,
 ): List<StudyTask> {
     val enabled = decks.filter { it.id in deckIds && it.spellEnabled }.mapTo(hashSetOf()) { it.id }
-    val spells = cards.filter { it.deckId in enabled && it.spellReview?.due?.let { due -> due <= now } == true && it.spellPrompt() != null }
+    val spells = cards.filter { it.deckId in enabled && !it.mastered && it.spellReview?.due?.let { due -> due <= now } == true && it.spellPrompt() != null }
         .orderByDueBuckets(now, shuffle, random) { it.spellReview!! }
     val dueTasks = recognition.filter { !it.review.isNew }.mapTo(ArrayList()) { StudyTask(it.id) }
     val newTasks = recognition.filter { it.review.isNew }.map { StudyTask(it.id) }
@@ -90,6 +90,7 @@ class StudySummary {
 
     internal fun add(card: Card, enabled: Boolean, now: Long) {
         total++
+        if (card.mastered) return
         if (card.review.isNew) fresh++ else {
             if (card.isDue(now)) due++
             val time = if (card.review.relearning) now else card.review.due

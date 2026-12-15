@@ -621,10 +621,18 @@
 
         <!-- iOS 2: STUDY (Style B x A + Integrated Footer + Dual Spelling) -->
         <div id="ios-study" class="ios-content hidden">
-          <div class="ios-topbar">
+          <div class="ios-topbar" style="position:relative;">
             <button style="border:none;background:none;font-weight:800;font-size:13px;cursor:pointer;" onclick="iosGo('library')">‹ 词库</button>
             <span style="font-size:14px;font-weight:900;" id="iosStudyDeck">Kaishi 1.5k</span>
-            <span class="pill">12 / 41</span>
+            <div style="display:flex;align-items:center;gap:6px;">
+              <span class="pill">12 / 41</span>
+              <button class="icon-btn sm" id="iosMenuBtn" style="font-size:14px;font-weight:900;" title="词卡菜单" onclick="event.stopPropagation(); toggleIosCardMenu()">☰</button>
+            </div>
+            <div id="iosCardDropdown" class="hidden" style="position:absolute; top:48px; right:4px; width:148px; background:var(--pure); border:2px solid var(--ink); border-radius:10px; box-shadow:4px 4px 0 var(--ink); z-index:60; overflow:hidden;" onclick="event.stopPropagation()">
+              <button style="width:100%; border:none; background:none; padding:10px 13px; display:flex; align-items:center; font-size:13px; font-weight:800; color:var(--ink); cursor:pointer; text-align:left;" onclick="closeAppleCardMenus(); iosMasterCard()">斩（已掌握）</button>
+              <div style="border-top:1px solid var(--ink-line);"></div>
+              <button style="width:100%; border:none; background:none; padding:10px 13px; display:flex; align-items:center; font-size:13px; font-weight:800; color:var(--ink); cursor:pointer; text-align:left;" onclick="closeAppleCardMenus(); iosToast('已撤销上次操作')">撤销上次操作</button>
+            </div>
           </div>
 
           <!-- Front -->
@@ -633,8 +641,8 @@
             <div class="card-body" onclick="iosStudy('back')">
               <div class="dict-word-row front-only">
                 <div>
-                  <div class="dict-word">町民</div>
-                  <div class="dict-meta"><span class="dict-pos">名词</span></div>
+                  <div class="dict-word" id="iosFrontWord">町民</div>
+                  <div class="dict-meta"><span class="dict-pos" id="iosFrontPos">名词</span></div>
                 </div>
                 <div style="display:flex;gap:5px;" onclick="event.stopPropagation()">
                   <button class="icon-btn" onclick="iosToast('▶ 播放离线录音')"><svg><use href="#ic-speaker"/></svg></button>
@@ -803,7 +811,7 @@
           </div>
         </div>
 
-        <div id="iosToastBox" class="toast-bar hidden" style="bottom:68px;">
+        <div id="iosToastBox" class="toast-bar hidden" style="top:58px; bottom:auto;">
           <span id="iosToastText"></span>
           <span style="cursor:pointer;" onclick="document.getElementById('iosToastBox').classList.add('hidden')">✕</span>
         </div>
@@ -815,6 +823,7 @@
               <div style="display:flex;gap:6px;">
                 <button class="icon-btn sm" onclick="iosToast('▶ 播放发音')"><svg><use href="#ic-speaker"/></svg></button>
                 <button class="icon-btn sm solid" onclick="this.classList.toggle('solid')"><svg class="star-svg"><use href="#ic-star"/></svg></button>
+                <button class="icon-btn sm" title="斩（已掌握，不再出现）" style="font-size:12px;font-weight:900;" onclick="this.classList.toggle('solid');iosToast(this.classList.contains('solid') ? '已斩（不再进入排期）' : '已恢复学习')">斩</button>
               </div>
             </div>
             <div id="iosModalBody"></div>
@@ -938,7 +947,7 @@
             </div>
             <div style="display:flex;justify-content:space-between;align-items:center;">
               <div style="display:flex;gap:6px;">
-                <span class="pill solid">全部</span><span class="pill">到期复习</span><span class="pill">未学新词</span><span class="pill">已收藏</span>
+                <span class="pill solid">全部</span><span class="pill">到期复习</span><span class="pill">未学新词</span><span class="pill">已收藏</span><span class="pill">已斩</span>
               </div>
               <button class="btn sm solid" onclick="openMacEditor('新词条')">+ 新建卡片</button>
             </div>
@@ -974,9 +983,18 @@
                 <button class="btn sm" onclick="macGo('home')">← 返回 <span class="kbd">Esc</span></button>
                 <strong style="font-size:14px;">Kaishi 1.5k 中文版</strong>
               </div>
-              <div style="display:flex;align-items:center;gap:7px;">
-                <button class="btn sm" onclick="macToast('已撤销上次评分')">↶ 撤销 <span class="kbd">Z</span></button>
+              <div style="display:flex;align-items:center;gap:7px;position:relative;">
                 <span class="pill solid">12 / 41</span>
+                <button class="icon-btn sm" id="macMenuBtn" style="font-size:14px;font-weight:900;" title="词卡菜单" onclick="event.stopPropagation(); toggleMacCardMenu()">☰</button>
+                <div id="macCardDropdown" class="hidden" style="position:absolute; top:38px; right:0; width:168px; background:var(--pure); border:2px solid var(--ink); border-radius:10px; box-shadow:4px 4px 0 var(--ink); z-index:60; overflow:hidden;" onclick="event.stopPropagation()">
+                  <button style="width:100%; border:none; background:none; padding:10px 13px; display:flex; justify-content:space-between; align-items:center; font-size:13px; font-weight:800; color:var(--ink); cursor:pointer; text-align:left;" onclick="closeAppleCardMenus(); macToast('已斩「町民」，不再进入排期（按 Z 可撤销）')">
+                    <span>斩（已掌握）</span><span class="kbd">X</span>
+                  </button>
+                  <div style="border-top:1px solid var(--ink-line);"></div>
+                  <button style="width:100%; border:none; background:none; padding:10px 13px; display:flex; justify-content:space-between; align-items:center; font-size:13px; font-weight:800; color:var(--ink); cursor:pointer; text-align:left;" onclick="closeAppleCardMenus(); macToast('已撤销上次操作')">
+                    <span>撤销上次操作</span><span class="kbd">Z</span>
+                  </button>
+                </div>
               </div>
             </div>
             <div class="mac-study-card">
@@ -1011,6 +1029,7 @@
               <span><span class="kbd">1</span>~<span class="kbd">3</span> 评分</span>
               <span><span class="kbd">R</span> 朗读</span>
               <span><span class="kbd">S</span> 收藏</span>
+              <span><span class="kbd">X</span> 斩</span>
               <span><span class="kbd">⌘ K</span> 快搜</span>
             </div>
           </section>
@@ -1078,21 +1097,65 @@
       document.getElementById('ios-' + s).classList.toggle('hidden', s !== screen));
   }
 
+  const IOS_DEMO_CARDS = [
+    { deck: 'Kaishi 1.5k', word: '町民', kana: 'ちょうみん', pos: '名词', def: '镇上的居民，城镇居民', ex: '町民の協力で祭りが成功した。', exZh: '在镇上居民的协助下，祭典取得了成功。' },
+    { deck: 'Kaishi 1.5k', word: '落ち着く', kana: 'おちつく', pos: '五段动词', def: '冷静下来；定居；沉稳', ex: '深呼吸をして、まず落ち着こう。', exZh: '深呼吸一下，先冷静下来吧。' },
+    { deck: 'IELTS 3611', word: 'resilient', kana: '/rɪˈzɪliənt/', pos: 'adj.', def: '有韧性的；能迅速恢复的', ex: 'Local ecosystems are remarkably resilient.', exZh: '当地生态系统展现出惊人的恢复力。' },
+  ];
+  let iosCardIdx = 0;
+
+  function renderIosCard(idx) {
+    iosCardIdx = ((idx % IOS_DEMO_CARDS.length) + IOS_DEMO_CARDS.length) % IOS_DEMO_CARDS.length;
+    const c = IOS_DEMO_CARDS[iosCardIdx];
+    document.getElementById('iosStudyDeck').textContent = c.deck;
+    document.getElementById('iosFrontWord').textContent = c.word;
+    document.getElementById('iosFrontPos').textContent = c.pos;
+    document.getElementById('iosBackWord').textContent = c.word;
+    document.getElementById('iosBackKana').textContent = c.kana;
+    document.getElementById('iosBackPos').textContent = c.pos;
+    document.getElementById('iosBackDef').textContent = c.def;
+    document.getElementById('iosBackEx').textContent = c.ex;
+    document.getElementById('iosBackExZh').textContent = c.exZh;
+  }
+
+  function toggleIosCardMenu() {
+    const dd = document.getElementById('iosCardDropdown');
+    const btn = document.getElementById('iosMenuBtn');
+    const open = dd && dd.classList.toggle('hidden') === false;
+    if (btn) btn.classList.toggle('solid', !!open);
+  }
+
+  function toggleMacCardMenu() {
+    const dd = document.getElementById('macCardDropdown');
+    const btn = document.getElementById('macMenuBtn');
+    const open = dd && dd.classList.toggle('hidden') === false;
+    if (btn) btn.classList.toggle('solid', !!open);
+  }
+
+  function closeAppleCardMenus() {
+    document.getElementById('iosCardDropdown')?.classList.add('hidden');
+    document.getElementById('macCardDropdown')?.classList.add('hidden');
+    document.getElementById('iosMenuBtn')?.classList.remove('solid');
+    document.getElementById('macMenuBtn')?.classList.remove('solid');
+  }
+  document.addEventListener('click', closeAppleCardMenus);
+
+  function iosMasterCard() {
+    const word = IOS_DEMO_CARDS[iosCardIdx].word;
+    renderIosCard(iosCardIdx + 1);
+    ['ios-st-front', 'ios-st-back', 'ios-st-spell'].forEach(id => document.getElementById(id).classList.add('hidden'));
+    document.getElementById('ios-st-front').classList.remove('hidden');
+    iosToast(`已斩「${word}」，不再进入排期`);
+  }
+
   function iosStudy(state) {
     iosGo('study');
     ['ios-st-front', 'ios-st-back', 'ios-st-spell'].forEach(id => document.getElementById(id).classList.add('hidden'));
     if (state === 'front') {
-      document.getElementById('iosStudyDeck').textContent = 'Kaishi 1.5k';
+      renderIosCard(iosCardIdx);
       document.getElementById('ios-st-front').classList.remove('hidden');
     } else if (state === 'back' || state === 'back-en') {
-      const en = state === 'back-en';
-      document.getElementById('iosStudyDeck').textContent = en ? 'IELTS 3611' : 'Kaishi 1.5k';
-      document.getElementById('iosBackWord').textContent = en ? 'resilient' : '町民';
-      document.getElementById('iosBackKana').textContent = en ? '/rɪˈzɪliənt/' : 'ちょうみん';
-      document.getElementById('iosBackPos').textContent = en ? 'adj.' : '名词';
-      document.getElementById('iosBackDef').textContent = en ? '有韧性的；能迅速恢复的' : '镇上的居民，城镇居民';
-      document.getElementById('iosBackEx').textContent = en ? 'Local ecosystems are remarkably resilient.' : '町民の協力で祭りが成功した。';
-      document.getElementById('iosBackExZh').textContent = en ? '当地生态系统展现出惊人的恢复力。' : '在镇上居民的协助下，祭典取得了成功。';
+      if (state === 'back-en') renderIosCard(2); else renderIosCard(iosCardIdx);
       document.getElementById('ios-st-back').classList.remove('hidden');
     } else {
       document.getElementById('ios-st-spell').classList.remove('hidden');

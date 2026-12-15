@@ -64,4 +64,24 @@ class LearningSessionTest {
         val secondPass = Json.parse(study.action(lib, "check", "apple", 1_000.0)) as Map<*, *>
         assertEquals(0L, (secondPass["remaining"] as Number).toLong())
     }
+    @Test fun masteredCardSkipsQueueAndSyncsAndUndoes() {
+        val base = LibraryData(
+            decks = listOf(Deck("d1", null, "Deck", 0)),
+            cards = listOf(Card("c1", "d1", "apple", "苹果"), Card("c2", "d1", "pear", "梨")),
+        )
+        val encoded = LibraryCodec.encode(base)
+        val study = BridgeStudy(encoded, Json.stringify(mapOf("decks" to listOf("d1"))), 1_000.0)
+        val afterMaster = Json.parse(study.action(encoded, "master", "", 2_000.0)) as Map<*, *>
+        val libAfterMaster = LibraryCodec.decode(afterMaster["library"] as String)
+        assertTrue(libAfterMaster.cards.first { it.id == "c1" }.mastered)
+        assertEquals(1, libAfterMaster.studyQueue(setOf("d1"), 3_000L, 20).size)
+
+        val merged = mergeLibraries(base, libAfterMaster).merged
+        assertTrue(merged.cards.first { it.id == "c1" }.mastered)
+
+        val afterUndo = Json.parse(study.action(afterMaster["library"] as String, "undo", "", 3_000.0)) as Map<*, *>
+        val libAfterUndo = LibraryCodec.decode(afterUndo["library"] as String)
+        assertFalse(libAfterUndo.cards.first { it.id == "c1" }.mastered)
+        assertEquals(2L, (afterUndo["remaining"] as Number).toLong())
+    }
 }

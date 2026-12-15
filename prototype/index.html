@@ -878,7 +878,7 @@
               <div style="padding:14px;">
                 <div style="font-size:19px; font-weight:800; margin-bottom:6px;" id="deckHeroTitle">Kaishi 1.5k 中文版</div>
                 <div style="font-size:13px; color:var(--ink-sub); line-height:1.7;">
-                  已掌握 412 · 待复习 31<br/>今日新学 10 / 20 · 可以开始复习
+                  已掌握 412（含已斩 38）· 待复习 31<br/>今日新学 10 / 20 · 可以开始复习
                 </div>
               </div>
             </div>
@@ -889,6 +889,7 @@
             <div class="index-card" style="border-width:1.5px;">
               <div class="index-card-head"><span>牌组选项</span><span>OPTIONS</span></div>
               <div class="opt-row"><strong>每日新卡目标</strong><span>20 张</span></div>
+              <div class="opt-row"><strong>已斩卡片（可恢复学习）</strong><span>38 →</span></div>
               <div class="opt-row"><strong>浏览全部卡片</strong><span>1,500 →</span></div>
             </div>
           </div>
@@ -899,9 +900,14 @@
           <div class="topbar">
             <button class="plain-btn" onclick="goScreen('library')">← 词库</button>
             <span style="font-size:14.5px; font-weight:800;" id="studyDeckName">Kaishi 1.5k</span>
-            <div style="display:flex; align-items:center; gap:6px;">
-              <button class="plain-btn" style="font-size:12.5px;" onclick="flashBtn(this)">撤销</button>
+            <div style="display:flex; align-items:center; gap:6px; position:relative;">
               <span class="pill" id="studyProgress">12 / 41</span>
+              <button class="icon-btn" id="mobileMenuBtn" style="width:30px; height:30px; font-size:15px; font-weight:900;" title="词卡菜单" onclick="event.stopPropagation(); toggleMobileCardMenu()">☰</button>
+              <div id="mobileCardDropdown" class="hidden" style="position:absolute; top:38px; right:0; width:148px; background:var(--pure); border:2px solid var(--ink); border-radius:10px; box-shadow:4px 4px 0 var(--ink); z-index:60; overflow:hidden;" onclick="event.stopPropagation()">
+                <button style="width:100%; border:none; background:none; padding:10px 13px; display:flex; align-items:center; font-size:13px; font-weight:800; color:var(--ink); cursor:pointer; text-align:left;" onclick="closeMobileCardMenu(); masterMobileCard()">斩（已掌握）</button>
+                <div style="border-top:1px solid var(--ink-line);"></div>
+                <button style="width:100%; border:none; background:none; padding:10px 13px; display:flex; align-items:center; font-size:13px; font-weight:800; color:var(--ink); cursor:pointer; text-align:left;" onclick="closeMobileCardMenu(); undoMobileAction()">撤销上次操作</button>
+              </div>
             </div>
           </div>
 
@@ -1246,30 +1252,30 @@
     goScreen('deck');
   }
 
+  const MOBILE_DEMO_CARDS = [
+    { deck: 'Kaishi 1.5k', word: '町民', kana: 'ちょうみん', pos: '名词', def: '镇上的居民，城镇居民', ex: '町民の協力で祭りが成功した。', exZh: '在镇上居民的协助下，祭典取得了成功。', enDef: false },
+    { deck: 'Kaishi 1.5k', word: '落ち着く', kana: 'おちつく', pos: '五段动词', def: '冷静下来；定居；沉稳', ex: '深呼吸をして、まず落ち着こう。', exZh: '深呼吸一下，先冷静下来吧。', enDef: false },
+    { deck: 'IELTS 3611', word: 'resilient', kana: '/rɪˈzɪliənt/', pos: 'adj.', def: '有韧性的；能迅速恢复的', ex: 'Local ecosystems are remarkably resilient after mild droughts.', exZh: '当地生态系统在轻度干旱后展现出惊人的恢复力。', enDef: true },
+  ];
+  let mobileCardIdx = 0;
+
+  function renderMobileCard(idx) {
+    mobileCardIdx = ((idx % MOBILE_DEMO_CARDS.length) + MOBILE_DEMO_CARDS.length) % MOBILE_DEMO_CARDS.length;
+    const c = MOBILE_DEMO_CARDS[mobileCardIdx];
+    document.getElementById('studyDeckName').textContent = c.deck;
+    document.getElementById('frontWord').textContent = c.word;
+    document.getElementById('frontPos').textContent = c.pos;
+    document.getElementById('backWord').textContent = c.word;
+    document.getElementById('backKana').textContent = c.kana;
+    document.getElementById('backPos').textContent = c.pos;
+    document.getElementById('backDef').textContent = c.def;
+    document.getElementById('enDefBlock').classList.toggle('hidden', !c.enDef);
+    document.getElementById('backEx').textContent = c.ex;
+    document.getElementById('backExZh').textContent = c.exZh;
+  }
+
   function loadBackCard(lang) {
-    if (lang === 'en') {
-      document.getElementById('studyDeckName').textContent = 'IELTS 3611';
-      document.getElementById('frontWord').textContent = 'resilient';
-      document.getElementById('frontPos').textContent = 'adj.';
-      document.getElementById('backWord').textContent = 'resilient';
-      document.getElementById('backKana').textContent = '/rɪˈzɪliənt/';
-      document.getElementById('backPos').textContent = 'adj.';
-      document.getElementById('backDef').textContent = '有韧性的；能迅速恢复的';
-      document.getElementById('enDefBlock').classList.remove('hidden');
-      document.getElementById('backEx').textContent = 'Local ecosystems are remarkably resilient after mild droughts.';
-      document.getElementById('backExZh').textContent = '当地生态系统在轻度干旱后展现出惊人的恢复力。';
-    } else {
-      document.getElementById('studyDeckName').textContent = 'Kaishi 1.5k';
-      document.getElementById('frontWord').textContent = '町民';
-      document.getElementById('frontPos').textContent = '名词';
-      document.getElementById('backWord').textContent = '町民';
-      document.getElementById('backKana').textContent = 'ちょうみん';
-      document.getElementById('backPos').textContent = '名词';
-      document.getElementById('backDef').textContent = '镇上的居民，城镇居民';
-      document.getElementById('enDefBlock').classList.add('hidden');
-      document.getElementById('backEx').textContent = '町民の協力で祭りが成功した。';
-      document.getElementById('backExZh').textContent = '在镇上居民的协助下，祭典取得了成功。';
-    }
+    renderMobileCard(lang === 'en' ? 2 : 0);
   }
 
   function revealCard() {
@@ -1421,6 +1427,7 @@
     document.getElementById('modalHeadIcons').innerHTML = `
       <button class="icon-btn" title="朗读" onclick="flashBtn(this)"><svg><use href="#ic-speaker"/></svg></button>
       <button class="icon-btn ${starred ? 'solid' : ''}" id="modalStarIcon" title="收藏" onclick="toggleModalStarIcon(this)"><svg class="star-svg"><use href="#ic-star"/></svg></button>
+      <button class="icon-btn" title="斩（已掌握，不再出现）" style="font-size:13px; font-weight:900;" onclick="toggleModalMasterIcon(this)">斩</button>
     `;
     document.getElementById('modalBody').innerHTML = `
       <div class="dict-meta" style="margin-top:0; margin-bottom:10px;">
@@ -1443,6 +1450,43 @@
   }
 
   function toggleModalStarIcon(btn) { btn.classList.toggle('solid'); }
+  function toggleModalMasterIcon(btn) {
+    btn.classList.toggle('solid');
+    btn.title = btn.classList.contains('solid') ? '已斩（点击恢复学习）' : '斩（已掌握，不再出现）';
+  }
+  let lastMasteredIdx = null;
+  function toggleMobileCardMenu() {
+    const dd = document.getElementById('mobileCardDropdown');
+    const btn = document.getElementById('mobileMenuBtn');
+    const open = dd && dd.classList.toggle('hidden') === false;
+    if (btn) btn.classList.toggle('solid', !!open);
+  }
+  function closeMobileCardMenu() {
+    document.getElementById('mobileCardDropdown')?.classList.add('hidden');
+    document.getElementById('mobileMenuBtn')?.classList.remove('solid');
+  }
+  document.addEventListener('click', closeMobileCardMenu);
+  function masterMobileCard(btn) {
+    if (btn) btn.classList.add('solid');
+    lastMasteredIdx = mobileCardIdx;
+    setTimeout(() => {
+      if (btn) btn.classList.remove('solid');
+      ['study-front', 'study-back', 'study-spell', 'study-summary'].forEach(id => document.getElementById(id).classList.add('hidden'));
+      renderMobileCard(mobileCardIdx + 1);
+      document.getElementById('study-front').classList.remove('hidden');
+      updateJumpActive('study-front');
+    }, 120);
+  }
+  function undoMobileAction() {
+    if (lastMasteredIdx !== null) {
+      const restored = lastMasteredIdx;
+      lastMasteredIdx = null;
+      ['study-front', 'study-back', 'study-spell', 'study-summary'].forEach(id => document.getElementById(id).classList.add('hidden'));
+      renderMobileCard(restored);
+      document.getElementById('study-front').classList.remove('hidden');
+      updateJumpActive('study-front');
+    }
+  }
 
   function openConfirm(title, body) {
     document.getElementById('modalTitle').textContent = title;

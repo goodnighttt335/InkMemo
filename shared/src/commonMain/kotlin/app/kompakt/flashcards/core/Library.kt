@@ -74,14 +74,16 @@ fun LibraryData.decksUnder(folderId: String?): List<Deck> {
     return decks.filter { it.folderId in ids }
 }
 
-fun Card.isDue(now: Long) = !review.isNew && (review.relearning || review.due <= now)
+fun Card.isDue(now: Long) = !mastered && !review.isNew && (review.relearning || review.due <= now)
 
 fun LibraryData.counts(deckIds: Set<String>, now: Long): DeckCounts {
     var total = 0; var due = 0; var new = 0
     for (c in cards) {
         if (c.deckId !in deckIds) continue
         total++
-        if (c.review.isNew) new++ else if (c.isDue(now)) due++
+        if (!c.mastered) {
+            if (c.review.isNew) new++ else if (c.isDue(now)) due++
+        }
     }
     return DeckCounts(total, due, new)
 }
@@ -92,7 +94,9 @@ fun LibraryData.countsByDeck(now: Long): Map<String, DeckCounts> {
     for (c in cards) {
         val a = totals.getOrPut(c.deckId) { IntArray(3) }
         a[0]++
-        if (c.review.isNew) a[2]++ else if (c.isDue(now)) a[1]++
+        if (!c.mastered) {
+            if (c.review.isNew) a[2]++ else if (c.isDue(now)) a[1]++
+        }
     }
     return decks.associate { d -> d.id to (totals[d.id]?.let { DeckCounts(it[0], it[1], it[2]) } ?: DeckCounts()) }
 }
@@ -100,7 +104,7 @@ fun LibraryData.countsByDeck(now: Long): Map<String, DeckCounts> {
 /** Earliest actionable review across both tracks; overdue/relearning means ready now. */
 fun LibraryData.nextDue(deckIds: Set<String>, now: Long = Clock.System.now().toEpochMilliseconds()): Long? {
     val spellingDecks = decks.filter { it.id in deckIds && it.spellEnabled }.mapTo(hashSetOf()) { it.id }
-    return cards.asSequence().filter { it.deckId in deckIds }.flatMap { card ->
+    return cards.asSequence().filter { it.deckId in deckIds && !it.mastered }.flatMap { card ->
         sequence {
             if (!card.review.isNew) yield(if (card.review.relearning) now else card.review.due)
             if (card.deckId in spellingDecks && card.spellReview != null && card.spellPrompt() != null) yield(card.spellReview.due)
@@ -138,7 +142,7 @@ fun LibraryData.studyQueue(
     random: kotlin.random.Random = kotlin.random.Random.Default,
     filters: Set<PracticeFilter> = emptySet(),
 ): List<Card> {
-    val inScope = cards.filter { it.deckId in deckIds && it.matches(filters, now) }
+    val inScope = cards.filter { it.deckId in deckIds && !it.mastered && it.matches(filters, now) }
     val due = inScope.filter { it.isDue(now) }.orderByDueBuckets(now, shuffle, random) { it.review }
     val newCards = inScope.filter { it.review.isNew }
     val pickedNew = (if (shuffle) newCards.shuffled(random) else newCards).take(newLimit.coerceAtLeast(0))
@@ -160,21 +164,24 @@ fun requeueCard(remaining: List<String>, cardId: String, rating: Rating): List<S
 }
 
 /** The Practice chips. None selected means "All". */
-enum class PracticeFilter(val label: String) { DUE("到期"), NEW("新卡"), STARRED("收藏") }
+enum class PracticeFilter(val label: String) { DUE("到期"), NEW("新卡"), STARRED("收藏"), MASTERED("已斩") }
 
 /**
- * Cards to practice in [deckIds]: every card when [filters] is empty ("All"), otherwise
- * cards that are due, new, or starred — whichever of those are selected (combined).
+ * Cards to practice in [deckIds]: every unmastered card when [filters] is empty ("All"), otherwise
+ * cards that match the selected filters.
  */
 fun LibraryData.practiceCards(deckIds: Set<String>, filters: Set<PracticeFilter>, now: Long): List<Card> =
-    cards.filter { c -> c.deckId in deckIds && c.matches(filters, now) }
+    cards.filter { c ->
+        c.deckId in deckIds && (if (PracticeFilter.MASTERED in filters) true else !c.mastered) && c.matches(filters, now)
+    }
 
-/** Whether a card is picked by the All / Due / New / Starred choice (none = All). */
+/** Whether a card is picked by the All / Due / New / Starred / Mastered choice (none = All). */
 fun Card.matches(filters: Set<PracticeFilter>, now: Long): Boolean =
     filters.isEmpty() ||
         (PracticeFilter.DUE in filters && isDue(now)) ||
-        (PracticeFilter.NEW in filters && review.isNew) ||
-        (PracticeFilter.STARRED in filters && starred)
+        (PracticeFilter.NEW in filters && !mastered && review.isNew) ||
+        (PracticeFilter.STARRED in filters && starred) ||
+        (PracticeFilter.MASTERED in filters && mastered)
 
 /** Like [counts], but only for the cards the All / Due / New / Starred choice picks. */
 fun LibraryData.counts(deckIds: Set<String>, filters: Set<PracticeFilter>, now: Long): DeckCounts {
@@ -195,6 +202,16 @@ fun LibraryData.starredCards(): List<Card> = cards.filter { it.starred }
 fun LibraryData.toggleStar(cardId: String, now: Long = 0L): LibraryData =
     copy(cards = cards.map {
         if (it.id == cardId) it.copy(starred = !it.starred, starChangedAt = maxOf(now, it.starChangedAt + 1)) else it
+    })
+
+fun LibraryData.setMastered(cardId: String, mastered: Boolean, now: Long = 0L): LibraryData =
+    copy(cards = cards.map {
+        if (it.id == cardId && it.mastered != mastered) it.copy(mastered = mastered, masteredChangedAt = maxOf(now, it.masteredChangedAt + 1)) else it
+    })
+
+fun LibraryData.toggleMastered(cardId: String, now: Long = 0L): LibraryData =
+    copy(cards = cards.map {
+        if (it.id == cardId) it.copy(mastered = !it.mastered, masteredChangedAt = maxOf(now, it.masteredChangedAt + 1)) else it
     })
 
 /** Moves a card (with its progress and star) to the end of another deck. */

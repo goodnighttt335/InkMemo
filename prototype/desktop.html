@@ -892,6 +892,7 @@
               <button class="pill" onclick="filterWorkshop('due', this)">到期复习</button>
               <button class="pill" onclick="filterWorkshop('new', this)">未学新词</button>
               <button class="pill" onclick="filterWorkshop('starred', this)">已收藏</button>
+              <button class="pill" onclick="filterWorkshop('mastered', this)">已斩</button>
             </div>
             <div style="display:flex; gap:8px; align-items:center;">
               <input class="ink-input" id="wsSearchInput" style="width:210px; padding:6px 10px; font-size:12.5px;" placeholder="筛选词面 / 读音 / 释义..." oninput="renderWorkshopTable()" />
@@ -904,6 +905,7 @@
             <div style="display:flex; gap:6px;">
               <button class="pill" onclick="showToast('已批量移动牌组')">批量移动</button>
               <button class="pill" onclick="showToast('已批量收藏')">批量收藏</button>
+              <button class="pill" onclick="batchMasterSelected()">批量斩词</button>
               <button class="pill" onclick="openConfirm('批量删除确认', '确定删除选中卡片？将写入删除 ID 同步至其他设备。')">批量删除</button>
             </div>
           </div>
@@ -931,9 +933,18 @@
             <strong style="font-size:15px;" id="studyDeckLabel">Kaishi 1.5k 中文版</strong>
             <span class="pill" id="studyModeBadge">正常排期</span>
           </div>
-          <div style="display:flex; align-items:center; gap:8px;">
-            <button class="btn sm" onclick="undoLastRating()">↶ 撤销评分 <span class="kbd">Z</span></button>
+          <div style="display:flex; align-items:center; gap:8px; position:relative;">
             <span class="pill solid" id="studyProgressPill">12 / 41</span>
+            <button class="icon-btn sm" id="desktopMenuBtn" style="font-size:14px; font-weight:900;" title="词卡菜单" onclick="event.stopPropagation(); toggleDesktopCardMenu()">☰</button>
+            <div id="desktopCardDropdown" class="hidden" style="position:absolute; top:40px; right:0; width:168px; background:var(--pure); border:2px solid var(--ink); border-radius:10px; box-shadow:4px 4px 0 var(--ink); z-index:60; overflow:hidden;" onclick="event.stopPropagation()">
+              <button style="width:100%; border:none; background:none; padding:10px 13px; display:flex; justify-content:space-between; align-items:center; font-size:13px; font-weight:800; color:var(--ink); cursor:pointer; text-align:left;" onclick="closeDesktopCardMenu(); masterStudyCard()">
+                <span>斩（已掌握）</span><span class="kbd">X</span>
+              </button>
+              <div style="border-top:1px solid var(--ink-line);"></div>
+              <button style="width:100%; border:none; background:none; padding:10px 13px; display:flex; justify-content:space-between; align-items:center; font-size:13px; font-weight:800; color:var(--ink); cursor:pointer; text-align:left;" onclick="closeDesktopCardMenu(); undoLastRating()">
+                <span>撤销上次操作</span><span class="kbd">Z</span>
+              </button>
+            </div>
           </div>
         </div>
 
@@ -1071,6 +1082,7 @@
           <span><span class="kbd">1</span><span class="kbd">2</span><span class="kbd">3</span> 评分</span>
           <span><span class="kbd">R</span> 朗读</span>
           <span><span class="kbd">S</span> 收藏</span>
+          <span><span class="kbd">X</span> 斩</span>
           <span><span class="kbd">M</span> 切拼块/键盘</span>
           <span><span class="kbd">Z</span> 撤销</span>
         </div>
@@ -1345,9 +1357,10 @@
     const q = (document.getElementById('wsSearchInput').value || '').trim().toLowerCase();
     const list = CARDS.filter(c => {
       if (c.deck !== currentDeckId) return false;
-      if (wsFilter === 'due' && c.status !== 'due') return false;
-      if (wsFilter === 'new' && c.status !== 'new') return false;
+      if (wsFilter === 'due' && (c.status !== 'due' || c.mastered)) return false;
+      if (wsFilter === 'new' && (c.status !== 'new' || c.mastered)) return false;
       if (wsFilter === 'starred' && !c.starred) return false;
+      if (wsFilter === 'mastered' && !c.mastered) return false;
       if (q && !(c.front.toLowerCase().includes(q) || c.kana.toLowerCase().includes(q) || c.def.toLowerCase().includes(q))) return false;
       return true;
     });
@@ -1358,7 +1371,7 @@
         <input type="checkbox" ${checkedCardIds.has(c.id) ? 'checked' : ''} onclick="event.stopPropagation(); toggleCheckCard(${c.id}, this.checked)" />
         <div><div class="row-word">${c.starred ? '★ ' : ''}${escapeHtml(c.front)}</div><div class="row-sub">${escapeHtml(c.kana)}</div></div>
         <div style="min-width:0;"><div style="font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(c.def)}</div><div class="row-sub">${escapeHtml(c.ex)}</div></div>
-        <span class="row-status">${c.status === 'due' ? '待复习' : '未学新词'}</span>
+        <span class="row-status">${c.mastered ? '已斩' : c.status === 'due' ? '待复习' : '未学新词'}</span>
         <div style="display:flex; justify-content:center; gap:6px;">
           <button class="icon-btn sm" title="朗读" onclick="event.stopPropagation(); playAudioDemo(this)"><svg><use href="#ic-speaker"/></svg></button>
           <button class="icon-btn sm" title="编辑词卡" onclick="event.stopPropagation(); openInspector(${c.id})"><svg><use href="#ic-edit"/></svg></button>
@@ -1377,6 +1390,13 @@
   function updateBatchBar() {
     document.getElementById('batchBar').classList.toggle('hidden', checkedCardIds.size === 0);
     document.getElementById('batchCountText').textContent = `已选中 ${checkedCardIds.size} 张卡片`;
+  }
+  function batchMasterSelected() {
+    const count = checkedCardIds.size;
+    CARDS.forEach(c => { if (checkedCardIds.has(c.id)) c.mastered = true; });
+    checkedCardIds.clear();
+    updateBatchBar(); renderWorkshopTable();
+    showToast(`已批量斩掉 ${count} 张卡片（不再进入排期，可在「已斩」恢复）`);
   }
 
   function toggleInspectorStar() {
@@ -1464,7 +1484,43 @@
     }, 100);
   }
 
+  let lastMasteredCardIdx = null;
+  function toggleDesktopCardMenu() {
+    const dd = document.getElementById('desktopCardDropdown');
+    const btn = document.getElementById('desktopMenuBtn');
+    const open = dd && dd.classList.toggle('hidden') === false;
+    if (btn) btn.classList.toggle('solid', !!open);
+  }
+  function closeDesktopCardMenu() {
+    document.getElementById('desktopCardDropdown')?.classList.add('hidden');
+    document.getElementById('desktopMenuBtn')?.classList.remove('solid');
+  }
+  document.addEventListener('click', closeDesktopCardMenu);
+  function masterStudyCard(btn) {
+    if (btn) flashEl(btn);
+    const c = CARDS[studyCardIdx % CARDS.length];
+    c.mastered = true;
+    lastMasteredCardIdx = studyCardIdx;
+    lastRatedCardIdx = null;
+    showToast(`已斩「${c.front}」，不再进入排期（按 Z 可撤销）`);
+    setTimeout(() => {
+      studyCardIdx = (studyCardIdx + 1) % CARDS.length;
+      studyState = 'front';
+      renderStudyCard();
+    }, 120);
+  }
+
   function undoLastRating() {
+    if (lastMasteredCardIdx !== null) {
+      const c = CARDS[lastMasteredCardIdx % CARDS.length];
+      c.mastered = false;
+      studyCardIdx = lastMasteredCardIdx;
+      lastMasteredCardIdx = null;
+      studyState = 'front';
+      renderStudyCard();
+      showToast(`已撤销斩词，恢复「${c.front}」`);
+      return;
+    }
     if (lastRatedCardIdx === null) { showToast('暂无可撤销评分'); return; }
     studyCardIdx = lastRatedCardIdx; lastRatedCardIdx = null;
     studyDoneCount = Math.max(0, studyDoneCount - 1);
@@ -1591,7 +1647,7 @@
         <div><div class="row-word">${c.starred ? '★ ' : ''}${escapeHtml(c.front)}</div><div class="row-sub">${escapeHtml(c.kana)}</div></div>
         <div class="row-sub" style="font-weight:700; color:var(--ink);">${DECKS[c.deck]?.title || ''}</div>
         <div class="row-sub">${escapeHtml(c.def)}</div>
-        <span class="row-status">${c.status === 'due' ? '待复习' : '未学新词'}</span>
+        <span class="row-status">${c.mastered ? '已斩' : c.status === 'due' ? '待复习' : '未学新词'}</span>
         <div style="display:flex; justify-content:center;"><button class="icon-btn sm" title="朗读" onclick="event.stopPropagation(); playAudioDemo(this)"><svg><use href="#ic-speaker"/></svg></button></div>
       </div>
     `).join('');
@@ -1776,6 +1832,7 @@
     else if (studyState === 'back' && ['1', '2', '3'].includes(e.key)) { e.preventDefault(); rateStudyCard(Number(e.key)); }
     else if (e.key.toLowerCase() === 'r') playAudioDemo();
     else if (e.key.toLowerCase() === 's') toggleStudyStar();
+    else if (e.key.toLowerCase() === 'x') masterStudyCard();
     else if (e.key.toLowerCase() === 'z') undoLastRating();
     else if (e.key.toLowerCase() === 'm' && (studyState === 'spell-jp' || studyState === 'spell-en')) toggleDesktopSpellMode();
     else if (e.key.toLowerCase() === 'h' && (studyState === 'spell-jp' || studyState === 'spell-en')) showSpellHint();

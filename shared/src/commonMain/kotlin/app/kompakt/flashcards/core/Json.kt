@@ -189,8 +189,10 @@ object LibraryCodec {
                     "relearn" to r.relearning,
                     "firstDay" to r.firstStudyDay,
                     "star" to it.starred,
-                ) + (it.spellReview?.let { r -> mapOf("spellReview" to r.jsonFields()) } ?: emptyMap()) +
+                ) + (if (it.mastered) mapOf("mastered" to true) else emptyMap()) +
+                    (it.spellReview?.let { r -> mapOf("spellReview" to r.jsonFields()) } ?: emptyMap()) +
                     timestampFields("contentAt" to it.contentChangedAt, "moveAt" to it.movedAt, "starAt" to it.starChangedAt,
+                        "masteredAt" to it.masteredChangedAt,
                         "reviewOverrideAt" to it.reviewOverrideAt, "spellOverrideAt" to it.spellOverrideAt) +
                     (it.newStudyUndo?.jsonFields() ?: emptyMap())
             },
@@ -241,6 +243,8 @@ object LibraryCodec {
                     reviewOverrideAt = it.long("reviewOverrideAt"),
                     spellOverrideAt = it.long("spellOverrideAt"),
                     newStudyUndo = decodeNewStudyUndo(it["newStudyUndo"]),
+                    mastered = it["mastered"] == true,
+                    masteredChangedAt = it.long("masteredAt"),
                 )
             },
             deletedDeckIds = decodeDeletedIds(root["deletedDeckIds"]),

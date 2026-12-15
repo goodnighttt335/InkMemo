@@ -51,6 +51,7 @@ struct Card: Decodable, Identifiable {
     let front: String
     let back: String
     let star: Bool
+    let mastered: Bool?
     let reps: Int?
     let due: Double?
     let last: Double?
@@ -59,11 +60,11 @@ struct Card: Decodable, Identifiable {
     let spellReview: SpellReview?
 
     func isDue(at time: Double) -> Bool {
-        (reps ?? 0) > 0 && (relearn == true || (due ?? 0) <= time)
+        mastered != true && (reps ?? 0) > 0 && (relearn == true || (due ?? 0) <= time)
     }
 
     func isSpellDue(at time: Double) -> Bool {
-        guard let spellDue = spellReview?.due else { return false }
+        guard mastered != true, let spellDue = spellReview?.due else { return false }
         return spellDue <= time
     }
 }

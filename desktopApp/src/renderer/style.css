@@ -353,6 +353,38 @@
     font-size: 14px;
   }
 
+  .study-menu-anchor { position: relative; }
+  .study-dropdown {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    width: 176px;
+    background: var(--pure);
+    border: 2px solid var(--ink);
+    border-radius: 10px;
+    box-shadow: 4px 4px 0 var(--ink);
+    z-index: 60;
+    overflow: hidden;
+  }
+  .study-dropdown-item {
+    width: 100%;
+    border: none;
+    background: transparent;
+    color: var(--ink);
+    padding: 10px 13px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 800;
+    cursor: pointer;
+    text-align: left;
+  }
+  .study-dropdown-item:hover:not(:disabled) { background: var(--paper); }
+  .study-dropdown-item:disabled { opacity: 0.4; cursor: default; }
+  .study-dropdown-sep { border-top: 1px solid var(--ink-line); }
+
   /* Style A Dictionary Interior */
   .dict-word-row {
     display: flex;

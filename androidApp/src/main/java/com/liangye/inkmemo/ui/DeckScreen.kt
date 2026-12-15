@@ -81,7 +81,7 @@ internal fun DeckScreen(
     val taskCount = summary.tasks(newLimit)
     val studiedNew = library.newCardsStudiedOn(day, ids)
     val dueCount = summary.due
-    val masteredCount = cards.count { it.review.reps > 0 && !it.review.relearning }
+    val masteredCount = cards.count { it.mastered || (it.review.reps > 0 && !it.review.relearning) }
     val next = summary.next
     var showBrowse by rememberSaveable(deck.id) { mutableStateOf(false) }
     var addingCard by rememberSaveable(deck.id) { mutableStateOf(false) }

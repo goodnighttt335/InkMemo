@@ -106,7 +106,7 @@ export function Overview({ snapshot, open, start, spell, importFiles }: {
   const stats = [
     ['今日新学', settings.dailyLimit ? `${learned} / ${settings.dailyLimit}` : String(learned), settings.dailyLimit ? `距目标 ${Math.max(0, settings.dailyLimit - learned)} 张` : '每日新卡不限'],
     ['待复习', String(reviewDue), spellDue > 0 ? `重学 ${relearnCount} · 另默写到期 ${spellDue}` : `重学 ${relearnCount} 张`],
-    ['已掌握卡片', String(library.cards.filter((c) => c.reps > 0 && c.s > 21).length), '稳定性超过 21 天'],
+    ['已掌握卡片', String(library.cards.filter((c) => c.mastered || (c.reps > 0 && c.s > 21)).length), '含已斩与稳定性超 21 天'],
     ['连续打卡', `${streak} 天`, activity[today] ? '今日已打卡' : '今日待打卡'],
   ]
   return <section className="view-scroll">

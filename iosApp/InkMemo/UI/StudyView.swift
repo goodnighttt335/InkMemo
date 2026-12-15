@@ -60,21 +60,6 @@ struct StudyView: View {
                 Spacer(minLength: 4)
                 Text(request.title).inkFont(14, .black).lineLimit(1)
                 Spacer(minLength: 4)
-                if state?.canUndo == true {
-                    Button {
-                        act("undo")
-                    } label: {
-                        Text("撤销")
-                            .inkFont(12, .heavy)
-                            .foregroundStyle(Ink.black)
-                            .padding(.horizontal, 10)
-                            .frame(height: 28)
-                            .background(Ink.white, in: Capsule())
-                            .overlay(Capsule().strokeBorder(Ink.black, lineWidth: 1.5))
-                    }
-                    .buttonStyle(.plain)
-                    .fixedSize()
-                }
                 if let state {
                     let total = state.completed + state.remaining
                     let current = state.card == nil ? state.completed : min(total, state.completed + 1)
@@ -86,6 +71,24 @@ struct StudyView: View {
                         .background(Ink.white, in: Capsule())
                         .overlay(Capsule().strokeBorder(Ink.black, lineWidth: 1.5))
                         .fixedSize()
+                    if state.card != nil || state.canUndo {
+                        Menu {
+                            if state.card != nil {
+                                Button("斩（已掌握）") { act("master") }
+                            }
+                            if state.canUndo {
+                                Button("撤销上次操作") { act("undo") }
+                            }
+                        } label: {
+                            Text("☰")
+                                .inkFont(14, .black)
+                                .foregroundStyle(Ink.black)
+                                .frame(width: 30, height: 28)
+                                .background(Ink.white, in: RoundedRectangle(cornerRadius: 8))
+                                .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Ink.black, lineWidth: 1.5))
+                        }
+                        .accessibilityLabel("词卡菜单")
+                    }
                 }
             }
             .padding(.horizontal, 13).padding(.top, 6).padding(.bottom, 6)
@@ -167,7 +170,10 @@ struct StudyView: View {
             if let word = next.speak, store.settings.autoSpeak != false, let card = store.currentCard(word) {
                 store.play(card, manual: false)
             }
-            if command == "rate" { undoEvent = nil }
+            if command == "rate" || command == "master" { undoEvent = nil }
+            if (command == "master" || command == "undo"), let msg = next.notice, !msg.isEmpty {
+                store.notify(msg)
+            }
             if let id = previous?.card?.id, next.rated {
                 store.recordRating(id, at: now, delta: 1)
                 if command == "rate" { undoEvent = (id, now) }

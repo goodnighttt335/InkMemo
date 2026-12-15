@@ -237,7 +237,8 @@ function App() {
     </Modal>
     if (panel.type === 'review') {
       const card = library.cards.find((item) => item.id === panel.id)
-      return card ? <ReviewModal card={card} close={close} speak={speak} star={star} edit={() => openDeck(card.deck, card.id)} /> : null
+      return card ? <ReviewModal card={card} close={close} speak={speak} star={star}
+        master={() => void change('master', { id: card.id })} edit={() => openDeck(card.deck, card.id)} /> : null
     }
     if (panel.type === 'new') return <ItemForm key="new" snapshot={snapshot} close={close} save={async (name, folder, kind) => {
       const id = await change(kind === 'folder' ? 'addFolder' : 'addDeck', { folder, name })
@@ -345,15 +346,19 @@ function Search({ close, openDeck, review, speak }: { close: () => void; openDec
   </Modal>
 }
 
-function ReviewModal({ card, close, speak, star, edit }: {
-  card: StudyCard; close: () => void; speak: (item: StudyCard) => void; star: (item: StudyCard) => void; edit: () => void
+function ReviewModal({ card, close, speak, star, master, edit }: {
+  card: StudyCard; close: () => void; speak: (item: StudyCard) => void; star: (item: StudyCard) => void; master: () => void; edit: () => void
 }) {
   const detail = useDescription(card)
   return <Modal title="词卡回顾" close={close} wide>
     <div className="dict-word-row"><div><h1 className="dict-word">{displayText(card.front)}</h1>
       {detail?.reading && <div className="dict-meta"><span className="dict-kana">{detail.reading}</span></div>}</div>
       <Actions card={card} speak={speak} star={star} /></div>
-    <DictionaryBody card={card} detail={detail} /><button className="btn sharp" onClick={edit}>编辑词卡</button>
+    <DictionaryBody card={card} detail={detail} />
+    <div className="modal-actions">
+      <button className="btn sharp" onClick={master}>{card.mastered ? '恢复学习' : '斩（已掌握）'}</button>
+      <button className="btn sharp solid" onClick={edit}>编辑词卡</button>
+    </div>
   </Modal>
 }
 

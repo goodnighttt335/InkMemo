@@ -5,7 +5,7 @@ import { Hole, IconButton, Modal, firstLine, folderPath, reviewCount, useDescrip
 
 type Change = (operation: string, payload: Record<string, unknown>) => Promise<string | undefined>
 type Confirm = (title: string, message: string, action: () => void) => void
-const filters = [['all', '全部'], ['due', '到期复习'], ['new', '未学新词'], ['starred', '已收藏']] as const
+const filters = [['all', '全部'], ['due', '到期复习'], ['new', '未学新词'], ['starred', '已收藏'], ['mastered', '已斩']] as const
 type Filter = typeof filters[number][0]
 
 export function Workshop({ snapshot, deck, initialCard, speak, review, change, confirm, start, practice, more }: {
@@ -26,8 +26,9 @@ export function Workshop({ snapshot, deck, initialCard, speak, review, change, c
   const inspectorOpen = explicitNew || current != null
   const q = query.trim().toLowerCase()
   const now = Date.now()
-  const visible = cards.filter((card) => (filter === 'all' || filter === 'new' && !card.reps ||
-    filter === 'due' && card.reps > 0 && (card.due <= now || card.relearn) || filter === 'starred' && card.star) &&
+  const visible = cards.filter((card) => (filter === 'all' || filter === 'new' && !card.mastered && !card.reps ||
+    filter === 'due' && !card.mastered && card.reps > 0 && (card.due <= now || card.relearn) ||
+    filter === 'starred' && card.star || filter === 'mastered' && card.mastered) &&
     (!q || `${card.front}\n${card.back}`.toLowerCase().includes(q)))
   const virtual = useVirtualizer({
     count: visible.length, getScrollElement: () => scroll, estimateSize: () => 58, overscan: 7,
@@ -55,7 +56,7 @@ export function Workshop({ snapshot, deck, initialCard, speak, review, change, c
   }
   const completed = snapshot.library.newStudyDay === snapshot.today ? snapshot.library.newCardsStudiedByDeck[deck.id] ?? 0 : 0
   const limit = snapshot.settings.dailyLimits[deck.id] ?? snapshot.settings.dailyLimit
-  const spellDue = deck.spell ? cards.filter((card) => card.spellReview && card.spellReview.due <= now).length : 0
+  const spellDue = deck.spell ? cards.filter((card) => !card.mastered && card.spellReview && card.spellReview.due <= now).length : 0
 
   return <section className="workshop-layout">
     <div className="workshop-main">
@@ -79,6 +80,7 @@ export function Workshop({ snapshot, deck, initialCard, speak, review, change, c
       {ids.length > 0 && <div className="batch-bar"><span>已选中 {ids.length} 张卡片</span><div className="inline-actions">
         <button className="pill" onClick={() => { setDestination(''); setMoving(true) }}>批量移动</button>
         <button className="pill" onClick={() => batch('starCards')}>批量收藏</button>
+        <button className="pill" onClick={() => batch('masterCards')}>批量斩词</button>
         <button className="pill" onClick={() => confirm('批量删除确认', `确定删除选中的 ${ids.length} 张卡片？`, () => batch('deleteCards'))}>批量删除</button>
       </div></div>}
       <div className="card-table-wrap" ref={setScroll}>
@@ -102,7 +104,7 @@ export function Workshop({ snapshot, deck, initialCard, speak, review, change, c
                 onClick={(e) => e.stopPropagation()} onChange={(e) => check(card.id, e.target.checked)} />
               <button className="row-word text-button" onClick={(e) => { e.stopPropagation(); review(card.id) }}>{firstLine(card.front)}</button>
               <div className="row-sub" title={card.back}>{firstLine(card.back)}</div>
-              <span className="row-status">{!card.reps ? '新卡' : card.relearn ? '重学' : card.due <= now ? '到期' : '已学'}</span>
+              <span className="row-status">{card.mastered ? '已斩' : !card.reps ? '新卡' : card.relearn ? '重学' : card.due <= now ? '到期' : '已学'}</span>
               <div className="inline-actions row-actions">
                 <IconButton icon="speaker" small label="朗读" onClick={() => speak(card)} />
                 <IconButton icon="edit" small label="编辑词卡" onClick={() => select(card.id)} />

@@ -14,6 +14,7 @@ export function Study({ state, deck, speak, star, exit, action }: {
   const [typed, setTyped] = useState('')
   const [picked, setPicked] = useState<number[]>([])
   const [hideNotice, setHideNotice] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(false)
   const pending = useRef(false)
   const [busy, setBusy] = useState(false)
   const input = mode === 'keyboard' ? typed : picked.map((id) => spell?.tiles[id]).join('')
@@ -69,6 +70,7 @@ export function Study({ state, deck, speak, star, exit, action }: {
       else if (recognition && state.revealed && /^[1-3]$/.test(key)) { event.preventDefault(); void run('rate', ratings[Number(key) - 1][0]) }
       else if (key === 'r') { event.preventDefault(); speak(current) }
       else if (key === 's') { event.preventDefault(); star(current) }
+      else if (key === 'x') { event.preventDefault(); setMenuOpen(false); void run('master') }
       else if (key === 'm' && spell && !state.spellPassed) { event.preventDefault(); switchMode() }
       else if (key === 'h' && spell && !state.spellPassed) { event.preventDefault(); void run('hint') }
       else if (key === 'backspace' && spell && !state.spellPassed && mode === 'tiles') { event.preventDefault(); setPicked((ids) => ids.slice(0, -1)) }
@@ -78,13 +80,33 @@ export function Study({ state, deck, speak, star, exit, action }: {
     document.addEventListener('keydown', handler)
     return () => document.removeEventListener('keydown', handler)
   })
+  useEffect(() => {
+    if (!menuOpen) return
+    const closeMenu = () => setMenuOpen(false)
+    document.addEventListener('click', closeMenu)
+    return () => document.removeEventListener('click', closeMenu)
+  }, [menuOpen])
 
   return <section className="study-wrap">
     <header className="study-topbar">
       <div className="inline-actions"><button className="btn sm" onClick={exit}>← 返回词库 <Key>Esc</Key></button>
         <strong>{deck}</strong><span className="pill">{state.free ? '自由练习' : '正常排期'}</span></div>
-      <div className="inline-actions"><button className="btn sm" disabled={!state.canUndo || busy} onClick={() => void run('undo')}>↶ 撤销评分 <Key>Z</Key></button>
-        <span className="pill solid">{state.completed} 已完成 · {state.remaining} 待做</span></div>
+      <div className="inline-actions study-menu-anchor">
+        <span className="pill solid">{state.completed} 已完成 · {state.remaining} 待做</span>
+        {(current || state.canUndo) && <>
+          <button className={`icon-btn sm ${menuOpen ? 'solid' : ''}`} title="词卡菜单" aria-label="词卡菜单"
+            onClick={(event) => { event.stopPropagation(); setMenuOpen((v) => !v) }}>☰</button>
+          {menuOpen && <div className="study-dropdown" onClick={(event) => event.stopPropagation()}>
+            {current && <button className="study-dropdown-item" disabled={busy}
+              onClick={() => { setMenuOpen(false); void run('master') }}>
+              <span>斩（已掌握）</span><Key>X</Key></button>}
+            {current && <div className="study-dropdown-sep" />}
+            <button className="study-dropdown-item" disabled={!state.canUndo || busy}
+              onClick={() => { setMenuOpen(false); void run('undo') }}>
+              <span>撤销上次操作</span><Key>Z</Key></button>
+          </div>}
+        </>}
+      </div>
     </header>
 
     <div className="study-stage">
@@ -150,7 +172,7 @@ export function Study({ state, deck, speak, star, exit, action }: {
       </article>}
     </div>
     <div className="shortcut-bar"><span><Key>Space</Key> 翻面</span><span><Key>1–3</Key> 评分</span><span><Key>R</Key> 朗读</span>
-      <span><Key>S</Key> 收藏</span><span><Key>M</Key> 默写切换</span><span><Key>Z</Key> 撤销</span>
+      <span><Key>S</Key> 收藏</span><span><Key>X</Key> 斩</span><span><Key>M</Key> 默写切换</span><span><Key>Z</Key> 撤销</span>
       <span><Key>Esc</Key> 返回</span></div>
   </section>
 }

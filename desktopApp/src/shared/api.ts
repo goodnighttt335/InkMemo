@@ -2,7 +2,7 @@ export interface Review {
   due: number; s: number; d: number; reps: number; lapses: number; last: number; relearn: boolean; firstDay: number
 }
 export interface Card extends Review {
-  id: string; deck: string; front: string; back: string; star: boolean; spellReview?: Review
+  id: string; deck: string; front: string; back: string; star: boolean; mastered?: boolean; spellReview?: Review
 }
 export interface Deck { id: string; folder?: string; name: string; pos: number; spell?: boolean }
 export interface Folder { id: string; parent?: string; name: string; pos: number }
@@ -21,7 +21,7 @@ export interface CardDescription {
   reading: string | null; meaning: string; examples: string[]; definitions: string[]; speech: string | null; language: 'ja' | 'en' | null
 }
 export interface StudyOptions { decks?: string[]; filters?: string[]; free?: boolean; spelling?: boolean }
-export type StudyCard = Pick<Card, 'id' | 'deck' | 'front' | 'back' | 'star'>
+export type StudyCard = Pick<Card, 'id' | 'deck' | 'front' | 'back' | 'star' | 'mastered'>
 export interface StudyState {
   card: StudyCard | null; kind: 'RECOGNITION' | 'SPELLING' | null; revealed: boolean; correcting: boolean; spellPassed?: boolean;
   notice: string | null; speak: string | null; free: boolean; remaining: number; completed: number; paused: boolean;

@@ -86,7 +86,7 @@ export const epochDay = (time: number) => {
   return Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000)
 }
 export function reviewCount(cards: Card[], now = Date.now()) {
-  return cards.filter((card) => card.reps > 0 && (card.due <= now || card.relearn)).length
+  return cards.filter((card) => !card.mastered && card.reps > 0 && (card.due <= now || card.relearn)).length
 }
 export function folderPath(snapshot: Snapshot, id?: string | null) {
   const result: string[] = []

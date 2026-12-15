@@ -94,5 +94,6 @@ private fun mergeCard(local: Card, remote: Card): Card {
         spellReview = progress.spellReview, starChangedAt = progress.starChangedAt,
         reviewOverrideAt = progress.reviewOverrideAt, spellOverrideAt = progress.spellOverrideAt,
         newStudyUndo = progress.newStudyUndo,
+        mastered = progress.mastered, masteredChangedAt = progress.masteredChangedAt,
     )
 }
