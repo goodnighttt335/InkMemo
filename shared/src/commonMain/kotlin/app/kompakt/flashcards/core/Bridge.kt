@@ -178,6 +178,7 @@ internal class BridgeStudy(text: String, options: String, time: Double) {
     private var session = LearningSession(queue(library(text)))
     private var revealed = false
     private var correcting = false
+    private var spellHintUsed = false
     private var spellPassedCardId: String? = null
     private var undo: StudyUndo? = null
     private var tiles: List<String> = emptyList()
@@ -188,6 +189,7 @@ internal class BridgeStudy(text: String, options: String, time: Double) {
         val previousSession = session
         val previousReveal = revealed
         val previousCorrection = correcting
+        val previousHint = spellHintUsed
         val previousSpellPassed = spellPassedCardId
         val previousUndo = undo
         val previousTiles = tiles
@@ -197,6 +199,7 @@ internal class BridgeStudy(text: String, options: String, time: Double) {
             session = previousSession
             revealed = previousReveal
             correcting = previousCorrection
+            spellHintUsed = previousHint
             spellPassedCardId = previousSpellPassed
             undo = previousUndo
             tiles = previousTiles
@@ -231,6 +234,7 @@ internal class BridgeStudy(text: String, options: String, time: Double) {
             session = session.copy(queue = queue)
             revealed = false
             correcting = false
+            spellHintUsed = false
         }
         val passedCard = spellPassedCardId?.let { byId[it] }
         if (spellPassedCardId != null && passedCard == null) spellPassedCardId = null
@@ -270,12 +274,14 @@ internal class BridgeStudy(text: String, options: String, time: Double) {
         if (command == "state") return state(data, now)
         if (command == "continue") {
             spellPassedCardId = null
+            spellHintUsed = false
             session = session.continueSection()
             return state(data, now)
         }
         if (command == "next" && spellPassedCardId != null) {
             spellPassedCardId = null
             correcting = false
+            spellHintUsed = false
             tileTarget = null
             return state(data, now)
         }
@@ -311,20 +317,26 @@ internal class BridgeStudy(text: String, options: String, time: Double) {
             return state(data, now, rated = !free && step.rating != null)
         }
         val spell = if (task.kind == StudyKind.SPELLING) card.spellPrompt() else null
-        if (spell != null && (command == "check" || command == "hint")) {
-            if (command == "hint" || !isSpellCorrect(input, spell.target)) {
-                if (!correcting && command != "hint") session = session.spellingFailed()
-                if (command == "hint" && !correcting) {
-                    session = session.copy(attempts = session.attempts + (task to session.attempt.copy(hinted = true)))
-                }
+        if (spell != null && command == "hint") {
+            if (!correcting) {
+                spellHintUsed = true
+                return state(data, now, "提示：${spell.kanjiHint ?: spell.target.take(2)}")
+            }
+            return state(data, now, "答案：${spell.target}。请拼对后继续。")
+        }
+        if (spell != null && command == "check") {
+            if (!isSpellCorrect(input, spell.target)) {
+                if (!correcting) session = session.spellingFailed()
                 correcting = true
+                spellHintUsed = false
                 return state(data, now, "答案：${spell.target}。请拼对后继续。")
             }
-            val step = if (correcting) session.spellingCorrected() else session.spellingPassed(usedHint = false)
+            val step = if (correcting) session.spellingCorrected() else session.spellingPassed(usedHint = spellHintUsed)
             if (!free && !practiceSpelling) data = data.applyStudyResult(task, step.rating, step.rating ?: Rating.GOOD, now)
             completed += step.session.section.total - session.section.total
             session = step.session
             correcting = false
+            spellHintUsed = false
             undo = null
             tileTarget = null
             spellPassedCardId = card.id

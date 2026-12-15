@@ -45,4 +45,23 @@ class LearningSessionTest {
         assertEquals(1, s.continueSection().queue.size)
         assertEquals(Section(), s.continueSection().section)
     }
+    @Test fun bridgeHintShowsPartialThenRetests() {
+        val lib = LibraryCodec.encode(LibraryData(
+            decks = listOf(Deck("d1", null, "Deck", 0)),
+            cards = listOf(Card("c1", "d1", "apple", "苹果")),
+        ))
+        val study = BridgeStudy(lib, Json.stringify(mapOf("decks" to listOf("d1"), "spelling" to true)), 1_000.0)
+        val hinted = Json.parse(study.action(lib, "hint", "", 1_000.0)) as Map<*, *>
+        assertEquals("提示：ap", hinted["notice"])
+        assertEquals(false, hinted["correcting"])
+
+        val firstPass = Json.parse(study.action(lib, "check", "apple", 1_000.0)) as Map<*, *>
+        assertEquals(false, firstPass["rated"])
+        assertEquals(true, firstPass["spellPassed"])
+        assertEquals(1L, (firstPass["remaining"] as Number).toLong())
+        Json.parse(study.action(lib, "next", "", 1_000.0))
+
+        val secondPass = Json.parse(study.action(lib, "check", "apple", 1_000.0)) as Map<*, *>
+        assertEquals(0L, (secondPass["remaining"] as Number).toLong())
+    }
 }

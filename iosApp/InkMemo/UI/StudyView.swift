@@ -160,7 +160,7 @@ struct StudyView: View {
             if next.kind != previous?.kind || next.card?.id != previous?.card?.id || next.spell?.tiles != previous?.spell?.tiles {
                 keyboardMode = next.spell?.isJapanese == false
                 clearInput()
-            } else if command == "hint" || command == "check" {
+            } else if command == "check" || (command == "hint" && next.correcting) {
                 clearInput(keepFocus: next.correcting)
             }
             if command != "state" && command != "hint" { store.triggerHaptic() }
@@ -351,7 +351,7 @@ struct StudyView: View {
             InkRule(width: 2)
             HStack(spacing: 0) {
                 footer(action: { act("hint") }) {
-                    Text(state.correcting ? "再看答案" : "不会，看答案").inkFont(13.5, .heavy)
+                    Text(state.correcting ? "再看答案" : "看提示").inkFont(13.5, .heavy)
                 }
                 Rectangle().fill(.black).frame(width: 1.5, height: 50)
                 footer(solid: true, action: { act("check", keyboardMode || !editedTiles ? text : answer(spell.tiles)) }) {

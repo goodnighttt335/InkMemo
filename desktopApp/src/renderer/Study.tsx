@@ -48,7 +48,7 @@ export function Study({ state, deck, speak, star, exit, action }: {
     try {
       const result = await action(command, value)
       if (result && (command === 'check' || command === 'hint')) {
-        clearInput()
+        if (command === 'check' || result.correcting) clearInput()
         setHideNotice(false)
       }
     } finally {
@@ -145,7 +145,7 @@ export function Study({ state, deck, speak, star, exit, action }: {
             <strong><Key>{i + 1}</Key> {label}</strong><span>{state.intervals[i]}</span></button>,
         )}</div> : <button className="card-foot-reveal" disabled={busy} onClick={() => void run('reveal')}>显示答案 <Key>Space</Key></button> :
           state.spellPassed ? <button className="card-foot-reveal" disabled={busy} onClick={() => void run('next')}>下一题 <Key>Enter</Key></button> :
-          <div className="spell-foot-2"><button className="spell-foot-btn" disabled={busy} onClick={() => void run('hint')}>不会，看答案 <Key>H</Key></button>
+          <div className="spell-foot-2"><button className="spell-foot-btn" disabled={busy} onClick={() => void run('hint')}>{state.correcting ? '再看答案' : '看提示'} <Key>H</Key></button>
             <button className="spell-foot-btn solid" disabled={busy || !input.trim()} onClick={() => void run('check', input)}>检查 <Key>Enter</Key></button></div>}
       </article>}
     </div>
