@@ -1156,6 +1156,8 @@
               <div class="index-card-head"><span><span class="hole" style="margin-right:6px;"></span>显示与风格</span><span>DISPLAY</span></div>
               <div class="opt-row" onclick="toggleTheme()"><div><strong>底色主题</strong><div class="opt-desc">暖纸白 / 纯白高对比</div></div><span class="pill" id="setThemePill">暖纸白</span></div>
               <div class="opt-row" onclick="cycleSize()"><div><strong>界面字号档位</strong><div class="opt-desc">标准 1.0x / 偏大 1.12x / 超大 1.22x</div></div><span class="pill" id="setSizePill">标准</span></div>
+              <div class="opt-row" onclick="openDesktopUpdateModal(true)"><div><strong>检查软件更新</strong><div class="opt-desc">GitHub Releases · 校验 SHA-256 与包签名</div></div><span class="pill">v0.2.1 →</span></div>
+              <div class="opt-row" onclick="openDesktopUpdateModal(false)"><div><strong>模拟启动自动检查</strong><div class="opt-desc">非强更关闭后不再自动弹窗</div></div><span class="pill" id="desktopAutoCheckHint">未关闭过</span></div>
             </div>
             <div class="index-card thin">
               <div class="index-card-head"><span><span class="hole" style="margin-right:6px;"></span>文件、备份与音频维护</span><span>FILES</span></div>
@@ -1194,7 +1196,7 @@
   </div>
 
   <!-- STRONG LAYERED MODAL -->
-  <div id="modalOverlay" class="modal-backdrop hidden" onclick="closeModal()">
+  <div id="modalOverlay" class="modal-backdrop hidden" onclick="if(!desktopModalLocked) closeModal()">
     <div id="modalBox" class="modal-box" onclick="event.stopPropagation()">
       <div class="modal-head">
         <div class="modal-title" id="modalTitle">确认操作</div>
@@ -1774,7 +1776,88 @@
     document.getElementById('modalOverlay').classList.remove('hidden');
   }
 
-  function closeModal() { document.getElementById('modalOverlay').classList.add('hidden'); }
+  let desktopDismissedVersion = 0;
+  let desktopUpdateForced = false;
+  let desktopModalLocked = false;
+  let desktopDownloadTimer = null;
+
+  function renderDesktopSegmentedBar(percent, downloadedMb, totalMb) {
+    const segments = 16;
+    const filled = Math.floor((percent / 100) * segments);
+    let boxes = '';
+    for (let i = 0; i < segments; i++) {
+      boxes += `<div style="flex:1; height:10px; border:1.5px solid var(--ink); background:${i < filled ? 'var(--ink)' : 'var(--pure)'};"></div>`;
+    }
+    return `
+      <div style="margin-top:10px;">
+        <div style="display:flex; gap:3px; width:100%;">${boxes}</div>
+        <div style="margin-top:4px; font-size:12px; font-weight:800; color:var(--ink);">${percent}%  ${downloadedMb.toFixed(1)} MB / ${totalMb.toFixed(1)} MB</div>
+      </div>
+    `;
+  }
+
+  function openDesktopUpdateModal(manual, forced = desktopUpdateForced) {
+    const targetCode = 22;
+    if (!manual && !forced && targetCode <= desktopDismissedVersion) {
+      document.getElementById('desktopAutoCheckHint').textContent = '已跳过(关闭过)';
+      showToast('已关闭过 v0.2.2 提醒，启动不再自动弹窗');
+      return;
+    }
+    desktopUpdateForced = forced;
+    desktopModalLocked = forced;
+    document.getElementById('modalBox').classList.remove('wide');
+    document.getElementById('modalTitle').textContent = forced ? '必须更新才能继续' : '软件更新';
+    document.getElementById('modalHeadRight').innerHTML = `
+      <button class="pill" style="cursor:pointer;" onclick="openDesktopUpdateModal(true, !desktopUpdateForced)">${forced ? '切回普通更新' : '模拟强更'}</button>
+    `;
+    document.getElementById('modalBody').innerHTML = `
+      <div>当前版本 v0.2.1 → <strong>v0.2.2</strong></div>
+      <div id="desktopUpdateStatus" style="margin-top:4px;">下载后将校验文件和签名。</div>
+      <div style="margin-top:4px; font-size:12.5px; color:var(--ink-muted);">• 新增分段虚线下载进度条<br>• 非强更弹窗关闭后不再自动弹出</div>
+      <div id="desktopUpdateProgress"></div>
+    `;
+    document.getElementById('modalActions').innerHTML = `
+      <button class="btn sharp solid" id="desktopUpdateDlBtn" style="grid-column:1 / -1;" onclick="startDesktopMockDownload()">下载并安装</button>
+      <button class="btn sharp" style="${forced ? 'grid-column:1 / -1;' : ''}" onclick="openDesktopUpdateModal(true, desktopUpdateForced)">重新检查</button>
+      ${forced ? '' : '<button class="btn sharp" onclick="dismissDesktopUpdateModal()">关闭</button>'}
+    `;
+    document.getElementById('modalOverlay').classList.remove('hidden');
+  }
+
+  function startDesktopMockDownload() {
+    clearInterval(desktopDownloadTimer);
+    const btn = document.getElementById('desktopUpdateDlBtn');
+    const status = document.getElementById('desktopUpdateStatus');
+    const wrap = document.getElementById('desktopUpdateProgress');
+    if (btn) btn.disabled = true;
+    if (status) status.textContent = '正在下载并校验…';
+    let pct = 0;
+    const totalMb = 42.6;
+    if (wrap) wrap.innerHTML = renderDesktopSegmentedBar(0, 0, totalMb);
+    desktopDownloadTimer = setInterval(() => {
+      pct = Math.min(100, pct + 8);
+      if (wrap) wrap.innerHTML = renderDesktopSegmentedBar(pct, (totalMb * pct) / 100, totalMb);
+      if (pct >= 100) {
+        clearInterval(desktopDownloadTimer);
+        desktopDownloadTimer = null;
+        if (status) status.textContent = '校验通过，准备启动安装程序。';
+        if (btn) btn.disabled = false;
+      }
+    }, 180);
+  }
+
+  function dismissDesktopUpdateModal() {
+    desktopDismissedVersion = 22;
+    document.getElementById('desktopAutoCheckHint').textContent = '已记住关闭';
+    closeModal();
+  }
+
+  function closeModal() {
+    clearInterval(desktopDownloadTimer);
+    desktopDownloadTimer = null;
+    desktopModalLocked = false;
+    document.getElementById('modalOverlay').classList.add('hidden');
+  }
 
   function triggerSync(btn) {
     if (btn) flashEl(btn);

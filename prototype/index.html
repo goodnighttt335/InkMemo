@@ -1154,11 +1154,8 @@
               <div class="index-card-head"><span>学习与同步</span><span>STUDY & SYNC</span></div>
               <div class="opt-row"><strong>翻面/拼对后自动朗读</strong><span class="pill solid">已开启</span></div>
               <div class="opt-row"><strong>打乱学习顺序</strong><span class="pill solid">已开启</span></div>
-              <details><summary class="opt-row"><strong>检查更新</strong><span>GitHub →</span></summary>
-              <p>发现新版 · v0.2.0</p>
-              <button class="nav-pill" onclick="this.textContent='校验后打开系统安装器'">下载并安装</button>
-              <button class="nav-pill" id="later" onclick="this.closest('details').open=false">稍后</button>
-              <button class="nav-pill" onclick="later.hidden=!later.hidden;this.textContent=later.hidden?'需更新才能继续':'模拟强制更新'">模拟强制更新</button></details>
+              <div class="opt-row" onclick="openUpdateModal(true)"><strong>检查更新</strong><span id="updateRowHint">GitHub →</span></div>
+              <div class="opt-row" onclick="simulateAutoUpdateCheck()"><strong>模拟启动自动检查</strong><span class="pill" id="autoCheckHint">未关闭过</span></div>
               <details><summary class="opt-row"><strong>云同步</strong><span>WebDAV / S3 →</span></summary>
               <button class="nav-pill" onclick="remoteDemo.textContent='HTTPS 地址 · 账号 · 应用密码 · 目录'">WebDAV</button>
               <button class="nav-pill" onclick="remoteDemo.textContent='HTTPS 端点 · 区域 · 桶名 · Access Key · Secret Key · 前缀'">S3</button>
@@ -1176,7 +1173,7 @@
         </div>
 
         <!-- ========== STRONG LAYERED CONFIRM / STYLE-A REVIEW MODAL ========== -->
-        <div id="modalOverlay" class="modal-backdrop hidden" onclick="closeModal()">
+        <div id="modalOverlay" class="modal-backdrop hidden" onclick="if(!updateModalLocked) closeModal()">
           <div class="modal-box" onclick="event.stopPropagation()">
             <div class="modal-head">
               <div class="modal-title" id="modalTitle">确认操作</div>
@@ -1488,7 +1485,86 @@
     }
   }
 
+  let updateDismissedVersion = 0;
+  let updateForced = false;
+  let updateModalLocked = false;
+  let updateDownloadTimer = null;
+
+  function renderSegmentedBar(percent, downloadedMb, totalMb) {
+    const segments = 16;
+    const filled = Math.floor((percent / 100) * segments);
+    let boxes = '';
+    for (let i = 0; i < segments; i++) {
+      boxes += `<div style="flex:1; height:10px; border:1.5px solid var(--ink); background:${i < filled ? 'var(--ink)' : 'var(--pure)'};"></div>`;
+    }
+    return `
+      <div style="margin-top:8px;">
+        <div style="display:flex; gap:3px; width:100%;">${boxes}</div>
+        <div style="margin-top:4px; font-size:12px; font-weight:800; color:var(--ink);">${percent}%  ${downloadedMb.toFixed(1)} MB / ${totalMb.toFixed(1)} MB</div>
+      </div>
+    `;
+  }
+
+  function openUpdateModal(manual, forced = updateForced) {
+    const targetCode = 22;
+    if (!manual && !forced && targetCode <= updateDismissedVersion) {
+      document.getElementById('autoCheckHint').textContent = '已跳过(关闭过)';
+      return;
+    }
+    updateForced = forced;
+    updateModalLocked = forced;
+    document.getElementById('modalTitle').textContent = forced ? '必须更新才能继续' : '软件更新';
+    document.getElementById('modalHeadIcons').innerHTML = `
+      <button class="pill" style="font-size:11px; padding:2px 7px;" onclick="openUpdateModal(true, !updateForced)">${forced ? '切回普通更新' : '模拟强更'}</button>
+    `;
+    document.getElementById('modalBody').innerHTML = `
+      <div>当前版本 v0.2.1 → <strong>v0.2.2</strong></div>
+      <div id="updateStatusText" style="margin-top:4px;">下载后将校验文件和签名。</div>
+      <div style="margin-top:4px; font-size:12.5px; color:var(--ink-sub);">• 新增 S4 分段虚线下载进度条<br>• 非强更弹窗关闭后不再自动弹出</div>
+      <div id="updateProgressWrap"></div>
+    `;
+    document.getElementById('modalActions').innerHTML = `
+      <button class="b-block-btn solid" id="updateDownloadBtn" style="grid-column:1 / -1; border-radius:0; justify-content:center;" onclick="startMockUpdateDownload()">下载并安装</button>
+      <button class="b-block-btn" style="border-radius:0; justify-content:center; ${forced ? 'grid-column:1 / -1;' : ''}" onclick="openUpdateModal(true, updateForced)">重新检查</button>
+      ${forced ? '' : '<button class="b-block-btn" style="border-radius:0; justify-content:center;" onclick="dismissUpdateModal()">关闭</button>'}
+    `;
+    document.getElementById('modalOverlay').classList.remove('hidden');
+  }
+
+  function startMockUpdateDownload() {
+    clearInterval(updateDownloadTimer);
+    const btn = document.getElementById('updateDownloadBtn');
+    const status = document.getElementById('updateStatusText');
+    const wrap = document.getElementById('updateProgressWrap');
+    if (btn) btn.disabled = true;
+    if (status) status.textContent = '正在下载并校验…';
+    let pct = 0;
+    const totalMb = 18.4;
+    if (wrap) wrap.innerHTML = renderSegmentedBar(0, 0, totalMb);
+    updateDownloadTimer = setInterval(() => {
+      pct = Math.min(100, pct + 8);
+      if (wrap) wrap.innerHTML = renderSegmentedBar(pct, (totalMb * pct) / 100, totalMb);
+      if (pct >= 100) {
+        clearInterval(updateDownloadTimer);
+        updateDownloadTimer = null;
+        if (status) status.textContent = '请在系统安装器中确认更新。';
+        if (btn) btn.disabled = false;
+      }
+    }, 180);
+  }
+
+  function dismissUpdateModal() {
+    updateDismissedVersion = 22;
+    document.getElementById('autoCheckHint').textContent = '已记住关闭';
+    closeModal();
+  }
+
+  function simulateAutoUpdateCheck() {
+    openUpdateModal(false, updateForced);
+  }
+
   function openConfirm(title, body) {
+    updateModalLocked = false;
     document.getElementById('modalTitle').textContent = title;
     document.getElementById('modalHeadIcons').innerHTML = '';
     document.getElementById('modalBody').textContent = body;
@@ -1499,7 +1575,12 @@
     document.getElementById('modalOverlay').classList.remove('hidden');
   }
 
-  function closeModal() { document.getElementById('modalOverlay').classList.add('hidden'); }
+  function closeModal() {
+    clearInterval(updateDownloadTimer);
+    updateDownloadTimer = null;
+    updateModalLocked = false;
+    document.getElementById('modalOverlay').classList.add('hidden');
+  }
 
   function toggleStar() {
     isStarred = !isStarred;

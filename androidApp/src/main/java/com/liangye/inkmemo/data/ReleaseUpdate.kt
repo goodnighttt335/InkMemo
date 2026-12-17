@@ -32,6 +32,12 @@ private val downloadHttp by lazy {
 internal data class ReleaseUpdate(val code: Int, val minimum: Int, val tag: String, val hash: String, val notes: String = "") {
     fun required(current: Int) = current < minimum
 
+    fun shouldShow(manual: Boolean, currentCode: Int, dismissedCode: Int): Boolean {
+        if (code <= currentCode) return false
+        if (required(currentCode)) return true
+        return manual || code > dismissedCode
+    }
+
     companion object {
         fun parse(text: String): ReleaseUpdate {
             val obj = Json.parse(text.trim()) as? Map<*, *> ?: throw IllegalArgumentException("Invalid version.json")
@@ -52,25 +58,36 @@ internal data class ReleaseUpdate(val code: Int, val minimum: Int, val tag: Stri
             it.toString("UTF-8")
         }
 
-        private fun fetch(client: OkHttpClient, url: String, limit: Int, output: OutputStream) {
+        private fun fetch(
+            client: OkHttpClient,
+            url: String,
+            limit: Int,
+            output: OutputStream,
+            onProgress: (Long, Long?) -> Unit = { _, _ -> },
+        ) {
             val request = Request.Builder().url(url).header("Cache-Control", "no-cache").build()
             client.newCall(request).execute().use { response ->
                 check(response.code == 200)
+                val total = response.body.contentLength().takeIf { it > 0L }
                 val input = response.body.byteStream()
                 val buffer = ByteArray(32768)
                 var remaining = limit
+                var downloaded = 0L
+                onProgress(0L, total)
                 while (true) {
                     val n = input.read(buffer)
                     if (n < 0) break
                     remaining -= n
                     check(remaining >= 0)
                     output.write(buffer, 0, n)
+                    downloaded += n
+                    onProgress(downloaded, total)
                 }
             }
         }
     }
 
-    fun download(context: Context): File {
+    fun download(context: Context, onProgress: (Long, Long?) -> Unit = { _, _ -> }): File {
         require(code > BuildConfig.VERSION_CODE)
         val dir = File(context.cacheDir, "updates").apply { mkdirs() }
         val apk = File(dir, "inkmemo.apk")
@@ -78,7 +95,7 @@ internal data class ReleaseUpdate(val code: Int, val minimum: Int, val tag: Stri
         try {
             val digest = MessageDigest.getInstance("SHA-256")
             java.security.DigestOutputStream(tmp.outputStream(), digest).use {
-                fetch(downloadHttp, "$releases/download/$tag/InkMemo-$tag-android.apk", 150 * 1024 * 1024, it)
+                fetch(downloadHttp, "$releases/download/$tag/InkMemo-$tag-android.apk", 150 * 1024 * 1024, it, onProgress)
             }
             check(digest.digest().joinToString("") { "%02x".format(it) } == hash)
             val pm = context.packageManager

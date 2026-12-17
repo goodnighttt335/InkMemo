@@ -801,6 +801,8 @@
               <div class="opt-row" onclick="iosToast('已触发坚果云词库增量同步')"><strong>坚果云 WebDAV 同步</strong><span>CardsSync →</span></div>
               <div class="opt-row" onclick="iosToast('已打开 iOS Files / AirDrop 导入')"><strong>从「文件」/ AirDrop 导入</strong><span>.apkg / .zip →</span></div>
               <div class="opt-row" onclick="iosToast('已扫描：暂无废弃离线录音')"><strong>清理废弃离线音频</strong><span>扫描 →</span></div>
+              <div class="opt-row" onclick="openAppleUpdateModal('ios', true)"><strong>检查软件更新</strong><span>v0.2.1 →</span></div>
+              <div class="opt-row" onclick="openAppleUpdateModal('ios', false)"><strong>模拟启动自动检查</strong><span class="pill" id="iosAutoCheckHint">未关闭过</span></div>
             </div>
           </div>
           <div class="ios-tabbar">
@@ -816,18 +818,20 @@
           <span style="cursor:pointer;" onclick="document.getElementById('iosToastBox').classList.add('hidden')">✕</span>
         </div>
 
-        <div id="iosModal" class="modal-backdrop hidden" onclick="this.classList.add('hidden')">
+        <div id="iosModal" class="modal-backdrop hidden" onclick="if(!appleUpdateState.ios.locked) closeAppleModal('ios')">
           <div class="modal-box" onclick="event.stopPropagation()">
             <div class="modal-head">
               <div class="modal-title" id="iosModalTitle">町民</div>
-              <div style="display:flex;gap:6px;">
+              <div id="iosModalHeadRight" style="display:flex;gap:6px;">
                 <button class="icon-btn sm" onclick="iosToast('▶ 播放发音')"><svg><use href="#ic-speaker"/></svg></button>
                 <button class="icon-btn sm solid" onclick="this.classList.toggle('solid')"><svg class="star-svg"><use href="#ic-star"/></svg></button>
                 <button class="icon-btn sm" title="斩（已掌握，不再出现）" style="font-size:12px;font-weight:900;" onclick="this.classList.toggle('solid');iosToast(this.classList.contains('solid') ? '已斩（不再进入排期）' : '已恢复学习')">斩</button>
               </div>
             </div>
             <div id="iosModalBody"></div>
-            <button class="btn sharp solid" onclick="document.getElementById('iosModal').classList.add('hidden')">关闭</button>
+            <div id="iosModalFooter">
+              <button class="btn sharp solid" style="width:100%;" onclick="closeAppleModal('ios')">关闭</button>
+            </div>
           </div>
         </div>
 
@@ -1056,6 +1060,8 @@
               <div class="opt-row" onclick="toggleBg()"><strong>底色主题</strong><span class="pill" id="macThemePill">暖纸白</span></div>
               <div class="opt-row" onclick="macToast('词库同步完成 · 下载 6.2 KB')"><strong>1. 同步词库与进度（ETag 增量）</strong><span class="pill solid">立即同步</span></div>
               <div class="opt-row" onclick="macToast('离线录音增量同步完成')"><strong>2. 同步离线音频包（只增不减）</strong><span class="pill">按需执行</span></div>
+              <div class="opt-row" onclick="openAppleUpdateModal('mac', true)"><strong>检查软件更新</strong><span>v0.2.1 →</span></div>
+              <div class="opt-row" onclick="openAppleUpdateModal('mac', false)"><strong>模拟启动自动检查</strong><span class="pill" id="macAutoCheckHint">未关闭过</span></div>
             </div>
           </section>
 
@@ -1064,11 +1070,13 @@
             <span style="cursor:pointer;margin-left:12px;" onclick="document.getElementById('macToastBox').classList.add('hidden')">✕</span>
           </div>
 
-          <div id="macModal" class="modal-backdrop hidden" onclick="this.classList.add('hidden')">
+          <div id="macModal" class="modal-backdrop hidden" onclick="if(!appleUpdateState.mac.locked) closeAppleModal('mac')">
             <div class="modal-box" onclick="event.stopPropagation()">
               <div class="modal-head">
                 <div class="modal-title" id="macModalTitle">词卡编辑器</div>
-                <button class="btn sm sharp" onclick="document.getElementById('macModal').classList.add('hidden')">✕</button>
+                <div id="macModalHeadRight">
+                  <button class="btn sm sharp" onclick="closeAppleModal('mac')">✕</button>
+                </div>
               </div>
               <div id="macModalBody"></div>
               <div class="modal-actions" id="macModalActions"></div>
@@ -1180,8 +1188,12 @@
   function toggleIosSpellMode() { setIosSpellMode(iosSpellMode === 'tiles' ? 'kbd' : 'tiles'); }
   function toggleIosIme() { document.getElementById('iosIme').classList.toggle('hidden'); }
 
+  const iosWordModalHeadDefault = document.getElementById('iosModalHeadRight').innerHTML;
+
   function openIosReview(word, meta, def, ex) {
+    appleUpdateState.ios.locked = false;
     document.getElementById('iosModalTitle').textContent = word;
+    document.getElementById('iosModalHeadRight').innerHTML = iosWordModalHeadDefault;
     document.getElementById('iosModalBody').innerHTML = `
       <div style="font-size:12.5px;color:var(--ink-sub);margin-bottom:8px;">${meta}</div>
       <div class="sec-label">释义</div>
@@ -1189,6 +1201,7 @@
       <div class="sec-label">例句</div>
       <div class="dict-example">${ex}</div>
     `;
+    document.getElementById('iosModalFooter').innerHTML = `<button class="btn sharp solid" style="width:100%;" onclick="closeAppleModal('ios')">关闭</button>`;
     document.getElementById('iosModal').classList.remove('hidden');
   }
 
@@ -1215,6 +1228,8 @@
   function macStudy() { macGo('study'); }
 
   function openMacReview(word, kana, def) {
+    appleUpdateState.mac.locked = false;
+    document.getElementById('macModalHeadRight').innerHTML = `<button class="btn sm sharp" onclick="closeAppleModal('mac')">✕</button>`;
     document.getElementById('macModalTitle').textContent = word;
     document.getElementById('macModalBody').innerHTML = `
       <div style="font-size:13px;color:var(--ink-sub);margin-bottom:8px;">${kana}</div>
@@ -1223,12 +1238,14 @@
     `;
     document.getElementById('macModalActions').innerHTML = `
       <button class="btn sharp" onclick="openMacEditor('${word}')">编辑词卡</button>
-      <button class="btn sharp solid" onclick="document.getElementById('macModal').classList.add('hidden')">关闭</button>
+      <button class="btn sharp solid" onclick="closeAppleModal('mac')">关闭</button>
     `;
     document.getElementById('macModal').classList.remove('hidden');
   }
 
   function openMacEditor(word) {
+    appleUpdateState.mac.locked = false;
+    document.getElementById('macModalHeadRight').innerHTML = `<button class="btn sm sharp" onclick="closeAppleModal('mac')">✕</button>`;
     document.getElementById('macModalTitle').textContent = word ? '词卡编辑器' : '新建牌组';
     document.getElementById('macModalBody').innerHTML = word ? `
       <div style="display:flex;flex-direction:column;gap:8px;">
@@ -1237,10 +1254,101 @@
       </div>
     ` : `<div><div class="sec-label">牌组名称</div><input class="ink-input" placeholder="例如：JLPT N1 核心词" /></div>`;
     document.getElementById('macModalActions').innerHTML = `
-      <button class="btn sharp" onclick="document.getElementById('macModal').classList.add('hidden')">取消</button>
-      <button class="btn sharp solid" onclick="document.getElementById('macModal').classList.add('hidden'); macToast('已保存（保留双轨进度）')">保存</button>
+      <button class="btn sharp" onclick="closeAppleModal('mac')">取消</button>
+      <button class="btn sharp solid" onclick="closeAppleModal('mac'); macToast('已保存（保留双轨进度）')">保存</button>
     `;
     document.getElementById('macModal').classList.remove('hidden');
+  }
+
+  const appleUpdateState = {
+    ios: { dismissed: 0, forced: false, locked: false, timer: null, totalMb: 18.4 },
+    mac: { dismissed: 0, forced: false, locked: false, timer: null, totalMb: 46.2 },
+  };
+
+  function renderAppleSegmentedBar(percent, downloadedMb, totalMb) {
+    const segments = 16;
+    const filled = Math.floor((percent / 100) * segments);
+    let boxes = '';
+    for (let i = 0; i < segments; i++) {
+      boxes += `<div style="flex:1; height:10px; border:1.5px solid var(--ink); background:${i < filled ? 'var(--ink)' : 'var(--pure)'};"></div>`;
+    }
+    return `
+      <div style="margin-top:8px;">
+        <div style="display:flex; gap:3px; width:100%;">${boxes}</div>
+        <div style="margin-top:4px; font-size:12px; font-weight:800; color:var(--ink);">${percent}%  ${downloadedMb.toFixed(1)} MB / ${totalMb.toFixed(1)} MB</div>
+      </div>
+    `;
+  }
+
+  function openAppleUpdateModal(side, manual, forced = appleUpdateState[side].forced) {
+    const st = appleUpdateState[side];
+    const targetCode = 22;
+    const hintId = side === 'ios' ? 'iosAutoCheckHint' : 'macAutoCheckHint';
+    if (!manual && !forced && targetCode <= st.dismissed) {
+      document.getElementById(hintId).textContent = '已跳过(关闭过)';
+      (side === 'ios' ? iosToast : macToast)('已关闭过 v0.2.2 提醒，启动不再自动弹窗');
+      return;
+    }
+    st.forced = forced;
+    st.locked = forced;
+    const isIos = side === 'ios';
+    const titleEl = document.getElementById(isIos ? 'iosModalTitle' : 'macModalTitle');
+    const headRightEl = document.getElementById(isIos ? 'iosModalHeadRight' : 'macModalHeadRight');
+    const bodyEl = document.getElementById(isIos ? 'iosModalBody' : 'macModalBody');
+    const actionsEl = document.getElementById(isIos ? 'iosModalFooter' : 'macModalActions');
+    titleEl.textContent = forced ? '必须更新才能继续' : '软件更新';
+    headRightEl.innerHTML = `<button class="pill" style="cursor:pointer;" onclick="openAppleUpdateModal('${side}', true, !appleUpdateState['${side}'].forced)">${forced ? '切回普通更新' : '模拟强更'}</button>`;
+    bodyEl.innerHTML = `
+      <div>当前版本 v0.2.1 → <strong>v0.2.2</strong></div>
+      <div id="${side}UpdateStatus" style="margin-top:4px;">下载后将校验文件和签名。</div>
+      <div style="margin-top:4px; font-size:12px; color:var(--ink-muted);">• 新增分段虚线下载进度条<br>• 非强更弹窗关闭后不再自动弹出</div>
+      <div id="${side}UpdateProgress"></div>
+    `;
+    const btnHtml = `
+      <button class="btn sharp solid" id="${side}UpdateDlBtn" style="grid-column:1 / -1;" onclick="startAppleMockDownload('${side}')">下载并安装</button>
+      <button class="btn sharp" style="${forced ? 'grid-column:1 / -1;' : ''}" onclick="openAppleUpdateModal('${side}', true, appleUpdateState['${side}'].forced)">重新检查</button>
+      ${forced ? '' : `<button class="btn sharp" onclick="dismissAppleUpdateModal('${side}')">关闭</button>`}
+    `;
+    actionsEl.innerHTML = isIos
+      ? `<div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">${btnHtml}</div>`
+      : btnHtml;
+    document.getElementById(isIos ? 'iosModal' : 'macModal').classList.remove('hidden');
+  }
+
+  function startAppleMockDownload(side) {
+    const st = appleUpdateState[side];
+    clearInterval(st.timer);
+    const btn = document.getElementById(`${side}UpdateDlBtn`);
+    const status = document.getElementById(`${side}UpdateStatus`);
+    const wrap = document.getElementById(`${side}UpdateProgress`);
+    if (btn) btn.disabled = true;
+    if (status) status.textContent = '正在下载并校验…';
+    let pct = 0;
+    if (wrap) wrap.innerHTML = renderAppleSegmentedBar(0, 0, st.totalMb);
+    st.timer = setInterval(() => {
+      pct = Math.min(100, pct + 8);
+      if (wrap) wrap.innerHTML = renderAppleSegmentedBar(pct, (st.totalMb * pct) / 100, st.totalMb);
+      if (pct >= 100) {
+        clearInterval(st.timer);
+        st.timer = null;
+        if (status) status.textContent = side === 'ios' ? '请在系统安装提示中确认更新。' : '校验通过，准备安装新版本。';
+        if (btn) btn.disabled = false;
+      }
+    }, 180);
+  }
+
+  function dismissAppleUpdateModal(side) {
+    appleUpdateState[side].dismissed = 22;
+    document.getElementById(side === 'ios' ? 'iosAutoCheckHint' : 'macAutoCheckHint').textContent = '已记住关闭';
+    closeAppleModal(side);
+  }
+
+  function closeAppleModal(side) {
+    const st = appleUpdateState[side];
+    clearInterval(st.timer);
+    st.timer = null;
+    st.locked = false;
+    document.getElementById(side === 'ios' ? 'iosModal' : 'macModal').classList.add('hidden');
   }
 
   function macToast(msg) {
