@@ -156,7 +156,7 @@ private struct DeckRow: View {
         let now = nowMillis()
         let due = cards.filter { $0.isDue(at: now) }.count
         let spellDue = deck.spell == true ? cards.filter { $0.isSpellDue(at: now) }.count : 0
-        let new = cards.filter { ($0.reps ?? 0) == 0 }.count
+        let new = cards.filter { !$0.isLearned }.count
         let learned = store.library.newStudyDay == store.day(now) ? store.library.newCardsStudiedByDeck?[deck.id] ?? 0 : 0
         let goal = store.settings.limits?[deck.id] ?? store.settings.dailyLimit ?? 20
         let beyondGoal = goal > 0 && learned >= goal

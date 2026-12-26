@@ -59,6 +59,8 @@ struct Card: Decodable, Identifiable {
     let relearn: Bool?
     let spellReview: SpellReview?
 
+    var isLearned: Bool { mastered == true || (reps ?? 0) > 0 }
+
     func isDue(at time: Double) -> Bool {
         mastered != true && (reps ?? 0) > 0 && (relearn == true || (due ?? 0) <= time)
     }

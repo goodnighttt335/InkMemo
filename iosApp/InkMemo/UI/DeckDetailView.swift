@@ -6,15 +6,26 @@ struct DeckDetailView: View {
     @EnvironmentObject private var store: AppStore
     @EnvironmentObject private var nav: AppNavigator
     let deckID: String
+    @State private var learnedOnly = false
+    @State private var order: [String: Int] = [:]
 
     var body: some View {
         if let deck = store.library.decks.first(where: { $0.id == deckID }) {
+            let cards = store.library.cards.filter { $0.deck == deck.id }
+            let learned = cards.filter(\.isLearned)
             VStack(spacing: 0) {
                 PageHeader(title: deck.name, back: { nav.screen = .library }) { manage(deck) }
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 10) {
                         controls(deck)
-                        ForEach(store.library.cards.filter { $0.deck == deck.id }) { card in
+                        ViewThatFits(in: .horizontal) {
+                            HStack { filters(total: cards.count, learned: learned) }
+                            VStack(alignment: .leading) { filters(total: cards.count, learned: learned) }
+                        }
+                        if learnedOnly && learned.isEmpty {
+                            Text("这个牌组还没有已学单词").inkFont(14, .medium)
+                        }
+                        ForEach(learnedOnly ? ordered(learned) : cards) { card in
                             WordRow(card: card, detail: store.description(card)?.meaning ?? "")
                                 .contextMenu {
                                     Button("编辑") { nav.modal = .edit(card.id, deck.id) }
@@ -33,6 +44,31 @@ struct DeckDetailView: View {
             PageHeader(title: "牌组", back: { nav.screen = .library }) { EmptyView() }
             Spacer()
         }
+    }
+
+    @ViewBuilder
+    private func filters(total: Int, learned: [Card]) -> some View {
+        Chip(title: "全部 \(total)", solid: !learnedOnly) {
+            learnedOnly = false
+            order = [:]
+        }
+        Chip(title: "已学单词 \(learned.count)", solid: learnedOnly) {
+            learnedOnly = true
+            order = [:]
+        }
+        if learnedOnly && learned.count > 1 {
+            Chip(title: "打乱") {
+                let positions = learned.shuffled().enumerated().map { ($0.element.id, $0.offset) }
+                order = Dictionary(uniqueKeysWithValues: positions)
+            }
+        }
+    }
+
+    private func ordered(_ cards: [Card]) -> [Card] {
+        if order.isEmpty {
+            return cards.sorted { ($0.last ?? 0) > ($1.last ?? 0) }
+        }
+        return cards.sorted { order[$0.id, default: Int.max] < order[$1.id, default: Int.max] }
     }
 
     private func controls(_ deck: Deck) -> some View {
