@@ -5,7 +5,7 @@ import { Hole, IconButton, Modal, firstLine, folderPath, reviewCount, useDescrip
 
 type Change = (operation: string, payload: Record<string, unknown>) => Promise<string | undefined>
 type Confirm = (title: string, message: string, action: () => void) => void
-const filters = [['all', '全部'], ['due', '到期复习'], ['new', '未学新词'], ['starred', '已收藏'], ['mastered', '已斩']] as const
+const filters = [['all', '全部'], ['learned', '已学单词'], ['due', '到期复习'], ['new', '未学新词'], ['starred', '已收藏'], ['mastered', '已斩']] as const
 type Filter = typeof filters[number][0]
 
 export function Workshop({ snapshot, deck, initialCard, speak, review, change, confirm, start, practice, more }: {
@@ -15,6 +15,7 @@ export function Workshop({ snapshot, deck, initialCard, speak, review, change, c
 }) {
   const cards = snapshot.library.cards.filter((card) => deck.id === card.deck)
   const [filter, setFilter] = useState<Filter>('all')
+  const [shuffleOrder, setShuffleOrder] = useState<Map<string, number> | null>(null)
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState<string | null>(initialCard ?? null)
   const [explicitNew, setExplicitNew] = useState(false)
@@ -26,10 +27,17 @@ export function Workshop({ snapshot, deck, initialCard, speak, review, change, c
   const inspectorOpen = explicitNew || current != null
   const q = query.trim().toLowerCase()
   const now = Date.now()
-  const visible = cards.filter((card) => (filter === 'all' || filter === 'new' && !card.mastered && !card.reps ||
+  const learned = cards.filter((card) => card.mastered || card.reps > 0)
+  const source = filter === 'learned' ? learned : cards
+  const visible = source.filter((card) => (filter === 'all' || filter === 'learned' || filter === 'new' && !card.mastered && !card.reps ||
     filter === 'due' && !card.mastered && card.reps > 0 && (card.due <= now || card.relearn) ||
     filter === 'starred' && card.star || filter === 'mastered' && card.mastered) &&
     (!q || `${card.front}\n${card.back}`.toLowerCase().includes(q)))
+  if (filter === 'learned') {
+    visible.sort((a, b) => shuffleOrder
+      ? (shuffleOrder.get(a.id) ?? 1) - (shuffleOrder.get(b.id) ?? 1)
+      : b.last - a.last)
+  }
   const virtual = useVirtualizer({
     count: visible.length, getScrollElement: () => scroll, estimateSize: () => 58, overscan: 7,
     getItemKey: (index) => visible[index].id,
@@ -72,7 +80,13 @@ export function Workshop({ snapshot, deck, initialCard, speak, review, change, c
       </header>
       <div className="workshop-toolbar">
         <div className="filter-pills">{filters.map(([key, label]) => <button key={key}
-          className={`pill ${filter === key ? 'solid' : ''}`} onClick={() => { setFilter(key); scroll?.scrollTo(0, 0) }}>{label}</button>)}</div>
+          className={`pill ${filter === key ? 'solid' : ''}`} onClick={() => { setFilter(key); setShuffleOrder(null); scroll?.scrollTo(0, 0) }}>
+          {label}{key === 'learned' && ` (${learned.length})`}</button>)}
+          {filter === 'learned' && visible.length > 1 && <button className="pill" onClick={() => {
+            setShuffleOrder(new Map(learned.map((card) => [card.id, Math.random()])))
+            scroll?.scrollTo(0, 0)
+          }}>打乱</button>}
+        </div>
         <div className="inline-actions"><input className="ink-input workshop-filter" aria-label="筛选词面、读音或释义"
           placeholder="筛选词面 / 读音 / 释义…" value={query} onChange={(e) => { setQuery(e.target.value); scroll?.scrollTo(0, 0) }} />
           <button className="btn sm solid" onClick={() => select(null)}>+ 新建卡片</button></div>
@@ -93,7 +107,7 @@ export function Workshop({ snapshot, deck, initialCard, speak, review, change, c
             })} />
           <span>词面 / 读音</span><span>释义与例句</span><span>FSRS 状态</span><span>操作</span>
         </div>
-        {visible.length === 0 && <p className="empty-note">没有符合条件的卡片。</p>}
+        {visible.length === 0 && <p className="empty-note">{filter === 'learned' && !learned.length ? '这个牌组还没有已学单词。' : '没有符合条件的卡片。'}</p>}
         <div className="virtual-list" style={{ height: virtual.getTotalSize() }}>
           {virtual.getVirtualItems().map((item) => {
             const card = visible[item.index]
