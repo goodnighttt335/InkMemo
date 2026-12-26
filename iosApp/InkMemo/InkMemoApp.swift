@@ -84,6 +84,11 @@ struct RootView: View {
             (store.settings.white == true ? Ink.white : Ink.paper).ignoresSafeArea()
             VStack(spacing: 0) {
                 page.frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .overlay(alignment: .bottom) {
+                        if nav.modal == nil, let notice = store.notice {
+                            EinkToast(text: notice).padding(.bottom, 12)
+                        }
+                    }
                 if let selectedTab { tabs(selected: selectedTab) }
             }
             .frame(maxWidth: 690)
@@ -93,8 +98,8 @@ struct RootView: View {
                 ModalHost(modal: modal)
                     .transition(reduceMotion || store.settings.motion == false ? .identity : .opacity)
             }
-            if let notice = store.notice {
-                EinkToast(text: notice).padding(.bottom, selectedTab == nil || nav.modal != nil ? 12 : 62)
+            if nav.modal != nil, let notice = store.notice {
+                EinkToast(text: notice).padding(.bottom, 12)
             }
         }
         .foregroundStyle(Ink.black)
@@ -154,9 +159,9 @@ struct RootView: View {
                     store.triggerHaptic()
                     nav.screen = screens[index]
                 } label: {
-                    Text(titles[index]).frame(maxWidth: .infinity)
+                    Text(titles[index]).lineLimit(1).minimumScaleFactor(0.75).frame(maxWidth: .infinity)
                 }
-                .buttonStyle(InkButtonStyle(solid: index == selected, radius: 10, compact: true, border: true))
+                .buttonStyle(InkButtonStyle(solid: index == selected, radius: 10))
                 .accessibilityAddTraits(index == selected ? .isSelected : [])
             }
         }

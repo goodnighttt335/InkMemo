@@ -281,8 +281,9 @@
     border-radius: 10px;
     background: var(--pure);
     color: var(--ink);
+    min-height: 44px;
     padding: 8px 2px;
-    font-size: 12px;
+    font-size: 14px;
     font-weight: 800;
     cursor: pointer;
     font-family: inherit;
@@ -385,6 +386,17 @@
   .opt-box { border: 1.5px solid var(--ink); border-radius: 12px; background: var(--pure); overflow: hidden; }
   .opt-row { padding: 11px 12px; border-bottom: 1.5px dashed var(--ink); display: flex; justify-content: space-between; align-items: center; font-size: 13px; cursor: pointer; }
   .opt-row:last-child { border-bottom: none; }
+  #ios-settings .ios-scroll { gap: 14px; }
+  #ios-settings .opt-box { flex-shrink: 0; }
+  #ios-settings .opt-row {
+    min-height: 56px;
+    padding: 10px 14px;
+    font-size: 16px;
+    gap: 6px 10px;
+    flex-wrap: wrap;
+  }
+  #ios-settings .opt-row > span { font-size: 14px; font-weight: 600; }
+  #ios-settings .opt-row > .pill { font-size: 13px; font-weight: 800; padding: 5px 12px; }
 
   /* =========================================================
      RIGHT: MACOS WINDOW SHELL
@@ -809,14 +821,21 @@
           <div class="ios-scroll">
             <div class="opt-box">
               <div class="opt-row" onclick="toggleBg()"><strong>纯白高对比底色</strong><span class="pill" id="iosThemePill">纸感</span></div>
-              <div class="opt-row" onclick="iosTogglePill(this)"><strong>克制微动效 & 触感反馈</strong><span class="pill solid">已开启</span></div>
+              <div class="opt-row" onclick="iosTogglePill(this)"><strong>克制微动效</strong><span class="pill solid">已开启</span></div>
+              <div class="opt-row" onclick="iosTogglePill(this)"><strong>触感反馈</strong><span class="pill solid">已开启</span></div>
               <div class="opt-row"><strong>字号大小</strong><span>标准 →</span></div>
             </div>
             <div class="opt-box">
-              <div class="opt-row" onclick="iosToast('已触发坚果云词库增量同步')"><strong>坚果云 WebDAV 同步</strong><span>CardsSync →</span></div>
-              <div class="opt-row" onclick="iosToast('已打开 iOS Files / AirDrop 导入')"><strong>从「文件」/ AirDrop 导入</strong><span>.apkg / .zip →</span></div>
+              <div class="opt-row"><strong>默认每日新词目标</strong><span>20 张 →</span></div>
+              <div class="opt-row" onclick="iosTogglePill(this)"><strong>桶内随机</strong><span class="pill solid">已开启</span></div>
+              <div class="opt-row" onclick="iosTogglePill(this)"><strong>翻面／拼对后自动朗读</strong><span class="pill solid">已开启</span></div>
+            </div>
+            <div class="opt-box">
+              <div class="opt-row" onclick="iosToast('已触发坚果云词库增量同步')"><strong>坚果云 WebDAV 同步</strong><span>已配置 →</span></div>
+              <div class="opt-row" onclick="iosToast('已打开 iOS Files / AirDrop 导入')"><strong>从「文件」导入</strong><span>.apkg / .zip →</span></div>
+              <div class="opt-row" onclick="iosToast('已打开分享面板')"><strong>导出完整备份</strong><span>文件 / AirDrop →</span></div>
               <div class="opt-row" onclick="iosToast('已扫描：暂无废弃离线录音')"><strong>清理废弃离线音频</strong><span>扫描 →</span></div>
-              <div class="opt-row" onclick="openAppleUpdateModal('ios', true)"><strong>检查软件更新</strong><span>v0.2.1 →</span></div>
+              <div class="opt-row" onclick="openAppleUpdateModal('ios', true)"><strong>检查软件更新</strong><span>v0.2.2 →</span></div>
               <div class="opt-row" onclick="openAppleUpdateModal('ios', false)"><strong>模拟启动自动检查</strong><span class="pill" id="iosAutoCheckHint">未关闭过</span></div>
             </div>
           </div>

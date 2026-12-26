@@ -16,7 +16,7 @@ struct SettingsView: View {
                     .overlay(Capsule().strokeBorder(Ink.black, lineWidth: 1.5))
             }
             ScrollView {
-                VStack(spacing: 10) {
+                VStack(spacing: 14) {
                     SettingsGroup {
                         SettingRow(title: "纯白高对比底色", value: store.settings.white == true ? "纯白" : "纸感", pill: true, solid: store.settings.white == true) {
                             store.updateSettings { $0.white = $0.white != true }
@@ -115,22 +115,40 @@ struct SettingRow: View {
 
     var body: some View {
         Button(action: action) {
-            HStack {
-                Text(title).inkFont(13, .bold).multilineTextAlignment(.leading)
-                Spacer()
-                if pill {
-                    Text(value)
-                        .inkFont(11.5, .heavy)
-                        .foregroundStyle(solid ? Ink.white : Ink.black)
-                        .padding(.horizontal, 10).padding(.vertical, 3)
-                        .background(solid ? Ink.black : Ink.white, in: Capsule())
-                        .overlay(Capsule().strokeBorder(Ink.black, lineWidth: 1.5))
-                } else {
-                    Text(value).inkFont(12, .semibold).foregroundStyle(Ink.muted)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 0) {
+                    label
+                    Spacer(minLength: 10)
+                    detail
+                }
+                VStack(alignment: .leading, spacing: 6) {
+                    label
+                    detail
                 }
             }
-            .padding(.horizontal, 12).padding(.vertical, 11).contentShape(Rectangle())
+            .multilineTextAlignment(.leading)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+    }
+
+    private var label: some View {
+        Text(title).inkFont(16, .bold)
+    }
+
+    @ViewBuilder private var detail: some View {
+        if pill {
+            Text(value)
+                .inkFont(13, .heavy)
+                .foregroundStyle(solid ? Ink.white : Ink.black)
+                .padding(.horizontal, 12).padding(.vertical, 5)
+                .background(solid ? Ink.black : Ink.white, in: Capsule())
+                .overlay(Capsule().strokeBorder(Ink.black, lineWidth: 1.5))
+        } else {
+            Text(value).inkFont(14, .semibold).foregroundStyle(Ink.muted)
+        }
     }
 }
