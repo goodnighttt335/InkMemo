@@ -28,6 +28,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.kompakt.flashcards.core.Card
+import app.kompakt.flashcards.core.isLearned
 import app.kompakt.flashcards.core.Deck
 import app.kompakt.flashcards.core.Folder
 import app.kompakt.flashcards.core.Fsrs
@@ -103,7 +104,7 @@ internal fun LibraryScreen(
     val totalToday = studiedToday.learned.size + studiedToday.reviewed.size
     val summaries = remember(library, now) { library.studySummaries(now) }
     val totalDue = summaries.values.sumOf { it.due }
-    val mastered = library.cards.count { it.mastered || (it.review.reps > 0 && !it.review.relearning) }
+    val learned = library.cards.count { it.isLearned }
     var collapsed by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
     val rows = remember(library.folders, library.decks, collapsed) { library.visibleRows(collapsed.toSet()) }
     var panel by rememberSaveable { mutableStateOf<DeckPanel?>(null) }
@@ -147,7 +148,7 @@ internal fun LibraryScreen(
         ) {
             EinkStatCell(label = "今日已学", value = "$totalToday")
             EinkStatCell(label = "待复习", value = "$totalDue")
-            EinkStatCell(label = "已学卡片", value = "$mastered")
+            EinkStatCell(label = "已学卡片", value = "$learned")
         }
 
         Row(

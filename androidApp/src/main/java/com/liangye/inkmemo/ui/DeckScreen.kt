@@ -37,6 +37,9 @@ import app.kompakt.flashcards.core.LibraryData
 import app.kompakt.flashcards.core.PracticeFilter
 import app.kompakt.flashcards.core.RichText
 import app.kompakt.flashcards.core.cardsOf
+import app.kompakt.flashcards.core.learnedCards
+import app.kompakt.flashcards.core.isLearned
+import kotlin.random.Random
 import app.kompakt.flashcards.core.deleteDeck
 import app.kompakt.flashcards.core.deck
 import app.kompakt.flashcards.core.folderPath
@@ -81,7 +84,8 @@ internal fun DeckScreen(
     val taskCount = summary.tasks(newLimit)
     val studiedNew = library.newCardsStudiedOn(day, ids)
     val dueCount = summary.due
-    val masteredCount = cards.count { it.mastered || (it.review.reps > 0 && !it.review.relearning) }
+    val learnedCount = cards.count { it.isLearned }
+    var showLearned by rememberSaveable(deck.id) { mutableStateOf(false) }
     val next = summary.next
     var showBrowse by rememberSaveable(deck.id) { mutableStateOf(false) }
     var addingCard by rememberSaveable(deck.id) { mutableStateOf(false) }
@@ -90,6 +94,47 @@ internal fun DeckScreen(
     var choosingPractice by rememberSaveable(deck.id) { mutableStateOf(false) }
     var moveError by rememberSaveable(deck.id) { mutableStateOf<String?>(null) }
     val editingCard = cards.firstOrNull { it.id == editingCardId }
+    if (showLearned) {
+        var seed by rememberSaveable { mutableStateOf<Int?>(null) }
+        var reviewId by rememberSaveable { mutableStateOf<String?>(null) }
+        val words = remember(cards, seed) {
+            val recent = cards.learnedCards()
+            seed?.let { recent.shuffled(Random(it)) } ?: recent
+        }
+        val playback = rememberCardPlayback()
+        BackHandler { showLearned = false }
+        words.firstOrNull { it.id == reviewId }?.let {
+            CardReviewDialog(it, library, bg, playback, onUpdateLibrary, { reviewId = null })
+        }
+        Column(Modifier.fillMaxSize().background(bg)) {
+            EinkTopBar(
+                title = "已学单词 ($learnedCount)",
+                bg = bg,
+                left = { EinkActionChip(label = "返回") { showLearned = false } },
+                right = {
+                    if (words.size > 1) {
+                        EinkActionChip(label = "打乱") { seed = Random.nextInt() }
+                    }
+                },
+            )
+            if (words.isEmpty()) {
+                Text("这个牌组还没有已学单词", Modifier.padding(16.dp), color = EinkPalette.Ink)
+            }
+            androidx.compose.runtime.key(seed) {
+                LazyColumn(contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(words, key = { it.id }) { card ->
+                        FlatWordCard(
+                            title = RichText.plain(card.front),
+                            subtitle = RichText.plain(card.back).lineSequence().firstOrNull().orEmpty(),
+                            onPlay = { playback?.play(card, reportUnavailable = true) },
+                            onClick = { reviewId = card.id },
+                        )
+                    }
+                }
+            }
+        }
+        return
+    }
     BackHandler(showBrowse) { showBrowse = false }
 
     if (choosingPractice) {
@@ -277,7 +322,7 @@ internal fun DeckScreen(
                     Spacer(Modifier.height(6.dp))
                     val spellDue = summary.spelling
                     Text(
-                        text = "已学 $masteredCount · 待复习 $dueCount${if (spellDue > 0) " · 默写 $spellDue" else ""}\n今日新学 $studiedNew/${if (deckLimit == 0) "不限" else deckLimit} · $nextLabel",
+                        text = "已学 $learnedCount · 待复习 $dueCount${if (spellDue > 0) " · 默写 $spellDue" else ""}\n今日新学 $studiedNew/${if (deckLimit == 0) "不限" else deckLimit} · $nextLabel",
                         fontSize = EinkType.Secondary,
                         lineHeight = 20.sp,
                         color = EinkPalette.InkSub,
@@ -291,6 +336,7 @@ internal fun DeckScreen(
                 solid = taskCount > 0,
                 onClick = { if (taskCount > 0) onStartStudy() },
             )
+            EinkBlockButton("已学单词", trailing = "$learnedCount 词 →") { showLearned = true }
             EinkBlockButton(
                 text = "拼写自测",
                 trailing = "自由默写 →",

@@ -74,6 +74,11 @@ fun LibraryData.decksUnder(folderId: String?): List<Deck> {
     return decks.filter { it.folderId in ids }
 }
 
+val Card.isLearned: Boolean get() = mastered || review.reps > 0
+
+fun List<Card>.learnedCards(): List<Card> =
+    filter { it.isLearned }.sortedByDescending { it.review.lastReview }
+
 fun Card.isDue(now: Long) = !mastered && !review.isNew && (review.relearning || review.due <= now)
 
 fun LibraryData.counts(deckIds: Set<String>, now: Long): DeckCounts {
