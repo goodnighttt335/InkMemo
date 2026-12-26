@@ -589,7 +589,7 @@
             <div class="stat-card"><div class="stat-label">连续打卡</div><div class="stat-val">18天</div></div>
           </div>
           <div class="ios-scroll">
-            <div class="deck-card featured" onclick="iosStudy('front')">
+            <div class="deck-card featured" onclick="iosGo('deck')">
               <div class="deck-top">
                 <div class="deck-name"><span class="hole"></span>Kaishi 1.5k 中文版</div>
                 <span class="pill solid">继续 41</span>
@@ -620,6 +620,21 @@
         </div>
 
         <!-- iOS 2: STUDY (Style B x A + Integrated Footer + Dual Spelling) -->
+        <div id="ios-deck" class="ios-content hidden">
+          <div class="ios-topbar">
+            <button class="pill" onclick="iosGo('library')">‹ 词库</button>
+            <span class="ios-title">Kaishi 1.5k</span>
+            <button class="pill solid" onclick="iosStudy('front')">学习</button>
+          </div>
+          <div class="ios-scroll">
+            <button class="pill solid" onclick="this.nextElementSibling.hidden = !this.nextElementSibling.hidden">已学单词 1</button>
+            <div hidden>
+            <div class="word-card" onclick="openIosReview('町民','ちょうみん · 名词','镇上的居民，城镇居民','町民の協力で祭りが成功した。')">
+              <div><div class="word-card-front">町民</div><div class="word-card-sub">Kaishi 1.5k · ちょうみん</div></div>
+              <button class="icon-btn sm" onclick="event.stopPropagation(); iosToast('▶ 播放发音')"><svg><use href="#ic-speaker"/></svg></button></div></div>
+          </div>
+        </div>
+
         <div id="ios-study" class="ios-content hidden">
           <div class="ios-topbar" style="position:relative;">
             <button style="border:none;background:none;font-weight:800;font-size:13px;cursor:pointer;" onclick="iosGo('library')">‹ 词库</button>
@@ -1101,7 +1116,7 @@
 
   /* iOS Navigation */
   function iosGo(screen) {
-    ['library', 'study', 'today', 'starred', 'settings'].forEach(s =>
+    ['library', 'deck', 'study', 'today', 'starred', 'settings'].forEach(s =>
       document.getElementById('ios-' + s).classList.toggle('hidden', s !== screen));
   }
 

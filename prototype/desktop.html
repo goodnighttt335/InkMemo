@@ -889,6 +889,7 @@
           <div class="workshop-toolbar">
             <div class="filter-pills">
               <button class="pill solid" onclick="filterWorkshop('all', this)">全部</button>
+              <button class="pill" onclick="filterWorkshop('learned', this)">已学单词</button>
               <button class="pill" onclick="filterWorkshop('due', this)">到期复习</button>
               <button class="pill" onclick="filterWorkshop('new', this)">未学新词</button>
               <button class="pill" onclick="filterWorkshop('starred', this)">已收藏</button>
@@ -1359,6 +1360,7 @@
     const q = (document.getElementById('wsSearchInput').value || '').trim().toLowerCase();
     const list = CARDS.filter(c => {
       if (c.deck !== currentDeckId) return false;
+      if (wsFilter === 'learned' && c.status === 'new' && !c.mastered) return false;
       if (wsFilter === 'due' && (c.status !== 'due' || c.mastered)) return false;
       if (wsFilter === 'new' && (c.status !== 'new' || c.mastered)) return false;
       if (wsFilter === 'starred' && !c.starred) return false;

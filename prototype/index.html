@@ -884,6 +884,7 @@
             </div>
 
             <button class="b-block-btn solid" onclick="jumpTo('study-front')"><span>继续学习</span><span>41 项 →</span></button>
+            <button class="b-block-btn" onclick="goScreen('learned')"><span>已学单词</span><span>412 词 →</span></button>
             <button class="b-block-btn" onclick="jumpTo('study-spell-jp')"><span>拼写自测（支持拼块 / 键盘）</span><span>→</span></button>
 
             <div class="index-card" style="border-width:1.5px;">
@@ -896,6 +897,27 @@
         </div>
 
         <!-- ========== 3. STUDY SCREEN (Style B Frame × Style A Body + Integrated Footer!) ========== -->
+        <div id="scr-learned" class="screen-pad hidden">
+          <div class="topbar">
+            <button class="pill" onclick="goScreen('deck')">← 返回</button>
+            <span class="topbar-title">已学单词</span>
+            <button class="pill" onclick="const list=this.parentNode.nextElementSibling; list.append(list.firstElementChild)">打乱</button>
+          </div>
+          <div class="scroll-area"><div class="word-card" onclick="openCardReview('町民', 'ちょうみん', '名词', '镇上的居民，城镇居民', '町民の協力で祭りが成功した。', '在镇上居民的协助下，祭典取得了成功。', true)">
+              <div class="word-card-main">
+                <div class="word-card-front">町民</div>
+                <div class="word-card-sub">ちょうみん · 镇上的居民，城镇居民</div>
+              </div>
+              <button class="icon-btn" title="朗读" onclick="event.stopPropagation(); flashBtn(this)"><svg><use href="#ic-speaker"/></svg></button>
+            </div>
+            <div class="word-card" onclick="openCardReview('準備', 'じゅんび', '名·サ变', '准备，预备', '旅行の準備はもう終わりましたか。', '旅行的准备已经完成了吗？', false)">
+              <div class="word-card-main">
+                <div class="word-card-front">準備</div>
+                <div class="word-card-sub">じゅんび · 准备，预备</div>
+              </div>
+              <button class="icon-btn" title="朗读" onclick="event.stopPropagation(); flashBtn(this)"><svg><use href="#ic-speaker"/></svg></button></div></div>
+        </div>
+
         <div id="scr-study" class="screen-pad hidden">
           <div class="topbar">
             <button class="plain-btn" onclick="goScreen('library')">← 词库</button>
@@ -1227,7 +1249,7 @@
 </div>
 
 <script>
-  const allScreens = ['library', 'deck', 'study', 'today', 'starred', 'settings'];
+  const allScreens = ['library', 'deck', 'learned', 'study', 'today', 'starred', 'settings'];
   let isStarred = true;
   let spellLang = 'jp'; // 'jp' | 'en'
   let spellMode = 'tiles'; // 'tiles' | 'kbd'
